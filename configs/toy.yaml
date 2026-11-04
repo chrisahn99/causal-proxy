@@ -1,0 +1,53 @@
+# =============================================================================
+# Toy run: synthetic microbiome with 3 hidden confounders (known ground truth).
+#   1) python scripts/make_toy_data.py          (writes data/toy/...)
+#   2) python scripts/run_pipeline.py --config configs/toy.yaml
+# =============================================================================
+
+data:
+  path: data/toy/toy_microbiome.csv
+  id_column: sample_id
+  feature_prefix: "taxon_"          # every column starting with taxon_ is a microbe
+  # Auxiliary variables u. Here: the variables that truly modulate the hidden
+  # factors. Try [sex] (uninformative) or [] (plain VAE) to see what happens.
+  aux:
+    - {column: age_group, type: categorical}
+    - {column: diet, type: categorical}
+  aux_combine: true                  # u = one-hot of the (age_group x diet) segment
+  preprocessing:
+    - {name: standardize}            # toy data are already log-scale; real data: add clr
+  ground_truth: data/toy/toy_microbiome_ground_truth.npz   # synthetic only; delete for real data
+
+model:
+  latent_dim: 3                      # number of hidden factors to learn
+  hidden_dim: 64
+  n_layers: 3
+  activation: xtanh
+  prior_mean: zero                   # zero | learn
+  decoder_var: learn                 # float (fixed) | learn (per feature)
+  encoder_uses_u: true
+
+training:
+  epochs: 400
+  batch_size: 128
+  lr: 0.003
+  beta: 1.0
+  kl_warmup_epochs: 0
+  val_fraction: 0.1
+  early_stopping_patience: 30
+  lr_patience: 10
+  seed: 0
+  device: auto
+  log_every: 25
+
+causal:
+  modes: [observed, augmented, latent]   # naive baseline / PC on [X, Z] / PC on Z
+  alpha: 0.01
+  indep_test: fisherz
+  max_samples: null
+  use_tiers: true                    # forbid microbe -> latent edges
+  footprint_threshold: 0.5
+
+output:
+  dir: outputs
+  run_name: toy

@@ -1,0 +1,25 @@
+# Core scientific stack
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+
+# Deep learning (CPU wheel by default; see docs/INSTALL.md for CUDA)
+torch>=2.2
+
+# Causal discovery (PC, GES, ... ) -- https://github.com/py-why/causal-learn
+causal-learn>=0.1.3.8
+
+# Graphs, plots, configs, progress bars
+networkx>=3.0
+matplotlib>=3.7
+pyyaml>=6.0
+tqdm>=4.65
+
+# Notebooks
+jupyterlab>=4.0
+ipykernel>=6.25
+nbconvert>=7.0
+
+# Tests
+pytest>=7.4

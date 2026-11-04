@@ -1,0 +1,60 @@
+# =============================================================================
+# TEMPLATE for a real gut-microbiome dataset. Copy it, then edit the TODOs.
+#   cp configs/template_real_data.yaml configs/my_cohort.yaml
+#   python scripts/run_pipeline.py --config configs/my_cohort.yaml
+# See docs/ADDING_A_DATASET.md for details.
+# =============================================================================
+
+data:
+  path: data/raw/abundances.csv          # TODO: rows = samples, columns = taxa (+ maybe metadata)
+  metadata_path: data/raw/metadata.csv   # TODO: or null if metadata are in the same table
+  id_column: sample_id                   # TODO: column shared by both files
+  feature_prefix: null                   # TODO: pick ONE of feature_prefix / feature_regex / feature_columns
+  feature_regex: "^g__"                  #   e.g. genus-level columns from MetaPhlAn / QIIME
+  feature_columns: null
+  aux:                                   # TODO: hypothesised auxiliary variables u
+    - {column: age, type: continuous, bins: 5}   # binned -> one-hot (5 age groups)
+    - {column: sex, type: categorical}
+    - {column: diet, type: categorical}
+  aux_combine: false
+  preprocessing:                         # standard compositional pipeline
+    - {name: filter_prevalence, min_prevalence: 0.1}
+    - {name: clr, pseudocount: 0.5}
+    - {name: standardize}
+  dropna: true
+  ground_truth: null                     # no ground truth for real data
+
+model:
+  latent_dim: 5                          # TODO: sweep this (scripts/sweep_aux.py / held-out ELBO)
+  hidden_dim: 128
+  n_layers: 3
+  activation: xtanh
+  prior_mean: learn
+  decoder_var: learn
+  encoder_uses_u: true
+
+training:
+  epochs: 500
+  batch_size: 128
+  lr: 0.001
+  beta: 1.0
+  kl_warmup_epochs: 20
+  val_fraction: 0.15
+  early_stopping_patience: 40
+  lr_patience: 15
+  seed: 0
+  device: auto
+  log_every: 25
+
+causal:
+  modes: [observed, augmented]
+  alpha: 0.01
+  indep_test: fisherz
+  max_samples: null                      # set e.g. 1000 if you switch to kci
+  use_tiers: true
+  max_k: 3                               # limit conditioning-set size with many taxa
+  footprint_threshold: 0.5
+
+output:
+  dir: outputs
+  run_name: null                         # null = timestamp

@@ -1,93 +1,167 @@
-# 2026-iVAE
+# 2026-iVAE: causality under hidden confounding in the gut microbiome
 
+CEI 2026 project (CentraleSupélec × LISN, Lusis chair).
 
+**Goal:** recover the true causal links between microbes when **unmeasured factors** (immune state, transit time, past antibiotics, …) create spurious correlations. The approach has three steps:
 
-## Getting started
+1. learn those hidden factors with an **identifiable VAE (iVAE)**, using recorded **auxiliary variables** (age, sex, diet);
+2. feed the latents to a **causal discovery** algorithm (PC for now; GES or LOAD later);
+3. map the result back onto the microbes.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab-student.centralesupelec.fr/popineau/2026-ivae.git
-git branch -M main
-git push -uf origin main
+```text
+ Data                  1 · iVAE                  2 · Causal graph             3 · Decoding
+ abundances x    ──►   latents ẑ that       ──►  PC on [x, ẑ]           ──►   relations mapped back
+ + aux u (age,         isolate the hidden        → microbe graph,             onto the observed
+   sex, diet)          confounders H             cleaned of spurious links    microbes
 ```
 
-## Integrate with your tools
+Reference: Khemakhem, Kingma, Monti, Hyvärinen. *Variational Autoencoders and Nonlinear ICA: A Unifying Framework.* AISTATS 2020 ([arXiv:1907.04809](https://arxiv.org/abs/1907.04809)).
 
-* [Set up project integrations](https://gitlab-student.centralesupelec.fr/popineau/2026-ivae/-/settings/integrations)
+---
 
-## Collaborate with your team
+## Quick start (5 minutes)
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```bash
+git clone https://gitlab-student.centralesupelec.fr/popineau/2026-ivae.git && cd 2026-ivae
+git checkout scaffold
 
-## Test and Deploy
+# environment (Python 3.11) -- or use conda, see docs/INSTALL.md
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -e ".[notebook,dev]"
+python -m ipykernel install --user --name cei-ivae --display-name "Python (cei-ivae)"
 
-Use the built-in continuous integration in GitLab.
+# check + run on the toy data
+pytest -q
+python scripts/make_toy_data.py
+python scripts/run_pipeline.py --config configs/toy.yaml
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+# demo notebook (kernel: "Python (cei-ivae)")
+jupyter lab notebooks/01_toy_pipeline_demo.ipynb
+```
 
-***
+**Full setup instructions** are in [docs/INSTALL.md](docs/INSTALL.md): venv and conda routes, Jupyter / VS Code kernels, GPU, cluster, troubleshooting.
 
-# Editing this README
+---
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Repository layout
 
-## Suggestions for a good README
+```text
+2026-ivae/
+├── README.md                  ← you are here
+├── pyproject.toml             package definition (pip install -e .)
+├── requirements.txt           pip route
+├── environment.yml            conda route
+├── configs/
+│   ├── toy.yaml               full pipeline on the toy dataset
+│   └── template_real_data.yaml   copy & edit for a real cohort
+├── src/cei_ivae/              the Python package
+│   ├── data/
+│   │   ├── dataset.py         DataConfig, prepare_data: table -> (X, U)
+│   │   ├── preprocessing.py   prevalence filter, CLR, standardize, ...
+│   │   ├── auxiliary.py       encoding of the auxiliary variables u
+│   │   └── toy.py             synthetic confounded microbiome with ground truth
+│   ├── models/ivae.py         the iVAE (prior p(z|u), encoder q(z|x,u), decoder p(x|z))
+│   ├── training.py            train_ivae, encode_latents, save/load_model
+│   ├── causal/
+│   │   ├── pc.py              PC wrapper (causal-learn) -> CausalGraph
+│   │   ├── discovery.py       modes: observed | augmented | latent
+│   │   └── decoding.py        decoder loadings, latent footprints
+│   ├── metrics.py             MCC (latent recovery), graph metrics (F1, SHD, ...)
+│   ├── plotting.py            figures
+│   └── pipeline.py            config-driven end-to-end runner
+├── scripts/
+│   ├── make_toy_data.py       generate data/toy/
+│   ├── run_pipeline.py        data -> iVAE -> PC -> decoding (everything)
+│   ├── train_ivae.py          step 1 only, exports latents.csv
+│   ├── run_causal_discovery.py   step 2 only, from any latents.csv
+│   ├── sweep_aux.py           compare choices of u / latent_dim (held-out ELBO, MCC)
+│   └── benchmark_toy.py       multi-seed benchmark: naive vs iVAE vs oracle
+├── notebooks/
+│   ├── 01_toy_pipeline_demo.ipynb   ← start here
+│   └── build_demo_notebook.py       source of the notebook (edit this, then rebuild)
+├── tests/                     pytest suite (~10 s)
+├── docs/
+│   ├── INSTALL.md             environment + kernel setup
+│   ├── PIPELINE.md            concepts, design choices, baseline results, how to extend
+│   └── ADDING_A_DATASET.md    plug-and-play guide for a new cohort
+├── data/                      (git-ignored except README; real data in data/raw/)
+└── outputs/                   (git-ignored) one folder per run
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+---
 
-## Name
-Choose a self-explaining name for your project.
+## Using it
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+### From the command line
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+# everything, driven by a YAML config
+python scripts/run_pipeline.py --config configs/toy.yaml
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+# override any config entry on the fly
+python scripts/run_pipeline.py --config configs/toy.yaml --run-name toy_sex \
+    --set "data.aux=[sex]" data.aux_combine=false
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+# test hypotheses for the auxiliary variable u and the number of latents
+python scripts/sweep_aux.py --config configs/toy.yaml --aux age_group,diet sex none --latent-dims 2 3 4
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+# benchmark the causal step over several random toy worlds
+python scripts/benchmark_toy.py --seeds 0 1 2 3 4
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Each run writes `outputs/<run_name>/`, containing:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+* `latents.csv` (the representation);
+* `graph_<mode>.csv` (edge lists);
+* `loadings.csv` (latent → microbe);
+* `metrics.json`, `model.pt`, `config.yaml`;
+* `figures/`.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### From Python
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```python
+from cei_ivae.data import DataConfig, prepare_data
+from cei_ivae.models import IVAEConfig
+from cei_ivae.training import TrainConfig, train_ivae, encode_latents
+from cei_ivae.causal import CausalConfig, discover
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+data = prepare_data(DataConfig(path="data/toy/toy_microbiome.csv", feature_prefix="taxon_",
+                               aux=["age_group", "diet"], aux_combine=True))
+res = train_ivae(data.X, data.U, IVAEConfig(latent_dim=3), TrainConfig(epochs=300, lr=3e-3))
+Z = encode_latents(res.model, data.X, data.U)                       # step 1: latents
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+g = discover(data.X, data.feature_names, Z, mode="augmented",       # step 2: PC on [X, Z]
+             config=CausalConfig(alpha=0.01))
+print(g.feature_graph.edges())                                      # microbe -> microbe
+print(g.latent_children)                                            # step 3: latent footprints
+```
 
-## License
-For open source projects, say how it is licensed.
+Every public function and class has a docstring: `help(cei_ivae.causal.discover)`.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### With your own data
+
+Follow [docs/ADDING_A_DATASET.md](docs/ADDING_A_DATASET.md): copy `configs/template_real_data.yaml`, point it to your table, choose the taxa columns, the auxiliary variables and the pre-processing (`filter_prevalence → clr → standardize`), then run the pipeline.
+
+---
+
+## Where we stand (toy baseline)
+
+| PC on … | skeleton F1 | SHD | spurious edges | missed edges |
+|---|---|---|---|---|
+| microbes only (naive) | 0.28 | 15.2 | 11.2 | 2.4 |
+| microbes + iVAE latents | 0.23 | 10.6 | 7.0 | 3.2 |
+| microbes + **true** H (oracle) | 0.62 | 4.4 | 1.2 | 2.2 |
+
+These are averages over 5 seeds (`scripts/benchmark_toy.py`). The iVAE recovers the confounders well (MCC ≈ 0.97). The latents remove about 40 % of the spurious links, but a large gap to the oracle remains, and closing it is the first research problem. [docs/PIPELINE.md](docs/PIPELINE.md) explains why the gap exists and lists directions to explore.
+
+## Conventions
+
+* Code lives in `src/cei_ivae/`. Scripts and notebooks only *call* it, so keep logic out of notebooks.
+* All randomness is seeded through the configs (`training.seed`, toy `--seed`).
+* Graph adjacency convention: `A[i,j]=1, A[j,i]=0` means `i → j`; `A[i,j]=A[j,i]=1` means undirected.
+* Never commit data from `data/raw/` or anything in `outputs/`.
+* Run `pytest -q` before pushing.
+
+## Origin of the code
+
+`src/cei_ivae/models/ivae.py` and `metrics.py` are documented re-implementations of the official iVAE code (`ilkhem/iVAE`: `models/nets.py`, `metrics/mcc.py`). [docs/PIPELINE.md](docs/PIPELINE.md#relation-to-the-original-code-ivae-master) has the full mapping of what was kept, changed and dropped.
