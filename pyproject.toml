@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cei-ivae"
+version = "0.1.0"
+description = "iVAE + causal discovery pipeline for gut-microbiome data under hidden confounding (CEI project, Lusis chair)."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+authors = [{ name = "CEI 2026 iVAE team" }]
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scipy>=1.10",
+    "scikit-learn>=1.3",
+    "torch>=2.2",
+    "causal-learn>=0.1.3.8",
+    "networkx>=3.0",
+    "matplotlib>=3.7",
+    "pyyaml>=6.0",
+    "tqdm>=4.65",
+]
+
+[project.optional-dependencies]
+notebook = ["jupyterlab>=4.0", "ipykernel>=6.25", "nbconvert>=7.0"]
+dev = ["pytest>=7.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
