@@ -43,6 +43,27 @@ jupyter lab notebooks/01_toy_pipeline_demo.ipynb
 
 ---
 
+## Graph corpus for the failure-mode study (`pipeline/failure_modes`)
+
+Feed one or many tabular datasets. The pipeline runs **iVAE → PC on [observed variables, latents]** under a grid of configurations, and stores every causal graph with its metadata. Each configuration is a set of reproducible strategies:
+- how `u` is chosen;
+- how the latent dimension is chosen;
+- the iVAE hyper-parameter preset;
+- the PC parameters.
+
+A ledger tracks every run.
+
+```bash
+python scripts/make_synthetic_corpus.py --out data/synthetic_corpus
+python scripts/run_graph_grid.py --data data/synthetic_corpus --grid configs/grids/quick.yaml --out results/graph_corpus
+python scripts/ledger.py summary --out results/graph_corpus
+```
+
+* Usage guide: [docs/GRAPH_CORPUS.md](docs/GRAPH_CORPUS.md)
+* PDF tutorial with the parameter grids: [docs/tutorial/graph_corpus_tutorial.pdf](docs/tutorial/graph_corpus_tutorial.pdf)
+
+---
+
 ## Repository layout
 
 ```text
@@ -53,6 +74,8 @@ jupyter lab notebooks/01_toy_pipeline_demo.ipynb
 ├── environment.yml            conda route
 ├── configs/
 │   ├── toy.yaml               full pipeline on the toy dataset
+│   ├── grids/                 configuration grids (quick, ofat, standard, full)
+│   ├── datasets/              example dataset manifest
 │   └── template_real_data.yaml   copy & edit for a real cohort
 ├── src/cei_ivae/              the Python package
 │   ├── data/
@@ -66,6 +89,7 @@ jupyter lab notebooks/01_toy_pipeline_demo.ipynb
 │   │   ├── pc.py              PC wrapper (causal-learn) -> CausalGraph
 │   │   ├── discovery.py       modes: observed | augmented | latent
 │   │   └── decoding.py        decoder loadings, latent footprints
+│   ├── failure_modes/         graph-corpus pipeline: datasets, strategies, grid, runner, store/ledger
 │   ├── metrics.py             MCC (latent recovery), graph metrics (F1, SHD, ...)
 │   ├── plotting.py            figures
 │   └── pipeline.py            config-driven end-to-end runner
@@ -75,7 +99,10 @@ jupyter lab notebooks/01_toy_pipeline_demo.ipynb
 │   ├── train_ivae.py          step 1 only, exports latents.csv
 │   ├── run_causal_discovery.py   step 2 only, from any latents.csv
 │   ├── sweep_aux.py           compare choices of u / latent_dim (held-out ELBO, MCC)
-│   └── benchmark_toy.py       multi-seed benchmark: naive vs iVAE vs oracle
+│   ├── benchmark_toy.py       multi-seed benchmark: naive vs iVAE vs oracle
+│   ├── make_synthetic_corpus.py  synthetic datasets in several regimes (with ground truth)
+│   ├── run_graph_grid.py      datasets x grid -> causal-graph corpus + ledger
+│   └── ledger.py              summary / show / failed / rebuild
 ├── notebooks/
 │   ├── 01_toy_pipeline_demo.ipynb   ← start here
 │   └── build_demo_notebook.py       source of the notebook (edit this, then rebuild)
@@ -83,9 +110,12 @@ jupyter lab notebooks/01_toy_pipeline_demo.ipynb
 ├── docs/
 │   ├── INSTALL.md             environment + kernel setup
 │   ├── PIPELINE.md            concepts, design choices, baseline results, how to extend
-│   └── ADDING_A_DATASET.md    plug-and-play guide for a new cohort
+│   ├── ADDING_A_DATASET.md    plug-and-play guide for a new cohort
+│   ├── GRAPH_CORPUS.md        graph-corpus pipeline guide
+│   └── tutorial/              PDF tutorial (+ LaTeX source and figure script)
 ├── data/                      (git-ignored except README; real data in data/raw/)
-└── outputs/                   (git-ignored) one folder per run
+├── outputs/                   (git-ignored) one folder per run
+└── results/                   (git-ignored) graph corpora
 ```
 
 ---

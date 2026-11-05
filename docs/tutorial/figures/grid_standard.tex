@@ -1,0 +1,16 @@
+\begin{tabular}{@{}lp{9.2cm}r@{}}
+\toprule
+axis & values & \# \\
+\midrule
+u (aux) & \texttt{none, all, each, top1:hetero, top2:hetero, top1:mi, top1:entropy, top1:elbo, bottom1:hetero, random1} & 13 \\
+latent dim k & \texttt{fixed:1, fixed:2, fixed:3, fixed:5, elbo:1-6, active:6, pca:0.8, kaiser, eigengap} & 9 \\
+iVAE preset & \texttt{base, small, beta2} & 3 \\
+PC $\alpha$ & \texttt{0.001, 0.01, 0.05} & 3 \\
+CI test & \texttt{fisherz} & 1 \\
+tiers & \texttt{True} & 1 \\
+max\_k & \texttt{auto} & 1 \\
+seed & \texttt{0, 1} & 2 \\
+\midrule
+\multicolumn{2}{@{}l}{design \texttt{random:300} (with 4 u-candidates)} & \textbf{300} \\
+\bottomrule
+\end{tabular}

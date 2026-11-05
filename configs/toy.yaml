@@ -41,7 +41,7 @@ training:
   log_every: 25
 
 causal:
-  modes: [observed, augmented, latent]   # naive baseline / PC on [X, Z] / PC on Z
+  modes: [observed, augmented]       # naive baseline / PC on [X, Z]  (latent-only mode is ill-posed, set aside)
   alpha: 0.01
   indep_test: fisherz
   max_samples: null
