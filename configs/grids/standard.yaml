@@ -1,0 +1,18 @@
+# Standard grid for the corpus: rich axes, 300 configurations sampled uniformly
+# from the full factorial design (reproducible via design_seed).
+name: standard
+design: random:300
+design_seed: 0
+seeds: [0, 1]
+
+aux: [none, all, each, top1:hetero, top2:hetero, top1:mi, top1:entropy, top1:elbo, bottom1:hetero, random1]
+latent_dim: [fixed:1, fixed:2, fixed:3, fixed:5, elbo:1-6, active:6, pca:0.8, kaiser, eigengap]
+ivae: [base, small, beta2]
+pc:
+  alpha: [0.001, 0.01, 0.05]
+  indep_test: [fisherz]
+  use_tiers: [true]
+  max_k: [auto]
+
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: false

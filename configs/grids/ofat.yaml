@@ -1,0 +1,17 @@
+# One-factor-at-a-time: start from the baseline (first value of every axis)
+# and vary ONE axis at a time. Cheap sensitivity analysis (32 runs / dataset with 4 u-candidates).
+name: ofat
+design: ofat
+seeds: [0, 1, 2]
+
+aux: [all, none, each, top1:hetero, top2:hetero, top1:mi, top1:entropy, top1:elbo, bottom1:hetero, random1]
+latent_dim: [elbo:1-6, fixed:1, fixed:2, fixed:3, fixed:5, active:6, pca:0.8, kaiser, eigengap]
+ivae: [base, small, large, beta2, fixedvar, meanprior]
+pc:
+  alpha: [0.01, 0.001, 0.05, 0.1]
+  indep_test: [fisherz]
+  use_tiers: [true, false]
+  max_k: [auto]
+
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: false

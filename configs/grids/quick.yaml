@@ -1,0 +1,32 @@
+# Quick grid: a few minutes per dataset on a laptop. Good for checking a new dataset.
+name: quick
+design: factorial            # every combination below
+seeds: [0]
+
+# --- auxiliary variable u (strategies, see docs/GRAPH_CORPUS.md) -------------
+aux:
+  - none                     # control: plain VAE
+  - all                      # every candidate
+  - top1:hetero              # candidate that most modulates variances (iVAE assumption)
+  - top1:mi                  # candidate with highest mutual information with X
+  - bottom1:hetero           # negative control
+  - random1                  # random control
+
+# --- latent dimension k --------------------------------------------------------
+latent_dim:
+  - fixed:2
+  - elbo:1-5                 # parsimonious held-out-ELBO rule over k = 1..5
+  - pca:0.8                  # k explaining 80% of the variance
+
+# --- iVAE hyper-parameter presets (built-ins: base small large beta2 fixedvar meanprior fast)
+ivae: [fast]
+
+# --- PC ------------------------------------------------------------------------------
+pc:
+  alpha: [0.01, 0.05]
+  indep_test: [fisherz]
+  use_tiers: [true]          # latents may cause observed variables, never the reverse
+  max_k: [auto]
+
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 60, lr: 0.005, early_stopping_patience: 10}}
+save_latents: false

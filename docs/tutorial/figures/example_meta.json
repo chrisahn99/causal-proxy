@@ -1,0 +1,46 @@
+{
+ "run_id": "01985ccd2d15",
+ "status": "ok",
+ "config": {
+  "aux": "top1:hetero",
+  "latent_dim": "elbo:1-5",
+  "ivae": "fast",
+  "alpha": 0.01,
+  "indep_test": "fisherz",
+  "use_tiers": true,
+  "max_k": "auto",
+  "seed": 0
+ },
+ "resolved": {
+  "aux_columns": [ "age_group" ],
+  "aux_dim": 5,
+  "aux_details": {
+   "scores": { "age": 0.429, "age_group": 0.504, "diet": 0.166, "sex": 0.038 },
+   "score": "hetero"
+  },
+  "latent_dim": 4,
+  "latent_details": {
+   "probe_neg_elbo": { "1": 11.37, "2": 8.14, "3": 4.76, "4": 4.49, "5": 4.59 },
+   "tol": 0.01,
+   "clipped": false
+  },
+  "max_k": null
+ },
+ "diagnostics": {
+  "ivae": {
+   "best_val_neg_elbo": 4.296,
+   "kl_per_unit": [ 0.53, 1.88, 2.06, 2.3 ],
+   "active_units": 4,
+   "...": "..."
+  },
+  "aux": { "n_segments": 5, "min_segment_size": 568 }
+ },
+ "graph": {
+  "n_nodes": 14,
+  "n_edges": 28,
+  "n_edges_observed": 12,
+  "n_edges_latent": 16,
+  "n_directed": 26,
+  "n_undirected": 2
+ }
+}

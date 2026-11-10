@@ -1,0 +1,339 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\definecolor{accent}{HTML}{E07B1A}
+\definecolor{obs}{HTML}{1565C0}
+\definecolor{codebg}{HTML}{F5F5F5}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{codebg},frame=single,rulecolor=\color{black!15},
+  columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false,aboveskip=6pt,belowskip=6pt,
+  framesep=4pt,xleftmargin=4pt,xrightmargin=4pt}
+\lstdefinestyle{bash}{language=bash,morekeywords={python}}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\zhat}{\hat{\mathbf z}}
+
+\input{figures/stats.tex}
+\input{figures/example_run.tex}
+
+\title{\textbf{Building a causal-graph corpus with iVAE + PC}\\[2pt]
+\large Tutorial for the failure-mode study --- CEI 2026, branch \texttt{pipeline/failure\_modes}}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.2cm}
+
+\begin{abstract}
+\noindent
+This tutorial shows how to turn a collection of tabular datasets into a \emph{corpus of causal graphs}.
+Every graph is produced by the same pipeline (an identifiable VAE on a chosen auxiliary variable $u$, followed by
+the PC algorithm on the observed variables \emph{and} the learned latents) under a different
+\emph{configuration}. Configurations are not arbitrary picks: each parameter is chosen by a named, reproducible
+\emph{strategy} (``the candidate that most modulates the variances'', ``the latent dimension preferred by the held-out
+ELBO''). The corpus therefore supports the next question of the project: \emph{when} does causal discovery fail,
+and \emph{which} data properties or strategy choices signal it? All numbers and figures below come from a real run
+on \statndatasets{} synthetic datasets (\statnok{} graphs).
+\end{abstract}
+
+%=====================================================================================
+\section{The pipeline in one picture}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 7mm, >={Stealth[length=2.4mm]},
+  box/.style={draw,rounded corners=2pt,align=center,font=\small,minimum height=10mm,inner sep=4pt},
+  databox/.style={box,fill=black!5}, stage/.style={box,fill=accent!12,draw=accent!80!black},
+  outbox/.style={box,fill=obs!8,draw=obs}]
+\node[databox] (ds) {datasets\\\scriptsize CSV + optional YAML};
+\node[databox,below=of ds] (grid) {grid\\\scriptsize strategies $\times$ presets};
+\node[stage,right=9mm of ds,yshift=-7mm] (res) {1. resolve\\\scriptsize $u$, $k$, max\_k};
+\node[stage,right=of res] (ivae) {2. iVAE\\\scriptsize $\zhat = \mathbb E[z\mid x,u]$};
+\node[stage,right=of ivae] (pc) {3. PC on $[x,\zhat]$\\\scriptsize tiers: $\zhat \prec x$};
+\node[outbox,right=of pc] (save) {4. save\\\scriptsize graph + meta\\\scriptsize + ledger row};
+\draw[->] (ds) -- (res); \draw[->] (grid) -- (res);
+\draw[->] (res) -- (ivae); \draw[->] (ivae) -- (pc); \draw[->] (pc) -- (save);
+\node[font=\scriptsize,text=black!60,below=1mm of ivae,align=center] {cached: shared by configs\\with the same $(u,k,\text{preset},\text{seed})$};
+\end{tikzpicture}
+\caption{For every dataset and every configuration of the grid. Only the \emph{augmented} variant is used:
+PC runs on the observed variables plus the latents (PC on latents alone is ill-posed: iVAE latents are
+independent given $u$ by construction).}
+\end{figure}
+
+\paragraph{What the pipeline does \emph{not} do.} It never evaluates graphs. If a dataset comes with a ground-truth
+graph (synthetic data), its path and SHA-256 are recorded so that a later, separate evaluation step can use them.
+
+%=====================================================================================
+\section{Setup}
+
+Install the environment once (see \code{docs/INSTALL.md}, venv or conda), then:
+\begin{lstlisting}[style=bash]
+git checkout pipeline/failure_modes
+source .venv/bin/activate                           # or: conda activate cei-ivae
+python scripts/make_synthetic_corpus.py --out data/synthetic_corpus   # 7 regimes, with ground truth
+pytest -q                                            # 30 tests, ~5 s
+\end{lstlisting}
+
+%=====================================================================================
+\section{Step 1 --- Feeding datasets}
+
+A dataset is one table (CSV, TSV or parquet), one row per sample. Each column is either an \textbf{observed
+variable} (a node of the causal graph), an \textbf{auxiliary candidate} (may be chosen as $u$, never a node) or
+ignored (id, dropped columns).
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+column & role (auto-detection) \\ \midrule
+\code{sample\_id} / \code{id} / \code{sample} & id, ignored \\
+non-numeric, or numeric with $\le 20$ distinct values & auxiliary candidate \\
+any other numeric column & observed variable \\ \bottomrule
+\end{tabular}
+\end{center}
+
+Auto-detection can be overridden in three ways, from lightest to most durable:
+\begin{lstlisting}[style=bash]
+python scripts/run_graph_grid.py --data my.csv                                  # auto
+python scripts/run_graph_grid.py --data my.csv --aux-candidates age diet sex    # CLI override
+python scripts/run_graph_grid.py --data folder_or_manifest.yaml                 # sidecars / manifest
+\end{lstlisting}
+A \emph{sidecar} \code{my.yaml} next to \code{my.csv} is picked up automatically:
+\begin{lstlisting}
+name: cohort_A
+aux_candidates: [age, sex, bmi, diet]     # with explicit candidates, other numeric columns = observed
+observed_regex: "^g__"                    # (optional) or observed_prefix / observed: [...]
+continuous_aux: bins5                     # continuous candidates: raw (default) or K quantile bins
+preprocessing: [{name: filter_prevalence, min_prevalence: 0.1}, {name: clr}, {name: standardize}]
+ground_truth: truth/cohort_A_truth.csv    # referenced only
+\end{lstlisting}
+Every dataset gets the id \code{<name>-<8 hex of its SHA-256>}. If the file changes, the id changes. Cheap
+\emph{data descriptors}, which are candidate failure-mode signals, are stored once per dataset. Table~\ref{tab:desc}
+shows them for the demo corpus.
+
+\begin{table}[H]\centering\small
+\input{figures/descriptors.tex}
+\caption{Descriptors of the 7 synthetic regimes (from \code{datasets/<id>.json}). \emph{cond.} is the condition
+number of the correlation matrix. \emph{weak\_aux}: $u$ barely modulates the hidden factors. \emph{nonlinear}: tanh
+mechanisms.}
+\label{tab:desc}
+\end{table}
+
+%=====================================================================================
+\section{Step 2 --- The grid: strategies instead of arbitrary choices}
+
+A grid file (\code{configs/grids/*.yaml}) lists, for every axis, the \emph{strategies} to try. A strategy is
+resolved on each dataset deterministically. The ledger records the rule (\code{aux\_strategy}) \emph{and} its
+outcome (\code{aux\_columns}), so heuristics can be compared across very different datasets.
+
+\subsection*{Auxiliary variable $u$}
+\begin{center}\small
+\begin{tabular}{@{}lp{6.4cm}p{5.1cm}@{}}
+\toprule
+strategy & meaning & rationale \\ \midrule
+\code{none} & no $u$ (plain VAE) & non-identifiable control \\
+\code{all} & every candidate & use everything \\
+\code{each} & one run per candidate (\code{col:<c>}) & exhaustive sweep \\
+\code{col:a+b} & explicit columns & domain hypothesis \\
+\code{top<k>:hetero} & $k$ candidates that most \emph{modulate the variance} of $x$ & the iVAE identifiability assumption \\
+\code{top<k>:mi} & highest mutual information with $x$ & most informative \\
+\code{top<k>:entropy} & most balanced levels & Theorem 1 needs $\geq k{+}1$ segments \\
+\code{top<k>:elbo} & best held-out ELBO of a probe iVAE & model-based selection \\
+\code{bottom<k>:<score>} & the $k$ worst & negative control \\
+\code{random<k>} & random (seeded by dataset id + run seed) & random control \\ \bottomrule
+\end{tabular}
+\end{center}
+The variance-modulation score of a candidate $c$ with levels $\ell$ is
+$\mathrm{hetero}(c) = \frac1p\sum_{j=1}^p \operatorname{std}_\ell\big(\log \widehat{\operatorname{Var}}(x_j\mid c=\ell)\big)$.
+Continuous candidates are quantile-binned for scoring.
+
+\subsection*{Latent dimension $k$}
+\begin{center}\small
+\begin{tabular}{@{}lp{11.4cm}@{}}
+\toprule
+\code{fixed:<k>} & $k$ given \\
+\code{elbo:<lo>-<hi>[@tol]} & train probe iVAEs for each $k$; keep the \emph{smallest} $k$ whose held-out $-$ELBO is within \code{tol} (1\,\%) of the best \\
+\code{active:<kmax>[@thr]} & probe iVAE with $k_{\max}$ latents; $k$ = number of units with KL $>$ \code{thr} (0.05 nats) \\
+\code{pca:<frac>} & smallest $k$ explaining \code{frac} of the variance \\
+\code{kaiser} / \code{eigengap} & \#\,correlation eigenvalues $>1$ / position of the largest spectral gap \\ \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{iVAE presets, PC parameters, designs}
+\textbf{Presets} bundle hyper-parameters: \code{base}, \code{small}, \code{large}, \code{beta2}, \code{fixedvar},
+\code{meanprior} and \code{fast}, plus your own via \code{ivae\_presets:} in the grid. \textbf{PC} takes the
+level $\alpha$, the CI test, tiers (forbid observed $\to$ latent) and \code{max\_k} (conditioning-set cap; \code{auto}
+means unlimited for $\le 20$ nodes, 3 for $\le 50$, else 2). \textbf{Designs}: \code{factorial} (every combination),
+\code{ofat} (one factor at a time around the first value of each axis) and \code{random:N} (a seeded sample of the
+factorial).
+
+\subsection*{The grids that ship with the repository}
+
+\begin{table}[H]\centering\small
+\input{figures/grid_quick.tex}
+\caption{\code{configs/grids/quick.yaml}: the grid used for this tutorial (about 30\,s per dataset).}
+\end{table}
+
+\begin{table}[H]\centering\small
+\input{figures/grid_standard.tex}
+\caption{\code{configs/grids/standard.yaml}: the corpus default. The full factorial is sampled down to 300 configurations.}
+\end{table}
+
+\begin{center}\small
+\begin{tabular}{@{}llrl@{}}
+\toprule
+grid & design & runs / dataset & use \\ \midrule
+\code{quick} & factorial & \statrunsquick & check a new dataset \\
+\code{ofat} & one-factor-at-a-time & \statrunsofat & sensitivity of each axis \\
+\code{standard} & random:300 & \statrunsstandard & corpus default \\
+\code{full} & factorial & \statrunsfull & cluster only, with \code{--shard} \\ \bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize (counts with 4 auxiliary candidates; trainings are shared, so the real cost is much lower)}
+\end{center}
+
+%=====================================================================================
+\clearpage
+\section{Step 3 --- Running}
+
+\begin{lstlisting}[style=bash]
+python scripts/run_graph_grid.py --data data/synthetic_corpus --grid configs/grids/quick.yaml --dry-run
+python scripts/run_graph_grid.py --data data/synthetic_corpus --grid configs/grids/quick.yaml \
+                                 --out results/tutorial_corpus
+\end{lstlisting}
+Each run prints one line: strategy strings $\to$ resolved values $\to$ number of edges.
+\begin{lstlisting}
+[baseline_s0-21626a76] n=3000 p=10 | roles: spec | u-candidates: ['age', 'age_group', 'diet', 'sex'] | 36 configs
+  [13/36] 4f04cc4bf852 ok  aux=top1:hetero dim=fixed:2 ivae=fast alpha=0.01 seed=0 -> u=age_group k=2 edges(obs)=9
+\end{lstlisting}
+\begin{itemize}
+\item \textbf{Resumable.} Run ids hash the dataset, the strategies and the \emph{content} of the presets. Existing runs
+are skipped, so after an interruption, or after adding values to an axis, just rerun the command.
+\item \textbf{Parallel / cluster.} \code{--shard i/n} processes a disjoint $1/n$ of the runs. Ledger writes are file-locked.
+\item \textbf{Budget.} \code{--max-runs N}. \textbf{Failures} are recorded (\code{status: failed} + error) instead of stopping the run, because they are data too.
+\end{itemize}
+The demo corpus: \statnok{} graphs on \statndatasets{} datasets, from only \statntrain{} distinct iVAE trainings
+(\stattrainmin{} min of training in total).
+
+%=====================================================================================
+\section{Step 4 --- What is saved}
+
+\begin{lstlisting}
+results/tutorial_corpus/
+|-- ledger.csv                      one row per graph
+|-- datasets/<dataset_id>.json      roles, descriptors, u-candidate scores, ground-truth reference
+|-- grids/quick-<hash>.yaml         exact copy of the grid
+`-- graphs/<dataset_id>/<run_id>/
+    |-- meta.json                   config + resolved choices + diagnostics + timings + versions
+    |-- graph.json                  nodes (observed | latent) and edges (-> | --)
+    `-- adjacency.csv               same graph as a labelled matrix
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[c]{0.43\textwidth}\centering
+\includegraphics[width=\linewidth]{figures/example_graph.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.54\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+{"format": "cpdag-v1",
+ "nodes": [{"name": "z1", "kind": "latent"},
+           {"name": "taxon_01", "kind": "observed"},
+           ...],
+ "edges": [{"source": "z2", "target": "taxon_04",
+            "type": "->"},
+           {"source": "taxon_01", "target": "taxon_06",
+            "type": "--"}, ...]}
+\end{lstlisting}
+\small Read it back with\\ \code{load\_graph(run\_dir, observed\_only=True)}.
+\end{minipage}
+\caption{Run \code{\exrun} on \code{\exdataset}: $u$ = \code{\exu} (strategy \code{top1:hetero}),
+$k=\exk$ (strategy \code{elbo:1-5}), $\alpha=0.01$. Orange: latent nodes and their edges. Undirected edges are
+those PC could not orient.}
+\end{figure}
+
+\noindent The \code{meta.json} of the same run (abridged) keeps \emph{why} each value was chosen: the candidate
+scores and the probe ELBO of every $k$.
+\lstinputlisting[basicstyle=\ttfamily\scriptsize]{figures/example_meta.json}
+
+\begin{table}[H]\centering\scriptsize
+\input{figures/ledger_excerpt.tex}
+\caption{Excerpt of \code{ledger.csv} (selected columns; \emph{obs}/\emph{lat} = observed--observed /
+latent--observed edges). Inspect it with \code{python scripts/ledger.py summary|show|failed|rebuild}.}
+\end{table}
+
+%=====================================================================================
+\section{A first look at the demo corpus}
+
+The figures below only describe \emph{what was produced}; no ground truth is used. They show why strategy-level
+bookkeeping matters.
+
+\begin{table}[H]\centering\small
+\input{figures/resolved_aux.tex}
+\caption{What each $u$-strategy resolved to. The variance-modulation and MI heuristics pick an informative variable
+(\code{age\_group}, or \code{age}), \code{bottom1:hetero} picks the uninformative \code{sex}, and
+\code{random1} differs per dataset. In \emph{weak\_aux} the heuristics still return \code{age\_group}, although
+no candidate is really informative there. Only the \emph{scores} (next figure) reveal it, which is why they are
+recorded.}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{figures/candidate_scores.pdf}
+\caption{Candidate scores (from \code{datasets/<id>.json}). In \emph{weak\_aux}, where $u$ barely modulates the
+hidden factors, the scores collapse. This dataset-level signal is available \emph{before} any graph is computed.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\begin{minipage}{0.45\textwidth}\centering
+\includegraphics[width=\linewidth]{figures/resolved_k.pdf}
+\end{minipage}\hfill
+\begin{minipage}{0.52\textwidth}\centering
+\includegraphics[width=\linewidth]{figures/edges_by_strategy.pdf}
+\end{minipage}
+\caption{Left: latent dimension chosen by each rule (the true number of hidden factors is 3, or 1 in
+\emph{one\_confounder}). Right: graph density depends on the strategy combination.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\textwidth]{figures/edges_box.pdf}
+\caption{Across the 36 configurations of one dataset, the number of observed edges varies widely. Explaining this
+variability, and relating it to distance from the truth, is the failure-mode question.}
+\end{figure}
+
+%=====================================================================================
+\section{Team workflow and checklist}
+
+\begin{enumerate}
+\item Put your table in \code{data/raw/}, which is git-ignored. Write a sidecar YAML if the roles are not obvious.
+\item \code{--dry-run} with \code{quick.yaml}, and check the detected roles and candidates.
+\item Run \code{quick}, then \code{standard}, into the \emph{shared} corpus directory.
+\item \code{python scripts/ledger.py summary}, then \code{failed} to check for errors.
+\item To merge corpora computed on different machines, copy the \code{graphs/} and \code{datasets/} folders, then run
+\code{ledger.py rebuild}.
+\end{enumerate}
+
+\paragraph{Extending.} New $u$-score: \code{strategies.py} (\code{score\_*}, \code{AUX\_SCORES}). New $k$-rule:
+\code{resolve\_latent\_dim}. New preset: \code{grid.py} or \code{ivae\_presets:}. GES/LOAD instead of PC: a function
+returning a \code{CausalGraph}, called from \code{runner.py}. New metadata: \code{execute\_run}, plus
+\code{LEDGER\_COLUMNS}. The full reference is in \code{docs/GRAPH\_CORPUS.md}.
+
+\paragraph{Regenerating this document.}
+\begin{lstlisting}[style=bash]
+python scripts/run_graph_grid.py --data data/synthetic_corpus --grid configs/grids/quick.yaml \
+                                 --out results/tutorial_corpus
+python docs/tutorial/make_tutorial_figures.py --corpus results/tutorial_corpus
+cd docs/tutorial && latexmk -pdf graph_corpus_tutorial.tex
+\end{lstlisting}
+
+\end{document}

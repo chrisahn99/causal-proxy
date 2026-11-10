@@ -1,0 +1,22 @@
+# Manifest: several datasets with explicit specs. Paths are relative to THIS file.
+# Any field of DatasetSpec can be set (see docs/GRAPH_CORPUS.md); omitted fields
+# fall back to auto-detection / defaults.
+datasets:
+  - path: ../../data/toy/toy_microbiome.csv
+    name: toy
+    id_column: sample_id
+    observed_prefix: taxon_                      # graph nodes
+    aux_candidates: [age, age_group, diet, sex]  # what strategies may pick as u
+    ground_truth: ../../data/toy/toy_microbiome_ground_truth.npz   # referenced only
+
+  # - path: ../../data/raw/cohort_A_abundances.csv
+  #   name: cohort_A
+  #   id_column: sample_id
+  #   observed_regex: "^g__"
+  #   aux_candidates: [age, sex, bmi, diet, antibiotics_6m]
+  #   continuous_aux: bins5                      # continuous u-candidates -> 5 quantile bins
+  #   preprocessing:
+  #     - {name: filter_prevalence, min_prevalence: 0.1}
+  #     - {name: clr, pseudocount: 0.5}
+  #     - {name: standardize}
+  #   max_observed: 60                           # keep the 60 most variable taxa
