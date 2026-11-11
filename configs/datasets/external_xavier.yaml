@@ -1,0 +1,124 @@
+datasets:
+- name: B02_sachs
+  path: ../../data/external/B02_sachs/data.csv
+  observed:
+  - Raf
+  - Mek
+  - Plcg
+  - PIP2
+  - PIP3
+  - Erk
+  - Akt
+  - PKA
+  - PKC
+  - P38
+  - Jnk
+  aux_candidates: []
+  preprocessing:
+  - name: standardize
+  ground_truth: ../../data/external/B02_sachs/truth_adjacency.csv
+  notes: external benchmark, no auxiliary variable available
+- name: G02_sf_gp_01
+  path: ../../data/external/G02_sf_gp_01/data.csv
+  observed:
+  - x0
+  - x1
+  - x2
+  - x3
+  - x4
+  - x5
+  - x6
+  - x7
+  - x8
+  - x9
+  aux_candidates: []
+  preprocessing:
+  - name: standardize
+  ground_truth: ../../data/external/G02_sf_gp_01/truth_adjacency.csv
+  notes: external benchmark, no auxiliary variable available
+- name: G02_sf_gp_02
+  path: ../../data/external/G02_sf_gp_02/data.csv
+  observed:
+  - x0
+  - x1
+  - x2
+  - x3
+  - x4
+  - x5
+  - x6
+  - x7
+  - x8
+  - x9
+  aux_candidates: []
+  preprocessing:
+  - name: standardize
+  ground_truth: ../../data/external/G02_sf_gp_02/truth_adjacency.csv
+  notes: external benchmark, no auxiliary variable available
+- name: G02_sf_gp_03
+  path: ../../data/external/G02_sf_gp_03/data.csv
+  observed:
+  - x0
+  - x1
+  - x2
+  - x3
+  - x4
+  - x5
+  - x6
+  - x7
+  - x8
+  - x9
+  aux_candidates: []
+  preprocessing:
+  - name: standardize
+  ground_truth: ../../data/external/G02_sf_gp_03/truth_adjacency.csv
+  notes: external benchmark, no auxiliary variable available
+- name: G02_sf_gp_04
+  path: ../../data/external/G02_sf_gp_04/data.csv
+  observed:
+  - x0
+  - x1
+  - x2
+  - x3
+  - x4
+  - x5
+  - x6
+  - x7
+  - x8
+  - x9
+  aux_candidates: []
+  preprocessing:
+  - name: standardize
+  ground_truth: ../../data/external/G02_sf_gp_04/truth_adjacency.csv
+  notes: external benchmark, no auxiliary variable available
+- name: G02_sf_gp_05
+  path: ../../data/external/G02_sf_gp_05/data.csv
+  observed:
+  - x0
+  - x1
+  - x2
+  - x3
+  - x4
+  - x5
+  - x6
+  - x7
+  - x8
+  - x9
+  aux_candidates: []
+  preprocessing:
+  - name: standardize
+  ground_truth: ../../data/external/G02_sf_gp_05/truth_adjacency.csv
+  notes: external benchmark, no auxiliary variable available
+- name: P01_station1
+  path: ../../data/external/P01_station1/data.csv
+  observed:
+  - Station1_mp_0
+  - Station1_mp_1
+  - Station1_mp_2
+  - Station1_mp_3
+  - Station1_mp_4
+  - Station1_mp_5
+  aux_candidates: []
+  preprocessing:
+  - name: standardize
+  ground_truth: ../../data/external/P01_station1/truth_adjacency.csv
+  notes: external benchmark, no auxiliary variable available
