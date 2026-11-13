@@ -61,6 +61,8 @@ Conditioning on it erases true edges: recall drops from $0.66$ to $0.43$, while 
 keeps $0.62$. Extra latents make this worse, and the ELBO rule picks too many ($k\approx5$ when the truth
 is 1--3). \textbf{Cross-fitting the encoder does not fix (B)} (248 DAGs, F1 $\Delta=+0.004$, $p=0.76$): the
 loss comes from latents that encode taxon-specific variance, not from over-fitting (Section~\ref{sec:crossfit}).
+None of the fixes we tried escapes the trade-off (k by parallel analysis or the true k, pruning, leave-pair-out),
+and 3 \emph{random projections} of $x$ give the pipeline's F1 (Section~\ref{sec:fixes}).
 \end{finding}
 
 \begin{finding}{3. Identifiability buys almost nothing for the graph}
@@ -87,9 +89,10 @@ domain.
 \paragraph{What to do next, by expected impact.}
 \begin{enumerate}[leftmargin=*]
 \item \textbf{Fix the CI step, not the latents.} Use CI tests that account for proxy error (error-in-variables /
-tolerance scaled to the estimated residual confounding) for (A). For (B), keep only confounder variance in
-$\zhat$: $k$ chosen for the graph, penalties on single-taxon latents, leave-pair-out encoders. Cross-fitting over
-samples was tested and does not help.
+tolerance scaled to the estimated residual confounding) for (A). For (B), always condition on the latents
+rather than treating them as optional PC nodes: with the true $H$ this gives F1 $0.98$ instead of $0.70$. With an
+imperfect proxy this design needs exactly such a tolerant test. Cross-fitting, $k$ selection, pruning and
+leave-pair-out encoders were tested and do not help.
 \item \textbf{Non-parametric tests} (RCIT) whenever confounding may be non-linear: the only regime where the
 iVAE step clearly pays off here.
 \item \textbf{A compositional-aware front end} (count / ZINB decoder, ALR) before trusting any graph on 16S data.
@@ -273,6 +276,65 @@ of fitting the encoder:
 \item choose $k$ for the graph rather than for the ELBO;
 \item penalise latents whose decoder Jacobian is dominated by one taxon;
 \item use leave-pair-out encoders, which remove exactly the leakage that matters for the pair being tested.
+\end{itemize}
+These three ideas are tested in Section~\ref{sec:fixes}. None of them improves the graph.
+
+\section{Coarse direction 3c --- fixes for over-conditioning stay on one trade-off}\label{sec:fixes}
+
+We tested fixes that change \emph{what goes into $\zhat$}, and fixes that change \emph{how PC uses it}. The data
+are the same 248 DAGs, run with \texttt{scripts/fix\_overconditioning.py} and \texttt{scripts/proxy\_controls.py}.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fix_overcond.png}
+\caption{Top: pipeline PC (latents are optional nodes in tier 0). Bottom: a stable-PC skeleton that
+\emph{always} conditions on a latent block $C$, which may depend on the tested pair. Means over 248 DAGs, 95\,\% CI.}
+\end{figure}
+
+\paragraph{Choosing the latents better.}
+\begin{itemize}
+\item \textbf{Every variant stays within $\pm0.012$ F1 of the pipeline}, and none is significant:
+  \begin{itemize}
+  \item $k$ by parallel analysis: $+0.005$;
+  \item dropping single-taxon latents: $+0.012$ ($p=0.16$; recall $+0.03$, $p=5\cdot10^{-5}$);
+  \item the true number of hidden factors: $+0.007$.
+  \end{itemize}
+\item \textbf{The right $k$ matters only when $k=3$ is too many:} with one factor, F1 goes from $0.36$ to $0.52$;
+  with two, from $0.29$ to $0.40$.
+\item \textbf{Pruning does find junk latents:} dropped latents have $R^2$ $0.20$ on $H$ at $k=5$.
+\item \textbf{Three random projections of $x$ give the pipeline's F1} ($0.316$ vs.\ $0.317$, paired $p=0.74$).
+  The iVAE removes $0.09$ more confounded links and loses $0.06$ more recall. Pure-noise latents reproduce naive
+  PC exactly, so the effect comes from conditioning on summaries of $x$, not from running more tests.
+\end{itemize}
+
+\paragraph{Changing how PC uses the proxy.}
+\begin{itemize}
+\item \textbf{Always conditioning on the true $H$ gives F1 $0.98$}, against $0.70$ when $H$ enters as ordinary
+  nodes. Our own implementation reproduces the $0.70$, so the low oracle ceiling of the study comes from the
+  augmented design, not from the data or from causal-learn.
+\item \textbf{A proxy independent of $x$ no longer over-conditions} (recall $0.97$ at $r=0.99$), \textbf{but
+  barely deconfounds} ($0.53$ of confounded pairs still linked, naive $0.54$). In this design mechanism A rules
+  alone.
+\item \textbf{Leave-pair-out removes over-conditioning but undoes the deconfounding.} Computing the proxy
+  without $x_a,x_b$ brings recall back to $0.96$--$0.97$, but $0.81$--$0.82$ of the confounded pairs stay linked,
+  \emph{more} than naive. The truth-supervised linear proxy behaves the same, so this is not an iVAE issue. Two
+  likely causes: $x_a,x_b$ are the best measurements of their own confounder; and a proxy built from the other
+  taxa conditions on descendants of $a$ and $b$. With the iVAE retrained per pair (24 DAGs of 8 hard regimes): recall $0.96$,
+  confounded linked $0.87$ (naive on the same DAGs: $0.65$).
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{fix_frontier.png}
+\caption{Deconfounding vs.\ lost true edges for every conditioning variable. Proxies computed from $x$ move
+along one trade-off; only the true $H$ reaches the top right.}
+\end{figure}
+
+\textbf{Implication.} No proxy computed from the observed taxa is both precise enough and free of the tested
+pair. This covers iVAE latents with any $k$, pruned latents, random projections, the best linear predictor, and
+leave-pair-out versions of each. What remains open:
+\begin{itemize}
+\item an always-condition PC with a CI test that tolerates the residual confounding of an imperfect proxy;
+\item information on $H$ that does not come from the tested taxa, such as other omics layers or a proxy built
+      from $u$ alone.
 \end{itemize}
 
 \section{Coarse direction 4 --- identifiability and the choice of $u$ barely reach the graph}

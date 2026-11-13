@@ -35,6 +35,12 @@ reproduce everything are at the end of this page.
      *linear* proxy E[H | x, u] is also a function of X, yet keeps recall at 0.58 and reaches F1 0.40 (naive
      0.33). So the recall loss comes from **what ẑ encodes**: variance of X that is not H. It is not
      over-fitting, and it is not "being a function of X" as such.
+     **Fixes aimed at the latent content do not help either** (§4c): choosing k by parallel analysis,
+     pruning single-taxon latents, or even using the true k moves F1 by ≤ 0.012. Three *random projections*
+     of X give the same F1 as the iVAE (0.316 vs 0.317, p = 0.74). Leave-pair-out proxies restore recall
+     (0.96) but leave more confounded pairs linked than naive PC (0.81 vs 0.54). With proxies computed from
+     X, every fix trades deconfounding against lost edges. A side finding: PC that *always* conditions on the
+     true H reaches F1 0.98, against 0.70 when H enters PC as ordinary nodes.
 3. **The choice of u (identifiability) barely reaches the graph.** With `u` = the true segments, MCC is
    0.90. With no `u` (a plain VAE), MCC is 0.78. Yet the *subspace* recovery (R² of H on all latents) is about the
    same (≈ 0.92–0.96), and the graph gains only +0.023 F1 (significant: Wilcoxon p = 0.02 over 248 paired DAGs;
@@ -272,6 +278,81 @@ OFAT datasets (31 regimes × 8 DAGs). Settings: oracle u, k = 3, preset `base`, 
     * leave-pair-out encoders (ẑ for testing (x_a, x_b) computed without x_a, x_b). Unlike cross-fitting
       over samples, this removes exactly the leakage that matters.
   * "Over-conditioning" should not be described as a sample-reuse effect.
+  * These candidate fixes are tested in §4c. None of them improves the graph.
+
+## 4c. Fixes for over-conditioning: none escapes the trade-off (`scripts/fix_overconditioning.py`)
+
+§4b pointed at latents that carry taxon-specific variance. We tested fixes that change what goes into ẑ, and
+fixes that change how PC uses it. The data are the same 248 linear-mechanism DAGs: oracle u, preset `base`,
+Fisher-z, α = 0.01.
+
+![fixes](failure_modes/fix_overcond.png)
+
+**(1) Choosing the latents better: within ±0.012 F1 of the pipeline.**
+
+| pipeline PC, latents as nodes | recall | confounded linked | F1 | Δ F1 vs pipeline (p) |
+|---|---|---|---|---|
+| naive PC (= 3 pure-noise latents) | 0.65 | 0.54 | 0.33 | |
+| 3 random projections of X | 0.50 | 0.38 | 0.32 | −0.000 (0.74) |
+| **pipeline (k = 3)** | 0.43 | 0.29 | 0.32 | |
+| k by parallel analysis | 0.45 | 0.30 | 0.32 | +0.005 (0.82) |
+| k = 3, single-taxon latents dropped | 0.46 | 0.31 | 0.33 | +0.012 (0.16) |
+| k = 5, single-taxon latents dropped | 0.42 | 0.30 | 0.31 | −0.011 (0.08) |
+| k = true number of H (ceiling) | 0.44 | 0.30 | 0.32 | +0.007 (0.10) |
+| linear E[H \| x, u] (uses the truth) | 0.58 | 0.31 | 0.40 | |
+| oracle H | 0.68 | 0.05 | 0.70 | |
+
+* **The right k helps only when the pipeline's k = 3 is too many.** With 1 hidden factor, F1 goes from 0.36 to
+  0.52 with the true k (0.51 with pruning). With 2 factors it goes from 0.29 to 0.40 (0.41 with parallel
+  analysis). Elsewhere it changes nothing. Parallel analysis finds the true k in 158 / 248 DAGs and
+  under-selects the rest (55 of 224 three-factor DAGs get k = 2).
+* **Pruning finds the junk:** at k = 5, the dropped latents have R² 0.20 on H. Pruning still gives no F1
+  gain. It adds +0.03 recall (p = 5e-5) at the price of +0.02 confounded links.
+* **A random 3-dimensional linear summary of X gives the same F1 as the iVAE pipeline** (0.316 vs 0.317,
+  paired p = 0.74, wins 49 %). The iVAE removes 0.09 more confounded links and loses 0.06 more recall. Pure-noise
+  latents give exactly naive PC, so the effect is not "more tests". It comes from conditioning on summaries of X.
+
+**(2) Changing how PC uses the proxy.** We implemented a stable-PC skeleton with Fisher-z that **always**
+conditions on a latent block C. The block may depend on the tested pair (a, b), which is what makes
+leave-pair-out possible. On naive PC it reproduces causal-learn exactly.
+
+| skeleton PC, always conditioning on C | recall | confounded linked | F1 |
+|---|---|---|---|
+| C = ∅ (naive) | 0.65 | 0.54 | 0.33 |
+| C = iVAE ẑ (k = 3) | 0.60 | 0.51 | 0.24 |
+| C = linear E[H \| x, u] | 0.83 | 0.57 | 0.36 |
+| C = ẑ predicted without x_a, x_b (linear leave-pair-out) | 0.96 | 0.81 | 0.30 |
+| C = linear E[H \| x without a, b; u] | 0.97 | 0.82 | 0.31 |
+| C = iVAE retrained without x_a, x_b (24 DAGs of 8 hard regimes; naive on these: 0.71 / 0.65 / 0.29) | 0.96 | 0.87 | 0.26 |
+| C = H + independent noise, r = 0.99 | 0.97 | 0.53 | 0.49 |
+| **C = H** | **0.99** | **0.00** | **0.98** |
+
+* **With the true H, always conditioning gives an almost perfect skeleton (F1 0.98, against 0.70 in the
+  pipeline's design).** The pipeline's "oracle ceiling" of 0.70 is therefore a property of putting H into PC
+  as ordinary nodes, not of the data. In that design PC may test (and delete) an edge with sets that leave H
+  out; we reproduced the gap with our own implementation, so it is not a causal-learn issue.
+* **Proxies independent of X no longer over-condition** (recall 0.97 at r = 0.99), but they barely
+  deconfound (0.53 of confounded pairs still linked). Mechanism A then rules alone: as in §3, a 0.99 proxy
+  is far from enough.
+* **Leave-pair-out removes the over-conditioning but undoes the deconfounding.** Without x_a and x_b, recall is
+  back to 0.96–0.97. But 0.81–0.82 of the confounded pairs stay linked, *more* than naive PC (0.54). Two likely
+  reasons:
+  * x_a and x_b are themselves the best measurements of their shared confounder, so the proxy loses precision;
+  * the proxy is then built from the other taxa, including descendants of a and b, and conditioning on a
+    descendant of a and of H opens new paths between them.
+
+  The truth-supervised linear version behaves the same, so this is not an iVAE problem.
+
+![trade-off](failure_modes/fix_frontier.png)
+
+**Bottom line.** Every proxy we computed from the observed taxa lies on one trade-off between deconfounding
+and lost true edges. This covers iVAE latents with any k, pruned latents, random projections, the best linear
+predictor, and leave-pair-out versions of each. Only the true H, or a proxy that is both near-perfect and
+independent of X, gets out of it. Two directions remain open:
+1. CI tests that tolerate a known amount of residual confounding, in the always-condition design (that design
+   is what makes the oracle 0.98);
+2. information on H that does not come from the tested taxa. Examples are other omics layers, or a proxy
+   computed from u alone: E[H | u] is independent of the taxa noise, but probably weak.
 
 ## 5. Identifiability and the choice of u barely matter for this step
 
@@ -441,10 +522,12 @@ by any latent metric, do not translate into better graphs.**
    * **CI tests that account for proxy error**: test `x_a ⫫ x_b | ẑ` with a tolerance that scales with
      the estimated residual confounding, or treat ẑ as an error-in-variables regressor. This directly
      targets mechanism A.
-   * **Make ẑ carry only confounder variance** (mechanism B). Cross-fitting over samples was tested and
-     does **not** help (§4b). What helps is a latent space without taxon-specific directions: k chosen for the
-     graph, penalties on latents driven by one taxon, or leave-pair-out encoders (ẑ for testing
-     `(x_a, x_b)` computed without x_a and x_b).
+   * **Fixes for mechanism B tested and rejected** (§4b, §4c): cross-fitting the encoder; choosing k by
+     parallel analysis or the true k; pruning single-taxon latents; leave-pair-out proxies. Each one only
+     moves along the deconfounding / lost-edge trade-off.
+   * **Always condition on the latents** instead of treating them as optional PC nodes. With the true H this
+     gives F1 0.98 instead of 0.70. With imperfect proxies it needs a CI test that tolerates the residual
+     confounding (mechanism A), which is the open problem.
    * **A non-parametric CI test** (RCIT) when confounding or mechanisms may be non-linear (§7). In the corpus
      this is the only setting where the iVAE step clearly beats naive PC.
    * **A compositional-aware front end** (count decoder, ALR) before trusting any graph on 16S data.
@@ -496,6 +579,14 @@ python scripts/nonparametric_ci_check.py --corpus results/failure_ofat results/f
 python scripts/alpha_sweep.py --corpus results/failure_ofat results/failure_reps --workers 2
 python scripts/crossfit_encoders.py --corpus results/failure_ofat results/failure_reps --workers 5
 python scripts/analyze_crossfit.py && python scripts/latent_excess.py --corpus results/failure_ofat results/failure_reps
+python scripts/fix_overconditioning.py --corpus results/failure_ofat results/failure_reps --workers 4
+python scripts/fix_overconditioning.py --corpus results/failure_ofat results/failure_reps --no-part1 \
+    --out docs/failure_modes/fix_skeleton.csv --workers 4
+python scripts/fix_overconditioning.py --corpus results/failure_ofat --no-part1 --lpo --workers 2 \
+    --only "(baseline__base|n_hidden__1|n_hidden__2|noise_std__0.8|noise_std__1.5|hidden_strength__0.25|hidden_strength__0.5|hidden_children__3)__r[0-2]" \
+    --out docs/failure_modes/fix_lpo.csv
+python scripts/proxy_controls.py --corpus results/failure_ofat results/failure_reps --workers 3
+python scripts/analyze_fixes.py
 python scripts/analyze_failure_study.py --ofat results/failure_ofat --random results/failure_random \
     --ksweep results/failure_ksweep --reps results/failure_reps --presets results/failure_presets \
     --design data/failure_corpus/design.csv --figs docs/failure_modes
