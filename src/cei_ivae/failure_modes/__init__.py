@@ -18,6 +18,7 @@ store       folder layout, graph format, ledger
 """
 
 from .datasets import DatasetSpec, LoadedDataset, collect_specs, describe_observed, load_dataset, resolve_roles
+from .evaluate import Truth, evaluate_corpus, graph_scores
 from .grid import BUILTIN_PRESETS, GridSpec, RunSpec, design_points, run_id
 from .runner import plan_dataset, run_grid
 from .store import CorpusStore, load_graph, rebuild_ledger
@@ -27,5 +28,5 @@ __all__ = [
     "DatasetSpec", "LoadedDataset", "collect_specs", "describe_observed", "load_dataset", "resolve_roles",
     "BUILTIN_PRESETS", "GridSpec", "RunSpec", "design_points", "run_id",
     "plan_dataset", "run_grid", "CorpusStore", "load_graph", "rebuild_ledger",
-    "resolve_aux", "resolve_latent_dim", "resolve_max_k",
+    "resolve_aux", "resolve_latent_dim", "resolve_max_k", "Truth", "evaluate_corpus", "graph_scores",
 ]

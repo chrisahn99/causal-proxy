@@ -61,6 +61,8 @@ python scripts/ledger.py summary --out results/graph_corpus
 
 * Usage guide: [docs/GRAPH_CORPUS.md](docs/GRAPH_CORPUS.md)
 * PDF tutorial with the parameter grids: [docs/tutorial/graph_corpus_tutorial.pdf](docs/tutorial/graph_corpus_tutorial.pdf)
+* **Failure-mode study on synthetic data with ground truth** (evaluation step, 7 960 graphs, findings):
+  [docs/FAILURE_MODES_SYNTHETIC.md](docs/FAILURE_MODES_SYNTHETIC.md)
 
 ---
 

@@ -1,0 +1,366 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{longtable}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{../failure_modes/}}
+\definecolor{accent}{HTML}{2a78d6}
+\definecolor{warn}{HTML}{c0392b}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcommand{\zhat}{\hat{z}}
+\newtcolorbox{finding}[1]{colback=accent!5,colframe=accent!70!black,title={#1},fonttitle=\bfseries,
+  left=4pt,right=4pt,top=3pt,bottom=3pt,boxsep=2pt}
+
+\title{\textbf{When does iVAE $\to$ PC recover the causal graph?}\\[2pt]
+\large Failure modes on synthetic data with a known graph --- CEI 2026, branch \texttt{experiments/chris}}
+\author{}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.4cm}
+
+\section*{Executive summary}
+
+We ran the project pipeline (iVAE on $(x,u)$, then PC on $[x,\zhat]$ with $\zhat$ placed before $x$) on
+\textbf{372 synthetic datasets} with a known DAG. These cover 34 one-factor-at-a-time regimes $\times$ 8 DAGs,
+plus 100 fully random regimes, for a total of \textbf{8\,912 graphs} (0 failures). Every graph was scored against the
+truth (skeleton, orientations, confounded vs.\ other spurious edges). Every latent representation was scored
+against the hidden factors (MCC with Pearson and Spearman correlation, subspace $R^2$, latent footprints). Each
+configuration was compared with three references: \emph{naive} PC on $x$; the \emph{oracle} PC on $[x,H]$; and
+\emph{noisy oracles} PC on $[x,H+\varepsilon]$.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{headline.png}
+\end{figure}
+
+\begin{finding}{1. On average the latents do not improve the graph}
+Over the linear regimes, skeleton F1 is $0.30$ with the iVAE latents, $0.30$ with naive PC and $0.70$ with
+the true $H$. Over 100 random regimes the pipeline is \emph{below} naive PC ($0.36$ vs.\ $0.44$, better in
+only 30\,\% of cases). This is not a tuning problem: it holds for every choice of $u$, every latent-dimension
+rule, every $\alpha$ (down to $10^{-12}$) and every iVAE preset tested (including a 4$\times$ larger, 800-epoch
+network).
+\end{finding}
+
+\begin{finding}{2. Two failure modes cancel each other out}
+\textbf{(A) Residual confounding.} The latents halve the confounded links ($0.55\to0.29$) but stop there.
+Their quality ($\mathrm{corr}\approx0.99$ with $H$) is far below what PC needs: removing the confounding
+requires $\mathrm{corr}\ge0.999$ at $n=3000$, and more as $n$ or the confounder strength grows.
+\textbf{More data makes it worse.}\\
+\textbf{(B) Over-conditioning.} $\zhat=g(x,u)$ is computed from the very variables being tested.
+Conditioning on it erases true edges: recall drops from $0.66$ to $0.43$, while a noisy oracle of the same quality
+keeps $0.62$. Extra latents make this worse, and the ELBO rule picks too many ($k\approx5$ when the truth
+is 1--3).
+\end{finding}
+
+\begin{finding}{3. Identifiability buys almost nothing for the graph}
+Using the true segments as $u$ instead of no $u$ raises MCC from $0.78$ to $0.90$, but F1 only by $+0.02$
+(significant, $p=0.02$, 248 paired DAGs). PC conditions on the whole latent vector, so it needs
+$\mathrm{span}(\zhat)\approx\mathrm{span}(H)$ (subspace $R^2\approx0.92$ either way), not identified
+components. \textbf{MCC is the wrong yardstick for this pipeline; use subspace $R^2$.} The choice of $u$ does
+matter for interpreting the latents: footprint F1 is $0.66$ vs.\ $0.59$.
+\end{finding}
+
+\begin{finding}{4. Where it can work: non-linear confounding with a non-parametric test}
+With Fisher-z, non-linear confounding breaks even the oracle (F1 $0.17$). With RCIT the oracle is back at
+$0.62$, and the iVAE latents beat naive PC ($0.37$ vs.\ $0.31$, 8 DAGs). Compositional counts (closure + CLR)
+break everything whatever the test.
+\end{finding}
+
+\begin{finding}{5. No signal flags a bad graph, and the deck's first hypothesis is not supported}
+u--z dependence correlates \emph{negatively} with F1 ($\rho=-0.15$). No recorded signal (ELBO, seed
+stability, n/p, density, u--z dependence, fraction of edges removed) ranks the configurations of a given dataset
+($|\rho|\le0.1$). A decision tree for ``beats naive PC'' is at chance (AUC $0.52$), and below chance out of
+domain.
+\end{finding}
+
+\paragraph{What to do next, by expected impact.}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Fix the CI step, not the latents.} Use CI tests that account for proxy error (error-in-variables /
+tolerance scaled to the estimated residual confounding) for (A), and cross-fitted or leave-pair-out encoders for
+(B).
+\item \textbf{Non-parametric tests} (RCIT) whenever confounding may be non-linear: the only regime where the
+iVAE step clearly pays off here.
+\item \textbf{A compositional-aware front end} (count / ZINB decoder, ALR) before trusting any graph on 16S data.
+\item \textbf{Choose $k$ for the graph, not for the ELBO.} \textbf{Report subspace $R^2$ alongside MCC.}
+\textbf{Stratify Phase-1 benchmark results by $n$ and by confounding strength.}
+\item \textbf{Design new reliability signals} that target (A) and (B) directly (residual partial correlations
+among taxa sharing a latent; edges lost against a cross-fitted $\zhat$) before building the decision tree of
+slide 13.
+\end{enumerate}
+
+\clearpage
+\section{Setup in one page}
+
+\paragraph{Data.} The project's confounded-microbiome SCM:
+$x_j=\sum_{i\in pa(j)}w_{ij}\,\phi(x_i)+\sum_k\lambda_{kj}\,g(H_k)+\varepsilon_j$, with
+$H\mid s\sim\mathcal N(\mu_s,\sigma^2_s)$ and segments $s=$ age group $\times$ diet. The generator gained options
+for confounder strength, non-linear confounding $g(h)=\tanh h+0.3h^2$, edge weights, non-Gaussian noise, and
+compositional output (multinomial reads, then CLR); with default arguments its output is byte-identical to
+the previous code. The baseline regime is $n=3000$, $p=10$ taxa, 3 hidden factors $\times$ 5 children,
+expected degree 1, noise 0.3, 10 segments, informative $u$, linear-Gaussian.
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+factor (OFAT, one at a time) & levels (baseline$^*$) \\ \midrule
+$n$ & 300, 1000, 3000$^*$, 10000 \\
+$p$ & 6, 10$^*$, 20, 40 \\
+noise std & 0.1, 0.3$^*$, 0.8, 1.5 \\
+expected degree & 0.5, 1$^*$, 2, 3 \\
+confounder strength & $\times$0.25, $\times$0.5, $\times1^*$, $\times$2 \\
+\# hidden factors / children per factor & 1, 2, 3$^*$, 5 \;/\; 2, 3, 5$^*$, 8 \\
+informativeness of $u$ (variance range of $H$) & none, weak, medium, base$^*$, strong \\
+\# segments & 2, 4, 10$^*$, 20 \\
+mechanism / confounding / noise / output & non-linear / non-linear / Laplace, $t_3$ / compositional \\ \bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Corpora.}
+\begin{center}\small
+\begin{tabular}{@{}lrrp{9.2cm}@{}}
+\toprule
+corpus & datasets & graphs & pipeline axes \\ \midrule
+OFAT (3 DAGs) & 102 & 6\,120 & $u\in$\{none, all, top1:hetero, bottom1:hetero, true segments\} $\times$ $k\in$\{3, ELBO\} $\times$ $\alpha\in$\{.001,.01,.05\} $\times$ 2 seeds \\
+OFAT replicates (5 more DAGs) & 170 & 340 & $u\in$\{true segments, none\}, $k=3$, $\alpha=.01$ \\
+random regimes & 100 & 1\,600 & $u\in$\{none, all, top1:hetero, true\} $\times$ $k$ by ELBO $\times$ 2 $\alpha$ $\times$ 2 seeds \\
+$k$ sweep & 12 & 240 & $k\in\{1,2,3,4,6\}$ on the baseline and \#hidden datasets \\
+iVAE presets & 102 & 612 & small, large, $\beta=2$, fixed decoder variance, learnt prior mean, XL-long \\
+\midrule
+re-analyses on saved latents & & & $\alpha$ sweep $10^{-2}\ldots10^{-12}$; RCIT vs.\ Fisher-z \\
+PC-only proxy experiment & 150 & 1\,200 & PC on $[x,H+\varepsilon]$: $n\times$ proxy quality $\times$ strength \\ \bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Metrics} (\texttt{cei\_ivae.failure\_modes.evaluate}). \emph{Graph} (observed sub-graph vs.\ true DAG):
+skeleton precision, recall and F1; SHD; spurious edges split into \emph{confounded} pairs (the pair shares a hidden
+parent and is not adjacent: exactly what $\zhat$ must remove) and other spurious edges; missed edges; orientation of
+the recovered true edges. \emph{Latent}: MCC (Pearson, Spearman; Hungarian matching), subspace $R^2$ (each $H_k$
+regressed on all latents), coverage, and the footprint F1 of each matched latent's observed neighbours against the
+true children of $H_k$. \emph{No-truth signals}: u--z dependence ($\eta^2$, variance modulation), seed stability,
+held-out ELBO, active units, density, fraction of naive edges removed, data descriptors.
+
+\clearpage
+\section{Coarse direction 1 --- the pipeline sits at the naive level}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+method (linear OFAT regimes, $\alpha=0.01$) & F1 & precision & recall & confounded linked & other spurious & missed \\ \midrule
+naive PC on $x$ & 0.30 & 0.21 & 0.66 & 0.55 & 0.77 & 1.6 \\
+PC on $[x,H+\varepsilon]$, corr 0.90 & 0.31 & 0.23 & 0.61 & 0.47 & 0.68 & 1.8 \\
+PC on $[x,H+\varepsilon]$, corr 0.95 & 0.34 & 0.25 & 0.61 & 0.42 & 0.62 & 1.8 \\
+PC on $[x,H+\varepsilon]$, corr 0.99 & 0.43 & 0.36 & 0.62 & 0.28 & 0.39 & 1.7 \\
+\textbf{iVAE, true segments as $u$, $k=3$} & 0.30 & 0.25 & 0.43 & 0.29 & 0.56 & 2.5 \\
+iVAE, $u$ = top1:hetero, $k=3$ & 0.29 & 0.24 & 0.42 & 0.30 & 0.55 & 2.5 \\
+VAE, no $u$, $k=3$ & 0.29 & 0.24 & 0.43 & 0.31 & 0.45 & 2.6 \\
+iVAE, true $u$, $k$ by ELBO & 0.27 & 0.24 & 0.38 & 0.27 & 0.52 & 2.7 \\
+oracle PC on $[x,H]$ & \textbf{0.70} & \textbf{0.77} & 0.69 & \textbf{0.04} & 0.22 & 1.5 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item The latents prune edges \emph{almost indiscriminately}. Relative to naive PC they remove 46\,\% of the
+confounded links, but also 35\,\% of the true edges.
+\item The pipeline beats naive PC in 45\,\% of (dataset, configuration) pairs over OFAT, and in 30\,\% over the
+random regimes.
+\item \textbf{Orientation is where the latents help most.} The share of recovered true edges that are correctly
+oriented is 0.36 for naive PC, 0.44--0.48 with $\zhat$ and 0.73 with the true $H$: the latents create
+$\zhat\to x\leftarrow x'$ v-structures.
+\end{itemize}
+
+\section{Coarse direction 2 --- mechanism A: the proxy is never good enough}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{proxy_quality_curve.png}
+\caption{PC on $[x,H+\varepsilon]$ with no iVAE involved: 10 baseline DAGs per $n$. The share of confounded pairs
+left linked only reaches the oracle level for $\mathrm{corr}(H+\varepsilon,H)\ge0.999$. The required precision
+grows with $n$ (at $n=30\,000$, even 0.999 leaves 14--27\,\%) and with the confounder strength.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{proxy_noise.png}
+\caption{At equal proxy quality (subspace $R^{1/2}$ for the latents), the iVAE leaves the same fraction of
+confounded pairs linked as the noisy oracle: \textbf{mechanism A fully explains the residual spurious edges}. Its
+recall, however, is much lower (right): this is mechanism B.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{alpha_sweep.png}
+\caption{Can a stricter test hide the residual confounding? Going from $\alpha=10^{-2}$ to $10^{-12}$ (PC re-run on
+the saved latents of 8 DAGs per linear regime) lowers the confounded links from 0.29 to 0.18, but recall falls
+from 0.44 to 0.33. F1 stays flat ($\approx0.31$), and the oracle itself loses F1. \textbf{Tuning $\alpha$ only
+moves along the same trade-off.}}
+\end{figure}
+
+\clearpage
+\section{Coarse direction 3 --- mechanism B: over-conditioning, and too many latents}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{ksweep.png}
+\caption{Forcing $k$ (iVAE with the true segments as $u$; 3 DAGs per true \#H, 2 seeds). With one hidden
+factor, $k=1$ beats naive PC (F1 0.72 vs.\ 0.70), but $k=3$ drops to 0.49 and $k=6$ to 0.43, through lost
+recall. Extra latents do not stay empty: each one is another summary of $x$ that explains away true
+edges. Too small a $k$ leaves confounding (subspace $R^2$ 0.35 for $k=1$ with 3 hidden factors).}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{The \texttt{elbo:1-6} rule over-selects $k$}: the mean chosen $k$ is 4.9 / 5.0 / 4.4 / 5.3 for 1 / 2 /
+3 / 5 true factors. The ELBO keeps improving with more latents because the decoder uses them to model $x$, not $H$.
+\item Where naive PC is already decent (few or narrow confounders: one hidden factor, two children, $p=6$),
+adding latents does the most harm.
+\end{itemize}
+
+\section{Coarse direction 4 --- identifiability and the choice of $u$ barely reach the graph}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$u$ ($k=3$, $\alpha=0.01$, linear OFAT) & MCC & subspace $R^2$ & F1 & recall & confounded linked & footprint F1 \\ \midrule
+true segments (age group $\times$ diet) & 0.90 & 0.94 & 0.30 & 0.43 & 0.29 & 0.66 \\
+all candidates & 0.91 & 0.94 & 0.31 & 0.44 & 0.30 & 0.66 \\
+top1:hetero (data-driven) & 0.86 & 0.94 & 0.29 & 0.42 & 0.30 & 0.63 \\
+bottom1:hetero (sex: uninformative) & 0.77 & 0.93 & 0.28 & 0.42 & 0.30 & 0.59 \\
+none (plain VAE) & 0.77 & 0.93 & 0.29 & 0.43 & 0.31 & 0.60 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Paired over 248 DAGs (3 + 5 replicates, $k=3$), the true $u$ vs.\ no $u$ gives: MCC $+0.12$ ($p<10^{-30}$),
+subspace $R^2$ $+0.008$, F1 $+0.023$ ($p=0.02$), footprint F1 $+0.07$. \textbf{Why.} A PC conditioning set
+containing all the latents is invariant to any invertible mixing of them. Identifiability matters for
+\emph{reading} the latents (slide 15, ``semantics of the latent factors'') and their footprints, not for cleaning
+the observed graph. For Phase 2 this means that graph quality cannot validate the choice of $u$.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{ofat_mcc.png}\\[2pt]
+\includegraphics[width=0.9\textwidth]{ofat_span_r2.png}
+\caption{MCC (top) moves a lot with the choice of $u$ and with the regime. The subspace $R^2$ (bottom), which is
+what PC uses, is nearly the same for all three latent models. It only drops where the latent model is
+misspecified (5 hidden factors with $k=3$, non-linear confounding, very high noise).}
+\end{figure}
+
+\section{Coarse direction 4b --- a different or bigger iVAE does not help}
+
+\begin{table}[H]\centering\small
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccccc@{}}
+\toprule
+iVAE preset (true $u$, $k=3$, 93 linear datasets) & MCC & subspace $R^2$ & held-out $-$ELBO & F1 & recall & confounded linked & footprint F1 \\ \midrule
+fixed decoder variance & 0.86 & 0.88 & 13.9 & 0.31 & 0.46 & 0.31 & 0.63 \\
+$\beta=2$ & 0.85 & 0.89 & 11.4 & 0.32 & 0.49 & 0.30 & 0.62 \\
+base (64$\times$3) & 0.90 & 0.94 & 7.0 & 0.31 & 0.45 & 0.30 & 0.66 \\
+large (128$\times$4) & 0.90 & 0.94 & 7.3 & 0.30 & 0.45 & 0.29 & 0.66 \\
+XL-long (256$\times$4, 800 epochs) & 0.90 & 0.94 & 6.9 & 0.31 & 0.46 & 0.29 & 0.67 \\
+small (32$\times$2) & 0.89 & 0.94 & 7.0 & 0.28 & 0.40 & 0.30 & 0.65 \\
+learnt prior mean & \textbf{0.94} & \textbf{0.94} & \textbf{6.6} & 0.29 & 0.42 & 0.29 & \textbf{0.70} \\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{presets.png}\end{figure}
+
+Every preset leaves $\approx0.30$ of the confounded pairs linked, and F1 stays at $0.28$--$0.32$ (naive: $0.30$).
+The best latent model (learnt prior mean: highest MCC, best ELBO, best footprints) does not give the best graph.
+\textbf{Better latents, by any latent metric, do not translate into better graphs}: the gap is in the CI step.
+
+
+\clearpage
+\section{Coarse direction 5 --- non-linear and compositional regimes}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{rcit.png}
+\caption{PC with Fisher-z (light) vs.\ RCIT (non-parametric, 2\,000-sample subsample; dark), 8 DAGs per regime.}
+\end{figure}
+\begin{itemize}
+\item \textbf{Non-linear confounding} ($g(h)=\tanh h+0.3h^2$): this is a test problem. With RCIT the oracle goes from
+0.17 to 0.62, and the iVAE latents beat naive PC (0.37 vs.\ 0.31). This is the clearest regime where the iVAE step
+pays off, and only with a non-parametric test.
+\item \textbf{Non-linear parent mechanisms}: RCIT also restores the oracle (0.48 $\to$ 0.66). The iVAE ends up
+level with naive PC (0.30 vs.\ 0.28).
+\item \textbf{Compositional counts + CLR}: closure creates dependence between all taxa, and every method, the
+oracle included, stays near 0.2. A compositional-aware model is needed upstream.
+\item On the linear baseline, RCIT lowers the confounded links of the latents (0.29 $\to$ 0.20) only because it
+has less power: recall falls too.
+\end{itemize}
+
+\section{Coarse direction 6 --- bad graphs cannot be detected (yet)}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+no-truth signal (7\,720 graphs, OFAT + random) & $\rho$ with F1 & $\rho$ with $\Delta$F1 vs.\ naive & within-dataset $\rho$ \\ \midrule
+held-out $-$ELBO / $p$ & $+0.24$ & $-0.07$ & $+0.04$ \\
+$n/p$ & $-0.21$ & $-0.10$ & -- \\
+seed stability (skeleton Jaccard) & $+0.16$ & $+0.07$ & $+0.04$ \\
+graph density & $-0.16$ & $+0.15$ & $+0.04$ \\
+\textbf{u--z variance modulation} (all candidates) & $\mathbf{-0.15}$ & $+0.15$ & $+0.06$ \\
+u--z $\eta^2$ (all candidates) & $-0.08$ & $+0.15$ & $+0.02$ \\
+fraction of naive edges removed & $-0.11$ & $-0.11$ & $-0.06$ \\
+resolved $k$ & $+0.01$ & $-0.10$ & $-0.10$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item Decision trees (depth 3, cross-validated by dataset): ``F1 $\ge0.7$'' reaches AUC 0.71, but only by detecting
+easy datasets (low mean $|\mathrm{corr}(x)|$). ``Beats naive PC'' gives AUC 0.52. Trained on OFAT and tested
+on the random regimes, AUC is 0.41 / 0.45: \textbf{no transfer}.
+\item In the random design, the gain over naive PC grows with $p$ ($\rho=+0.40$) and with the confounders' reach
+($+0.33$), and shrinks with the density of the true graph ($-0.34$). The iVAE step is worth trying when there are
+many taxa, confounders that touch many of them, and a sparse true graph.
+\end{itemize}
+
+\clearpage
+\section{Granular results: every factor, one at a time}
+
+Each panel moves one factor away from the baseline ($^*$). Mean $\pm$ s.e. over 8 DAGs (3 for the
+data-driven configuration). Single cells are noisy: the baseline DAGs have only 3--6 true edges.
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{ofat_f1.png}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{ofat_confounded.png}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{ofat_recall.png}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{ofat_orient.png}\end{figure}
+
+\paragraph{Reading the factors.}
+\begin{itemize}
+\item \textbf{$n$:} more samples make the confounded links \emph{worse} for naive PC (0.34 $\to$ 0.56 from
+$n=300$ to 3000) and for the pipeline (0.13 $\to$ 0.30). This is mechanism A.
+\item \textbf{$p$:} with $p=20$--40 all methods improve (more true edges, fewer confounded pairs per edge), and
+the latents gain a little over naive PC.
+\item \textbf{\# hidden factors, children:} few or narrow confounders favour naive PC. Many or broad ones break
+even the oracle (8 children of 10 taxa: oracle F1 0.28).
+\item \textbf{$u$ informativeness, \# segments:} these change MCC a lot and the graph very little (direction 4).
+\item \textbf{Noise distribution:} Laplace and $t_3$ noise change nothing.
+\end{itemize}
+
+\clearpage
+\section{Caveats}
+\begin{itemize}
+\item Only PC was tested. The main grids use Fisher-z; RCIT was run on four regimes $\times$ 8 DAGs.
+\item The baseline DAGs are sparse, and F1 per level is noisy. The aggregate statements rest on hundreds of
+paired DAGs.
+\item The same seed gives the same DAG only for factors that do not change the random draws made before the DAG
+(noise, strength, $u$, segments, mechanisms, output).
+\item For non-linear confounding, the ``oracle'' conditions on $H$, not on $g(H)$. With Fisher-z its failure
+shows the limit of the test.
+\end{itemize}
+
+\section{Reproduce}
+All scripts are in \texttt{scripts/}; the full command list is in \texttt{docs/FAILURE\_MODES\_SYNTHETIC.md}.
+Every figure and table of this report is produced by \texttt{scripts/analyze\_failure\_study.py} into
+\texttt{docs/failure\_modes/}. Per-run metrics for every graph are in
+\texttt{docs/failure\_modes/*\_runs\_enriched.csv.gz}.
+
+\appendix
+\section{Per-factor table (all metrics, $\alpha=0.01$)}
+\input{ofat_table.tex}
+
+Columns: naive PC on $x$, VAE (no $u$, $k=3$), iVAE (true segments, $k=3$), oracle PC on $[x,H]$; mean over DAGs and seeds.
+
+\end{document}

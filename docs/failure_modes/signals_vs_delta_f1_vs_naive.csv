@@ -1,0 +1,19 @@
+signal,description,spearman,p_value,n,within_dataset_spearman
+uz_all_hetero,u-z variance modulation (all candidates),0.152,0.0,7720,0.061
+uz_all_eta2_mean,u-z eta^2 (all candidates),0.151,0.0,7720,0.02
+density,observed edges / p,0.149,0.0,7720,0.069
+frac_undirected,fraction undirected edges,0.129,0.0,7720,0.047
+uz_own_hetero,u-z variance modulation (own u),0.111,0.0,5924,0.041
+edges_removed_vs_naive,fraction of naive edges removed,-0.111,0.0,7720,-0.051
+latent_dim,k (resolved),-0.104,0.0,7720,-0.091
+desc_n_over_p,n / p,-0.101,0.0,7720,
+uz_own_eta2_mean,u-z eta^2 (own u),0.08,0.0,5924,0.015
+val_neg_elbo_per_var,held-out -ELBO / p,-0.074,0.0,7720,0.037
+seed_stability,skeleton stability across seeds (Jaccard),0.071,0.0,7720,0.031
+max_abs_latent_corr,max |corr| between latents,0.063,0.0,7720,-0.013
+desc_mean_abs_corr,mean |corr(X)|,-0.052,0.0,7720,
+active_frac,active units / k,0.041,0.0,7720,0.031
+desc_mean_excess_kurtosis,mean excess kurtosis(X),0.038,0.001,7720,
+desc_mean_abs_skew,mean |skew(X)|,0.028,0.015,7720,
+desc_corr_condition_number,condition number of corr(X),-0.016,0.165,7720,
+latent_children_mean,observed children per latent,0.005,0.64,7720,0.045
