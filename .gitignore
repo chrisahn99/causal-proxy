@@ -46,3 +46,4 @@ docs/report/*.out
 docs/report/*.fls
 docs/report/*.fdb_latexmk
 docs/report/*.synctex.gz
+docs/report/*.toc

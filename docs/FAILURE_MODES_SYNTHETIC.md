@@ -30,6 +30,11 @@ reproduce everything are at the end of this page.
      function of all the taxa including the pair being tested, explains away true edges. This gets worse
      when there are more latents than hidden factors, and the ELBO rule picks too many
      (mean k = 4.9 when the truth is 1).
+     **Cross-fitting the encoder does not fix it** (§4b, 248 DAGs): K = 5 cross-fitting gives recall 0.44 vs
+     0.43 in-sample (F1 Δ +0.004, p = 0.76), and clean sample splitting gives no gain either. The best
+     *linear* proxy E[H | x, u] is also a function of X, yet keeps recall at 0.58 and reaches F1 0.40 (naive
+     0.33). So the recall loss comes from **what ẑ encodes**: variance of X that is not H. It is not
+     over-fitting, and it is not "being a function of X" as such.
 3. **The choice of u (identifiability) barely reaches the graph.** With `u` = the true segments, MCC is
    0.90. With no `u` (a plain VAE), MCC is 0.78. Yet the *subspace* recovery (R² of H on all latents) is about the
    same (≈ 0.92–0.96), and the graph gains only +0.023 F1 (significant: Wilcoxon p = 0.02 over 248 paired DAGs;
@@ -209,6 +214,65 @@ The k-sweep shows that the effect grows with the number of latents:
   factors. Every resolved-k strategy lost recall relative to `fixed:3` (0.38 vs 0.43). The ELBO keeps
   improving with more latents because the decoder uses them to model X, not H.
 
+## 4b. Cross-fitted encoders do not fix over-conditioning (`scripts/crossfit_encoders.py`)
+
+If (B) were caused by the encoder over-fitting the very samples PC tests, cross-fitting would remove it: the
+ẑ of a sample would come from an encoder trained without that sample. We tested this on the 248 linear-mechanism
+OFAT datasets (31 regimes × 8 DAGs). Settings: oracle u, k = 3, preset `base`, Fisher-z, α = 0.01.
+
+* **Stitched cross-fitting on all n rows** (`ivae_cf2`, `ivae_cf5`): rows of fold f are encoded by the iVAE
+  trained on the other folds. Each fold model is mapped to common coordinates by an affine map.
+* **Sample splitting** (`ivae_split`): the iVAE is trained on half A and PC runs on half B only. It is compared
+  with an iVAE trained on all rows, also running PC on half B (`ivae_in_half`).
+* **Control `lin_*`**: the best *linear* function of (x, u) for H, an OLS fit of H on [1, X, U] that uses the
+  truth. It is a function of X, like ẑ, but it targets H only.
+
+![cross-fitting](failure_modes/crossfit.png)
+
+| method (all n rows) | recall | confounded linked | F1 | subspace R² |
+|---|---|---|---|---|
+| naive | 0.65 | 0.54 | 0.33 | – |
+| iVAE in-sample (pipeline) | 0.43 | 0.29 | 0.32 | 0.93 |
+| iVAE cross-fit K = 2 | 0.40 | 0.30 | 0.30 | 0.92 |
+| iVAE cross-fit K = 5 | 0.44 | 0.29 | 0.32 | 0.92 |
+| linear E[H\|x,u], in-sample | 0.58 | 0.31 | 0.40 | 0.97 |
+| linear E[H\|x,u], cross-fit | 0.58 | 0.31 | 0.40 | 0.97 |
+| noisy oracle r = 0.99 | 0.62 | 0.29 | 0.45 | 0.98 |
+| oracle H | 0.68 | 0.05 | 0.70 | 1 |
+
+* **Cross-fitting changes nothing.** K = 5 vs in-sample: F1 +0.004 (Wilcoxon p = 0.76), recall +0.009
+  (p = 0.88). Sample splitting vs in-sample on the same half: F1 −0.007 (p = 0.35). K = 2 stitching is
+  slightly *worse* (F1 −0.020, p = 0.005), because the two half-data encoders differ by more than an affine map.
+  The linear proxy is just as insensitive (cross-fit vs in-sample Δ F1 −0.001). Encoder over-fitting is not the
+  mechanism.
+* **Being a function of X costs little by itself.** The linear proxy loses 0.04 recall against a noisy oracle
+  of similar quality (0.58 vs 0.62). It removes as many confounded links as the iVAE (0.31 vs 0.29) and beats
+  naive PC clearly (F1 0.40 vs 0.33, p < 1e-17).
+* **The iVAE loses 0.15 more recall than the linear proxy, because its latents carry variance that is not H.**
+  We regress each saved latent on H. Its R² ("how much of ẑ is H") predicts the recall loss
+  (Spearman ρ = −0.30 against the linear proxy, −0.39 against naive, p < 1e-5). The regimes with the worst
+  loss are those where ẑ is least H-like:
+
+  | regime | R²(ẑ ~ H) | recall lost vs linear proxy |
+  |---|---|---|
+  | `n_hidden = 1` (k = 3 > K) | 0.33 | 0.54 |
+  | `noise_std = 1.5` | 0.61 | 0.54 |
+  | `hidden_strength = 0.25` | 0.72 | 0.40 |
+  | `n_hidden = 2` | 0.66 | 0.33 |
+  | baseline | 0.98 | −0.04 |
+
+  When the confounder is weak relative to the microbe noise, or k exceeds the number of hidden factors, the iVAE
+  spends latents on taxon-specific variation. Conditioning on such a latent is close to conditioning on a taxon
+  itself, which explains away its true edges. The ELBO rewards exactly this.
+* **Consequences.**
+  * The fix for (B) is to make ẑ contain *only* confounder variance. Candidates:
+    * choose k for the graph rather than the ELBO;
+    * penalise latents that are dominated by a single taxon (decoder Jacobian sparsity, or a minimum number of
+      children per latent);
+    * leave-pair-out encoders (ẑ for testing (x_a, x_b) computed without x_a, x_b). Unlike cross-fitting
+      over samples, this removes exactly the leakage that matters.
+  * "Over-conditioning" should not be described as a sample-reuse effect.
+
 ## 5. Identifiability and the choice of u barely matter for this step
 
 | aux strategy | MCC(ẑ, H) | subspace R² | skeleton F1 | recall | confounded linked |
@@ -377,8 +441,10 @@ by any latent metric, do not translate into better graphs.**
    * **CI tests that account for proxy error**: test `x_a ⫫ x_b | ẑ` with a tolerance that scales with
      the estimated residual confounding, or treat ẑ as an error-in-variables regressor. This directly
      targets mechanism A.
-   * **Cross-fitting / leave-pair-out encoders** (already listed in `docs/PIPELINE.md`): compute the ẑ used
-     for testing `(x_a, x_b)` without x_a and x_b. This targets mechanism B.
+   * **Make ẑ carry only confounder variance** (mechanism B). Cross-fitting over samples was tested and
+     does **not** help (§4b). What helps is a latent space without taxon-specific directions: k chosen for the
+     graph, penalties on latents driven by one taxon, or leave-pair-out encoders (ẑ for testing
+     `(x_a, x_b)` computed without x_a and x_b).
    * **A non-parametric CI test** (RCIT) when confounding or mechanisms may be non-linear (§7). In the corpus
      this is the only setting where the iVAE step clearly beats naive PC.
    * **A compositional-aware front end** (count decoder, ALR) before trusting any graph on 16S data.
@@ -428,6 +494,8 @@ python scripts/run_failure_study.py --data data/failure_corpus --pattern 'ofat__
 for c in failure_reps failure_presets; do python scripts/evaluate_corpus.py --out results/$c --workers 2; done
 python scripts/nonparametric_ci_check.py --corpus results/failure_ofat results/failure_reps --workers 2
 python scripts/alpha_sweep.py --corpus results/failure_ofat results/failure_reps --workers 2
+python scripts/crossfit_encoders.py --corpus results/failure_ofat results/failure_reps --workers 5
+python scripts/analyze_crossfit.py && python scripts/latent_excess.py --corpus results/failure_ofat results/failure_reps
 python scripts/analyze_failure_study.py --ofat results/failure_ofat --random results/failure_random \
     --ksweep results/failure_ksweep --reps results/failure_reps --presets results/failure_presets \
     --design data/failure_corpus/design.csv --figs docs/failure_modes

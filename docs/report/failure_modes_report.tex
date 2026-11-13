@@ -59,7 +59,8 @@ requires $\mathrm{corr}\ge0.999$ at $n=3000$, and more as $n$ or the confounder 
 \textbf{(B) Over-conditioning.} $\zhat=g(x,u)$ is computed from the very variables being tested.
 Conditioning on it erases true edges: recall drops from $0.66$ to $0.43$, while a noisy oracle of the same quality
 keeps $0.62$. Extra latents make this worse, and the ELBO rule picks too many ($k\approx5$ when the truth
-is 1--3).
+is 1--3). \textbf{Cross-fitting the encoder does not fix (B)} (248 DAGs, F1 $\Delta=+0.004$, $p=0.76$): the
+loss comes from latents that encode taxon-specific variance, not from over-fitting (Section~\ref{sec:crossfit}).
 \end{finding}
 
 \begin{finding}{3. Identifiability buys almost nothing for the graph}
@@ -86,8 +87,9 @@ domain.
 \paragraph{What to do next, by expected impact.}
 \begin{enumerate}[leftmargin=*]
 \item \textbf{Fix the CI step, not the latents.} Use CI tests that account for proxy error (error-in-variables /
-tolerance scaled to the estimated residual confounding) for (A), and cross-fitted or leave-pair-out encoders for
-(B).
+tolerance scaled to the estimated residual confounding) for (A). For (B), keep only confounder variance in
+$\zhat$: $k$ chosen for the graph, penalties on single-taxon latents, leave-pair-out encoders. Cross-fitting over
+samples was tested and does not help.
 \item \textbf{Non-parametric tests} (RCIT) whenever confounding may be non-linear: the only regime where the
 iVAE step clearly pays off here.
 \item \textbf{A compositional-aware front end} (count / ZINB decoder, ALR) before trusting any graph on 16S data.
@@ -218,6 +220,59 @@ edges. Too small a $k$ leaves confounding (subspace $R^2$ 0.35 for $k=1$ with 3 
 3 / 5 true factors. The ELBO keeps improving with more latents because the decoder uses them to model $x$, not $H$.
 \item Where naive PC is already decent (few or narrow confounders: one hidden factor, two children, $p=6$),
 adding latents does the most harm.
+\end{itemize}
+
+\section{Coarse direction 3b --- cross-fitting the encoder does not fix over-conditioning}\label{sec:crossfit}
+
+\paragraph{Question.} Is (B) a sample-reuse effect? If so, encoding each sample with an iVAE trained
+\emph{without} it would restore the lost edges. We ran \texttt{scripts/crossfit\_encoders.py} on the 248
+linear-mechanism OFAT datasets (31 regimes $\times$ 8 DAGs). Settings: oracle $u$, $k=3$, preset \texttt{base},
+Fisher-z, $\alpha=0.01$. Three designs were compared:
+\begin{itemize}
+\item \textbf{stitched $K$-fold cross-fitting} on all $n$ rows, with fold models aligned by an affine map;
+\item \textbf{sample splitting}: train on half A and run PC on half B, against an iVAE trained on all rows
+      running PC on the same half B;
+\item a \textbf{linear control}: the best linear function of $(x,u)$ for $H$, an OLS fit of $H$ on $[1,X,U]$
+      that uses the truth. Like $\zhat$ it is a function of $X$, but it targets $H$ only.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{crossfit.png}
+\caption{Means over 248 DAGs, error bars 95\,\% CI. Blue: iVAE variants; orange: linear proxy; purple: noisy
+oracle with noise independent of $X$.}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Cross-fitting changes nothing.}
+  \begin{itemize}
+  \item $K=5$ vs.\ in-sample: F1 $+0.004$ ($p=0.76$), recall $0.44$ vs.\ $0.43$.
+  \item Sample splitting vs.\ in-sample on the same half: F1 $-0.007$ ($p=0.35$).
+  \item $K=2$ stitching is slightly \emph{worse} (F1 $-0.020$, $p=0.005$), because two half-data encoders differ
+        by more than an affine map.
+  \item The linear proxy does not care either (cross-fit vs.\ in-sample: F1 $-0.001$).
+  \end{itemize}
+\item \textbf{Being a function of $X$ costs little by itself.} The linear proxy keeps recall $0.58$ (noisy oracle
+  $0.62$, iVAE $0.43$). It removes as many confounded links as the iVAE ($0.31$ vs.\ $0.29$) and beats naive PC
+  (F1 $0.40$ vs.\ $0.33$, $p<10^{-17}$).
+\item \textbf{The extra loss of the iVAE comes from latents that are not $H$.} The $R^2$ of each saved latent
+  regressed on $H$ predicts the recall lost relative to the linear proxy (Spearman $\rho=-0.30$, $p<10^{-5}$).
+  The worst regimes are those where the latents are least $H$-like:
+  \begin{itemize}
+  \item $K=1$ with $k=3$: $R^2=0.33$, recall lost $0.54$;
+  \item noise sd $1.5$: $R^2=0.61$, recall lost $0.54$;
+  \item confounder strength $0.25$: $R^2=0.72$, recall lost $0.40$;
+  \item baseline: $R^2=0.98$, recall lost $\approx0$.
+  \end{itemize}
+  A latent that tracks one taxon's own variation explains away that taxon's true edges. The ELBO rewards such
+  latents.
+\end{itemize}
+
+\textbf{Implication.} For (B), the fix is a latent space without taxon-specific directions, not a different way
+of fitting the encoder:
+\begin{itemize}
+\item choose $k$ for the graph rather than for the ELBO;
+\item penalise latents whose decoder Jacobian is dominated by one taxon;
+\item use leave-pair-out encoders, which remove exactly the leakage that matters for the pair being tested.
 \end{itemize}
 
 \section{Coarse direction 4 --- identifiability and the choice of $u$ barely reach the graph}
