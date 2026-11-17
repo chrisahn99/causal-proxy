@@ -1,0 +1,351 @@
+datasets:
+  - path: ../data/G03_01.csv
+    name: G03_01
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_01_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_02.csv
+    name: G03_02
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_02_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_03.csv
+    name: G03_03
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_03_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_04.csv
+    name: G03_04
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_04_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_05.csv
+    name: G03_05
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_05_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_06.csv
+    name: G03_06
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_06_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_07.csv
+    name: G03_07
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_07_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_08.csv
+    name: G03_08
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_08_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_09.csv
+    name: G03_09
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_09_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_10.csv
+    name: G03_10
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_10_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_11.csv
+    name: G03_11
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_11_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_12.csv
+    name: G03_12
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_12_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_13.csv
+    name: G03_13
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_13_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_14.csv
+    name: G03_14
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_14_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_15.csv
+    name: G03_15
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_15_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_16.csv
+    name: G03_16
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_16_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_17.csv
+    name: G03_17
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_17_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_18.csv
+    name: G03_18
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_18_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_19.csv
+    name: G03_19
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_19_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_20.csv
+    name: G03_20
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_20_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_21.csv
+    name: G03_21
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_21_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_22.csv
+    name: G03_22
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_22_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_23.csv
+    name: G03_23
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_23_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_24.csv
+    name: G03_24
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_24_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_25.csv
+    name: G03_25
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_25_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_26.csv
+    name: G03_26
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_26_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_27.csv
+    name: G03_27
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_27_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_28.csv
+    name: G03_28
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_28_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_29.csv
+    name: G03_29
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_29_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_30.csv
+    name: G03_30
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_30_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_31.csv
+    name: G03_31
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_31_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_32.csv
+    name: G03_32
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_32_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_33.csv
+    name: G03_33
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_33_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_34.csv
+    name: G03_34
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_34_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_35.csv
+    name: G03_35
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_35_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_36.csv
+    name: G03_36
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_36_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_37.csv
+    name: G03_37
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_37_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_38.csv
+    name: G03_38
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_38_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_39.csv
+    name: G03_39
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_39_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_40.csv
+    name: G03_40
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_40_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_41.csv
+    name: G03_41
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_41_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_42.csv
+    name: G03_42
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_42_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_43.csv
+    name: G03_43
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_43_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_44.csv
+    name: G03_44
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_44_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_45.csv
+    name: G03_45
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_45_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_46.csv
+    name: G03_46
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_46_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_47.csv
+    name: G03_47
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_47_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_48.csv
+    name: G03_48
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_48_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_49.csv
+    name: G03_49
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_49_truth.csv
+    preprocessing: [{name: standardize}]
+  - path: ../data/G03_50.csv
+    name: G03_50
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_50_truth.csv
+    preprocessing: [{name: standardize}]

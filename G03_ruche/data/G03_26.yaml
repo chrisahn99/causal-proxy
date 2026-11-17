@@ -1,0 +1,8 @@
+name: G03_26
+id_column: sample_id
+observed_prefix: x
+aux_candidates: []
+preprocessing:
+  - {name: standardize}
+ground_truth: G03_26_truth.csv
+notes: "data26.npy paired with DAG26.npy. No auxiliary metadata; VAE baseline, not identifiable iVAE. DAG adjacency interpreted as row source, column target."

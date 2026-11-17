@@ -1,0 +1,50 @@
+/gpfs/users/chevalierp/.conda/envs/microbio/bin/python
+Environment OK
+CPU only; 2 threads; X = (2700, 100)
+[B03_SERGIO_DS1-73cc1cc8] n=2700 p=100 | roles: spec | u-candidates: ['cell_type'] | 1 configs, 0 to run
+             dataset_id       run_id  status aux latent_dim      ivae  alpha indep_test  use_tiers  max_k  seed
+B03_SERGIO_DS1-73cc1cc8 a059cd9f832b skipped all    fixed:2 cpu_pilot   0.01    fisherz       True      2     0
+	Command being timed: "python B03_ruche/run_cpu.py"
+	User time (seconds): 4.13
+	System time (seconds): 0.89
+	Percent of CPU this job got: 9%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:55.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 586296
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 166993
+	Voluntary context switches: 9323
+	Involuntary context switches: 7991
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/B03_ruche/results/graphs/B03_SERGIO_DS1-73cc1cc8/a059cd9f832b",
+  "skeleton": {
+    "tp": 63,
+    "fp": 570,
+    "fn": 195,
+    "precision": 0.0995260663507109,
+    "recall": 0.2441860465116279,
+    "f1": 0.1414141414141414
+  },
+  "directed": {
+    "tp": 14,
+    "fp": 616,
+    "fn": 244,
+    "precision": 0.022222222222222223,
+    "recall": 0.05426356589147287,
+    "f1": 0.03153153153153153
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}

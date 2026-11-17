@@ -1,0 +1,41 @@
+{
+  "datasets": [
+    {
+      "path": "../data/P02_pooled.csv",
+      "name": "P02_pooled",
+      "id_column": "sample_id",
+      "observed": [
+        "red",
+        "green",
+        "blue",
+        "current",
+        "pol_1",
+        "pol_2",
+        "angle_1",
+        "angle_2",
+        "ir_1",
+        "vis_1",
+        "ir_2",
+        "vis_2",
+        "ir_3",
+        "vis_3",
+        "l_11",
+        "l_12",
+        "l_21",
+        "l_22",
+        "l_31",
+        "l_32"
+      ],
+      "aux_candidates": [
+        "regime"
+      ],
+      "preprocessing": [
+        {
+          "name": "standardize"
+        }
+      ],
+      "ground_truth": "../data/P02_truth.csv",
+      "notes": "Light tunnel standard. Constant reference parameters excluded. Pooled mode is exploratory: regimes directly intervene on observed nodes; iVAE identifiability and pooled-PC validity are not established."
+    }
+  ]
+}

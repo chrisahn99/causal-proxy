@@ -1,0 +1,51 @@
+/gpfs/users/chevalierp/.conda/envs/microbio/bin/python
+Environment OK
+CPU only; 2 threads; mode=reference; X=(10000, 20)
+[P02_reference-85ccb7da] n=10000 p=20 | roles: spec | u-candidates: - | 1 configs, 1 to run
+  [1/1] c0a1c525a56f ok     aux=none dim=fixed:2 ivae=cpu_pilot alpha=0.01 seed=0 -> u=- k=2 edges(obs)=20
+            dataset_id       run_id status  aux latent_dim      ivae  alpha indep_test  use_tiers max_k  seed aux_columns  k  n_edges_observed
+P02_reference-85ccb7da c0a1c525a56f     ok none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0              2                20
+	Command being timed: "python P02_ruche/run_cpu.py"
+	User time (seconds): 63.94
+	System time (seconds): 1.59
+	Percent of CPU this job got: 57%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:53.20
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 698216
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 307627
+	Voluntary context switches: 11209
+	Involuntary context switches: 162
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/P02_ruche/results/graphs/P02_reference-85ccb7da/c0a1c525a56f",
+  "skeleton": {
+    "tp": 9,
+    "fp": 11,
+    "fn": 30,
+    "precision": 0.45,
+    "recall": 0.23076923076923078,
+    "f1": 0.3050847457627119
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 12,
+    "fn": 35,
+    "precision": 0.25,
+    "recall": 0.10256410256410256,
+    "f1": 0.14545454545454548
+  },
+  "undirected_edges": 4,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}

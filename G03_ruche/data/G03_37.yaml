@@ -1,0 +1,8 @@
+name: G03_37
+id_column: sample_id
+observed_prefix: x
+aux_candidates: []
+preprocessing:
+  - {name: standardize}
+ground_truth: G03_37_truth.csv
+notes: "data37.npy paired with DAG37.npy. No auxiliary metadata; VAE baseline, not identifiable iVAE. DAG adjacency interpreted as row source, column target."

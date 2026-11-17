@@ -1,0 +1,137 @@
+{
+  "reference_rows": 10000,
+  "pooled_rows": 26000,
+  "observed": [
+    "red",
+    "green",
+    "blue",
+    "current",
+    "pol_1",
+    "pol_2",
+    "angle_1",
+    "angle_2",
+    "ir_1",
+    "vis_1",
+    "ir_2",
+    "vis_2",
+    "ir_3",
+    "vis_3",
+    "l_11",
+    "l_12",
+    "l_21",
+    "l_22",
+    "l_31",
+    "l_32"
+  ],
+  "excluded_constant": [
+    "osr_c",
+    "v_c",
+    "osr_angle_1",
+    "osr_angle_2",
+    "v_angle_1",
+    "v_angle_2",
+    "diode_ir_1",
+    "diode_vis_1",
+    "diode_ir_2",
+    "diode_vis_2",
+    "diode_ir_3",
+    "diode_vis_3",
+    "t_ir_1",
+    "t_vis_1",
+    "t_ir_2",
+    "t_vis_2",
+    "t_ir_3",
+    "t_vis_3"
+  ],
+  "truth_edges_full": 57,
+  "truth_edges_evaluated": 39,
+  "reference_sha256": "dba5b55ec889e72eb27fd75ecf42709ceb30e47a7eb7f2c26340106521c25711",
+  "files": [
+    {
+      "file": "uniform_reference.csv",
+      "rows": 10000,
+      "sha256": "dabfabf99e7919941a761335c813063b243f35e0302eb53cfdf69d7c9368719f"
+    },
+    {
+      "file": "uniform_blue_mid.csv",
+      "rows": 1000,
+      "sha256": "7ba45fa8234a2e7ac4598d9328be4f2ff42648402aba94f4d9edc1e5ae243532"
+    },
+    {
+      "file": "uniform_blue_strong.csv",
+      "rows": 1000,
+      "sha256": "c450b6a2b929c1cfaabed8738e22110e8752cccba41628e62f146456eb22ed5e"
+    },
+    {
+      "file": "uniform_green_mid.csv",
+      "rows": 1000,
+      "sha256": "f9b06d128f6750be65f6f4f3f89989c158b38737dff20e32a6b47d38a0ba4c1e"
+    },
+    {
+      "file": "uniform_green_strong.csv",
+      "rows": 1000,
+      "sha256": "e7eeeb4bc3f0535e5dcab2844a00ae29cf43ac19f2efb736dce9e314a990a2eb"
+    },
+    {
+      "file": "uniform_l_11_mid.csv",
+      "rows": 1000,
+      "sha256": "f5c9c1bfc6172bfa2374ee50703eec9106536eb4555b3a7d6e382678a05bcaf4"
+    },
+    {
+      "file": "uniform_l_12_mid.csv",
+      "rows": 1000,
+      "sha256": "d4bd24337bd4606b1c35ce890d79e38473ab63171dee0e7ec0cd01998fcc5265"
+    },
+    {
+      "file": "uniform_l_21_mid.csv",
+      "rows": 1000,
+      "sha256": "5f348035f06fdef6aa1ba7fafc6f6fb3565eafb83e0f501a185fab506f478487"
+    },
+    {
+      "file": "uniform_l_22_mid.csv",
+      "rows": 1000,
+      "sha256": "3f95289f68e43725614ee638fed5bc4ac000a90d8228b88c116267ee1b599f6a"
+    },
+    {
+      "file": "uniform_l_31_mid.csv",
+      "rows": 1000,
+      "sha256": "9ea800e56f6806128fdb6336ddc89361464ff027122199c1d1598555fc484494"
+    },
+    {
+      "file": "uniform_l_32_mid.csv",
+      "rows": 1000,
+      "sha256": "52ffa9608fa6885c51f334d43fc7cf92321989c7d34361e867f40c53891b8140"
+    },
+    {
+      "file": "uniform_pol_1_mid.csv",
+      "rows": 1000,
+      "sha256": "32a1e73eecac9a62357d66adfb584af9d889a59e7cc6212f5b8a19a098cee258"
+    },
+    {
+      "file": "uniform_pol_1_strong.csv",
+      "rows": 1000,
+      "sha256": "a676a2b6839d847daf6aa9d108ab358fd9f8320e4f38b92d5cbb32f3f2ff02a4"
+    },
+    {
+      "file": "uniform_pol_2_mid.csv",
+      "rows": 1000,
+      "sha256": "f24434a4a8d157c5e7acc0a53e86a5f18e53c1dae64b6a796b2d5e5a7352bd5a"
+    },
+    {
+      "file": "uniform_pol_2_strong.csv",
+      "rows": 1000,
+      "sha256": "01e92f4bc9e834dbeaa95119c94aefeaa5aafe9a685acebd746e9f1828444d8b"
+    },
+    {
+      "file": "uniform_red_mid.csv",
+      "rows": 1000,
+      "sha256": "8d392b02fd9366a6710a441fe75b15eed670d2c3d3ba32f00d693064eff962a7"
+    },
+    {
+      "file": "uniform_red_strong.csv",
+      "rows": 1000,
+      "sha256": "622cf3a6f45ea7e766702b3c1c71f0bc61b49d20c399cfe8b7a04701e7d9758e"
+    }
+  ],
+  "documentation": "https://github.com/juangamella/causal-chamber/tree/main/datasets/lt_interventions_standard_v1"
+}

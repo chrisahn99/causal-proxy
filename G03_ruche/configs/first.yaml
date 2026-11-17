@@ -1,0 +1,8 @@
+datasets:
+  - path: ../data/G03_01.csv
+    name: G03_01
+    id_column: sample_id
+    observed_prefix: x
+    aux_candidates: []
+    ground_truth: ../data/G03_01_truth.csv
+    preprocessing: [{name: standardize}]

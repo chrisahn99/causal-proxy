@@ -1,0 +1,23 @@
+name: B03_cpu_compare
+design: factorial
+seeds: [0, 1, 2]
+aux: [all, none]
+latent_dim: ["fixed:2"]
+ivae: [cpu_pilot]
+ivae_presets:
+  cpu_pilot:
+    model: {hidden_dim: 32, n_layers: 2}
+    training:
+      device: cpu
+      epochs: 120
+      batch_size: 128
+      lr: 0.005
+      early_stopping_patience: 15
+probe:
+  training: {device: cpu}
+pc:
+  alpha: [0.01]
+  indep_test: [fisherz]
+  use_tiers: [true]
+  max_k: [2]
+save_latents: true

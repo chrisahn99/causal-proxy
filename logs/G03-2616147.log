@@ -1,0 +1,1177 @@
+/gpfs/users/chevalierp/.conda/envs/microbio/bin/python
+Environment OK
+CPU only; 2 threads; X = (1000, 10)
+[G03_01-a3ae7eb4] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_02-8019196b] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_03-e24c1175] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_04-ce4729c9] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_05-e19d2d8e] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_06-29a579dd] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_07-d73529be] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_08-64204571] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_09-d6a2470e] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_10-ee7114fc] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_11-463bb492] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_12-880fc17e] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_13-3d48493c] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_14-e3e96662] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_15-5391f6b9] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_16-597753c4] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_17-fd8bbf44] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_18-9e6d8145] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_19-9e272ef1] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_20-761edf0b] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_21-9122839c] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_22-599a0353] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_23-1971339d] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_24-2ffefedf] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_25-7077d238] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_26-d4d614de] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_27-fe532151] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_28-d537bdf7] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_29-4a1e08d5] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_30-cc7906b7] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_31-18eb7715] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_32-db6ad9d9] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_33-2d160742] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_34-f5e17221] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_35-bfaa7e8b] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_36-c3239a68] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_37-a00408cf] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_38-2354aa71] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_39-8b3dcc0e] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_40-30c7b847] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_41-06c6a874] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_42-1b17c7b4] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_43-52be4af0] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_44-6dcd7894] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_45-1c06051c] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_46-61176a82] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_47-5ab43a09] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_48-261ff131] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_49-c021f603] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+[G03_50-e03c49d8] n=1000 p=10 | roles: spec | u-candidates: - | 1 configs, 0 to run
+     dataset_id       run_id  status  aux latent_dim      ivae  alpha indep_test  use_tiers max_k  seed
+G03_01-a3ae7eb4 4344f1f347af skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_02-8019196b 1f30adf10120 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_03-e24c1175 1238e93778f9 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_04-ce4729c9 e97b426f8352 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_05-e19d2d8e 429cce691cf4 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_06-29a579dd 6d1dbaf7eca9 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_07-d73529be b6f2a912c618 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_08-64204571 de17ad3e4830 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_09-d6a2470e 410a0f428a29 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_10-ee7114fc ff75a52b33fa skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_11-463bb492 39e40607a9aa skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_12-880fc17e 7b9d5a58b57b skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_13-3d48493c 6afd9fdc1989 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_14-e3e96662 fdef3723096b skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_15-5391f6b9 736a70a1636d skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_16-597753c4 5b4471ba296d skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_17-fd8bbf44 584be38e8226 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_18-9e6d8145 70cfa9831c61 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_19-9e272ef1 1c3a07b13f2b skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_20-761edf0b 4f64c2ddc1eb skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_21-9122839c b6427bde129c skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_22-599a0353 4c7aecf6301c skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_23-1971339d cf8706b7ec6f skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_24-2ffefedf 514f7f4afc72 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_25-7077d238 38234461d002 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_26-d4d614de 68172368b6ca skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_27-fe532151 c15346ccd5e8 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_28-d537bdf7 4b535433649b skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_29-4a1e08d5 a779170b987e skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_30-cc7906b7 556099ec1e27 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_31-18eb7715 e27b56eb10ff skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_32-db6ad9d9 a0f7738d33d7 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_33-2d160742 a535078a9702 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_34-f5e17221 493be8a1b548 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_35-bfaa7e8b f759230b5869 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_36-c3239a68 53c4cb95e225 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_37-a00408cf 14bb8cfb122e skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_38-2354aa71 25d4662259a8 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_39-8b3dcc0e eddcdfde8632 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_40-30c7b847 79112e60ea45 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_41-06c6a874 600657633b91 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_42-1b17c7b4 abaaeb1cc42c skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_43-52be4af0 d38a45c59adc skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_44-6dcd7894 78c4565a001b skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_45-1c06051c edba6b78ea7a skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_46-61176a82 9969de47a7a1 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_47-5ab43a09 2777556dccd7 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_48-261ff131 e941dff9b90d skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_49-c021f603 7d1bcfc3ef19 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+G03_50-e03c49d8 71b2ea60a528 skipped none    fixed:2 cpu_pilot   0.01    fisherz       True  auto     0
+	Command being timed: "python G03_ruche/run_cpu.py --all"
+	User time (seconds): 4.77
+	System time (seconds): 0.88
+	Percent of CPU this job got: 6%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:25.50
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 539908
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 187240
+	Voluntary context switches: 9605
+	Involuntary context switches: 59
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_01-a3ae7eb4/4344f1f347af",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 3,
+    "precision": 1.0,
+    "recall": 0.7,
+    "f1": 0.8235294117647058
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 2,
+    "fn": 8,
+    "precision": 0.5,
+    "recall": 0.2,
+    "f1": 0.28571428571428575
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_02-8019196b/1f30adf10120",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 3,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 0,
+    "fn": 8,
+    "precision": 1.0,
+    "recall": 0.1111111111111111,
+    "f1": 0.19999999999999998
+  },
+  "undirected_edges": 5,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_03-e24c1175/1238e93778f9",
+  "skeleton": {
+    "tp": 1,
+    "fp": 1,
+    "fn": 8,
+    "precision": 0.5,
+    "recall": 0.1111111111111111,
+    "f1": 0.1818181818181818
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 1,
+    "fn": 8,
+    "precision": 0.5,
+    "recall": 0.1111111111111111,
+    "f1": 0.1818181818181818
+  },
+  "undirected_edges": 0,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_04-ce4729c9/e97b426f8352",
+  "skeleton": {
+    "tp": 7,
+    "fp": 1,
+    "fn": 5,
+    "precision": 0.875,
+    "recall": 0.5833333333333334,
+    "f1": 0.7000000000000001
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 1,
+    "fn": 8,
+    "precision": 0.8,
+    "recall": 0.3333333333333333,
+    "f1": 0.47058823529411764
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_05-e19d2d8e/429cce691cf4",
+  "skeleton": {
+    "tp": 9,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.8181818181818182,
+    "f1": 0.9
+  },
+  "directed": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.5454545454545454,
+    "f1": 0.7058823529411764
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_06-29a579dd/6d1dbaf7eca9",
+  "skeleton": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.7142857142857143,
+    "f1": 0.8333333333333333
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.2857142857142857,
+    "f1": 0.4444444444444445
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_07-d73529be/b6f2a912c618",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 6,
+    "precision": 1.0,
+    "recall": 0.5384615384615384,
+    "f1": 0.7000000000000001
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 1,
+    "fn": 9,
+    "precision": 0.8,
+    "recall": 0.3076923076923077,
+    "f1": 0.4444444444444444
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_08-64204571/de17ad3e4830",
+  "skeleton": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 9,
+    "precision": 1.0,
+    "recall": 0.3076923076923077,
+    "f1": 0.47058823529411764
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 2,
+    "fn": 12,
+    "precision": 0.3333333333333333,
+    "recall": 0.07692307692307693,
+    "f1": 0.125
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_09-d6a2470e/410a0f428a29",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6363636363636364,
+    "f1": 0.7777777777777778
+  },
+  "directed": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.5454545454545454,
+    "f1": 0.7058823529411764
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_10-ee7114fc/ff75a52b33fa",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6363636363636364,
+    "f1": 0.7777777777777778
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 1,
+    "fn": 6,
+    "precision": 0.8333333333333334,
+    "recall": 0.45454545454545453,
+    "f1": 0.5882352941176471
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_11-463bb492/39e40607a9aa",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.7777777777777778,
+    "f1": 0.8750000000000001
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 2,
+    "fn": 5,
+    "precision": 0.6666666666666666,
+    "recall": 0.4444444444444444,
+    "f1": 0.5333333333333333
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_12-880fc17e/7b9d5a58b57b",
+  "skeleton": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 7,
+    "precision": 1.0,
+    "recall": 0.4166666666666667,
+    "f1": 0.5882352941176471
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 1,
+    "fn": 11,
+    "precision": 0.5,
+    "recall": 0.08333333333333333,
+    "f1": 0.14285714285714285
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_13-3d48493c/6afd9fdc1989",
+  "skeleton": {
+    "tp": 8,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 1,
+    "fn": 9,
+    "precision": 0.75,
+    "recall": 0.25,
+    "f1": 0.375
+  },
+  "undirected_edges": 4,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_14-e3e96662/fdef3723096b",
+  "skeleton": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 0,
+    "fn": 3,
+    "precision": 1.0,
+    "recall": 0.5,
+    "f1": 0.6666666666666666
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_15-5391f6b9/736a70a1636d",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.8571428571428571
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 6,
+    "precision": 1.0,
+    "recall": 0.25,
+    "f1": 0.4
+  },
+  "undirected_edges": 4,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_16-597753c4/5b4471ba296d",
+  "skeleton": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.5,
+    "f1": 0.6666666666666666
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 8,
+    "precision": 1.0,
+    "recall": 0.2,
+    "f1": 0.33333333333333337
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_17-fd8bbf44/584be38e8226",
+  "skeleton": {
+    "tp": 3,
+    "fp": 2,
+    "fn": 6,
+    "precision": 0.6,
+    "recall": 0.3333333333333333,
+    "f1": 0.42857142857142855
+  },
+  "directed": {
+    "tp": 0,
+    "fp": 2,
+    "fn": 9,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_18-9e6d8145/70cfa9831c61",
+  "skeleton": {
+    "tp": 8,
+    "fp": 0,
+    "fn": 1,
+    "precision": 1.0,
+    "recall": 0.8888888888888888,
+    "f1": 0.9411764705882353
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 3,
+    "fn": 6,
+    "precision": 0.5,
+    "recall": 0.3333333333333333,
+    "f1": 0.4
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_19-9e272ef1/1c3a07b13f2b",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 8,
+    "precision": 1.0,
+    "recall": 0.42857142857142855,
+    "f1": 0.6
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 2,
+    "fn": 10,
+    "precision": 0.6666666666666666,
+    "recall": 0.2857142857142857,
+    "f1": 0.4
+  },
+  "undirected_edges": 0,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_20-761edf0b/4f64c2ddc1eb",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.7777777777777778,
+    "f1": 0.8750000000000001
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.5555555555555556,
+    "f1": 0.7142857142857143
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_21-9122839c/b6427bde129c",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "directed": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 7,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+  },
+  "undirected_edges": 7,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_22-599a0353/4c7aecf6301c",
+  "skeleton": {
+    "tp": 5,
+    "fp": 1,
+    "fn": 4,
+    "precision": 0.8333333333333334,
+    "recall": 0.5555555555555556,
+    "f1": 0.6666666666666667
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 1,
+    "fn": 8,
+    "precision": 0.5,
+    "recall": 0.1111111111111111,
+    "f1": 0.1818181818181818
+  },
+  "undirected_edges": 4,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_23-1971339d/cf8706b7ec6f",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 1,
+    "precision": 1.0,
+    "recall": 0.8571428571428571,
+    "f1": 0.923076923076923
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.7142857142857143,
+    "f1": 0.8333333333333333
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_24-2ffefedf/514f7f4afc72",
+  "skeleton": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 6,
+    "precision": 1.0,
+    "recall": 0.4,
+    "f1": 0.5714285714285715
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 8,
+    "precision": 1.0,
+    "recall": 0.2,
+    "f1": 0.33333333333333337
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_25-7077d238/38234461d002",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 7,
+    "precision": 1.0,
+    "recall": 0.5,
+    "f1": 0.6666666666666666
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 1,
+    "fn": 11,
+    "precision": 0.75,
+    "recall": 0.21428571428571427,
+    "f1": 0.3333333333333333
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_26-d4d614de/68172368b6ca",
+  "skeleton": {
+    "tp": 8,
+    "fp": 1,
+    "fn": 5,
+    "precision": 0.8888888888888888,
+    "recall": 0.6153846153846154,
+    "f1": 0.7272727272727274
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 2,
+    "fn": 8,
+    "precision": 0.7142857142857143,
+    "recall": 0.38461538461538464,
+    "f1": 0.5
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_27-fe532151/c15346ccd5e8",
+  "skeleton": {
+    "tp": 8,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 7,
+    "precision": 1.0,
+    "recall": 0.4166666666666667,
+    "f1": 0.5882352941176471
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_28-d537bdf7/4b535433649b",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6363636363636364,
+    "f1": 0.7777777777777778
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 3,
+    "fn": 10,
+    "precision": 0.25,
+    "recall": 0.09090909090909091,
+    "f1": 0.13333333333333333
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_29-4a1e08d5/a779170b987e",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 12,
+    "precision": 1.0,
+    "recall": 0.3333333333333333,
+    "f1": 0.5
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 5,
+    "fn": 17,
+    "precision": 0.16666666666666666,
+    "recall": 0.05555555555555555,
+    "f1": 0.08333333333333333
+  },
+  "undirected_edges": 0,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_30-cc7906b7/556099ec1e27",
+  "skeleton": {
+    "tp": 9,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.8181818181818182,
+    "f1": 0.9
+  },
+  "directed": {
+    "tp": 6,
+    "fp": 1,
+    "fn": 5,
+    "precision": 0.8571428571428571,
+    "recall": 0.5454545454545454,
+    "f1": 0.6666666666666665
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_31-18eb7715/e27b56eb10ff",
+  "skeleton": {
+    "tp": 3,
+    "fp": 1,
+    "fn": 4,
+    "precision": 0.75,
+    "recall": 0.42857142857142855,
+    "f1": 0.5454545454545454
+  },
+  "directed": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 7,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+  },
+  "undirected_edges": 4,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_32-db6ad9d9/a0f7738d33d7",
+  "skeleton": {
+    "tp": 6,
+    "fp": 1,
+    "fn": 7,
+    "precision": 0.8571428571428571,
+    "recall": 0.46153846153846156,
+    "f1": 0.6
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 1,
+    "fn": 9,
+    "precision": 0.8,
+    "recall": 0.3076923076923077,
+    "f1": 0.4444444444444444
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_33-2d160742/a535078a9702",
+  "skeleton": {
+    "tp": 7,
+    "fp": 2,
+    "fn": 4,
+    "precision": 0.7777777777777778,
+    "recall": 0.6363636363636364,
+    "f1": 0.7000000000000001
+  },
+  "directed": {
+    "tp": 0,
+    "fp": 4,
+    "fn": 11,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+  },
+  "undirected_edges": 5,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_34-f5e17221/493be8a1b548",
+  "skeleton": {
+    "tp": 7,
+    "fp": 1,
+    "fn": 1,
+    "precision": 0.875,
+    "recall": 0.875,
+    "f1": 0.875
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.375,
+    "f1": 0.5454545454545454
+  },
+  "undirected_edges": 5,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_35-bfaa7e8b/f759230b5869",
+  "skeleton": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.7142857142857143,
+    "f1": 0.8333333333333333
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.2857142857142857,
+    "f1": 0.4444444444444445
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_36-c3239a68/53c4cb95e225",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 7,
+    "precision": 1.0,
+    "recall": 0.5,
+    "f1": 0.6666666666666666
+  },
+  "directed": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 8,
+    "precision": 1.0,
+    "recall": 0.42857142857142855,
+    "f1": 0.6
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_37-a00408cf/14bb8cfb122e",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.7777777777777778,
+    "f1": 0.8750000000000001
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.5555555555555556,
+    "f1": 0.7142857142857143
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_38-2354aa71/25d4662259a8",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.7777777777777778,
+    "f1": 0.8750000000000001
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 1,
+    "fn": 5,
+    "precision": 0.8,
+    "recall": 0.4444444444444444,
+    "f1": 0.5714285714285714
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_39-8b3dcc0e/eddcdfde8632",
+  "skeleton": {
+    "tp": 7,
+    "fp": 0,
+    "fn": 3,
+    "precision": 1.0,
+    "recall": 0.7,
+    "f1": 0.8235294117647058
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 0,
+    "fn": 7,
+    "precision": 1.0,
+    "recall": 0.3,
+    "f1": 0.4615384615384615
+  },
+  "undirected_edges": 4,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_40-30c7b847/79112e60ea45",
+  "skeleton": {
+    "tp": 6,
+    "fp": 1,
+    "fn": 7,
+    "precision": 0.8571428571428571,
+    "recall": 0.46153846153846156,
+    "f1": 0.6
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 2,
+    "fn": 8,
+    "precision": 0.7142857142857143,
+    "recall": 0.38461538461538464,
+    "f1": 0.5
+  },
+  "undirected_edges": 0,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_41-06c6a874/600657633b91",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.8571428571428571
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 0,
+    "fn": 5,
+    "precision": 1.0,
+    "recall": 0.375,
+    "f1": 0.5454545454545454
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_42-1b17c7b4/abaaeb1cc42c",
+  "skeleton": {
+    "tp": 8,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8
+  },
+  "directed": {
+    "tp": 5,
+    "fp": 3,
+    "fn": 7,
+    "precision": 0.625,
+    "recall": 0.4166666666666667,
+    "f1": 0.5
+  },
+  "undirected_edges": 0,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_43-52be4af0/d38a45c59adc",
+  "skeleton": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 3,
+    "precision": 1.0,
+    "recall": 0.5714285714285714,
+    "f1": 0.7272727272727273
+  },
+  "directed": {
+    "tp": 1,
+    "fp": 0,
+    "fn": 6,
+    "precision": 1.0,
+    "recall": 0.14285714285714285,
+    "f1": 0.25
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_44-6dcd7894/78c4565a001b",
+  "skeleton": {
+    "tp": 7,
+    "fp": 1,
+    "fn": 4,
+    "precision": 0.875,
+    "recall": 0.6363636363636364,
+    "f1": 0.7368421052631579
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 3,
+    "fn": 7,
+    "precision": 0.5714285714285714,
+    "recall": 0.36363636363636365,
+    "f1": 0.4444444444444444
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_45-1c06051c/edba6b78ea7a",
+  "skeleton": {
+    "tp": 6,
+    "fp": 1,
+    "fn": 9,
+    "precision": 0.8571428571428571,
+    "recall": 0.4,
+    "f1": 0.5454545454545455
+  },
+  "directed": {
+    "tp": 0,
+    "fp": 1,
+    "fn": 15,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+  },
+  "undirected_edges": 6,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_46-61176a82/9969de47a7a1",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 1,
+    "precision": 1.0,
+    "recall": 0.8571428571428571,
+    "f1": 0.923076923076923
+  },
+  "directed": {
+    "tp": 3,
+    "fp": 1,
+    "fn": 4,
+    "precision": 0.75,
+    "recall": 0.42857142857142855,
+    "f1": 0.5454545454545454
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_47-5ab43a09/2777556dccd7",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6,
+    "f1": 0.7499999999999999
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 3,
+    "fn": 8,
+    "precision": 0.4,
+    "recall": 0.2,
+    "f1": 0.26666666666666666
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_48-261ff131/e941dff9b90d",
+  "skeleton": {
+    "tp": 5,
+    "fp": 0,
+    "fn": 6,
+    "precision": 1.0,
+    "recall": 0.45454545454545453,
+    "f1": 0.625
+  },
+  "directed": {
+    "tp": 2,
+    "fp": 0,
+    "fn": 9,
+    "precision": 1.0,
+    "recall": 0.18181818181818182,
+    "f1": 0.3076923076923077
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_49-c021f603/7d1bcfc3ef19",
+  "skeleton": {
+    "tp": 6,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6,
+    "f1": 0.7499999999999999
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 6,
+    "precision": 1.0,
+    "recall": 0.4,
+    "f1": 0.5714285714285715
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/G03_ruche/results/graphs/G03_50-e03c49d8/71b2ea60a528",
+  "skeleton": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "directed": {
+    "tp": 4,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "undirected_edges": 0,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}

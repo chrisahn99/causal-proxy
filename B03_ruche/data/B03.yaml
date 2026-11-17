@@ -1,0 +1,8 @@
+name: B03_SERGIO_DS1
+id_column: sample_id
+observed_prefix: gene_
+aux_candidates: [cell_type]
+preprocessing:
+  - {name: standardize}
+ground_truth: B03_truth.csv
+notes: "SERGIO DS1 clean expression; 100 genes, 2700 cells. cell_type inferred from nine consecutive blocks of 300 using SERGIO ordering convention; not independently supplied labels. All 100 genes observed; no deliberately hidden regulators."
