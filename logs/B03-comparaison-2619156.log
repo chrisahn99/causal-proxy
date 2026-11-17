@@ -1,0 +1,163 @@
+CPU only; 2 threads; X = (2700, 100)
+[B03_SERGIO_DS1-73cc1cc8] n=2700 p=100 | roles: spec | u-candidates: ['cell_type'] | 6 configs, 5 to run
+  [1/5] 6ad2d0912c80 ok     aux=all dim=fixed:2 ivae=cpu_pilot alpha=0.01 seed=1 -> u=cell_type k=2 edges(obs)=675
+  [2/5] cb86664b477c ok     aux=all dim=fixed:2 ivae=cpu_pilot alpha=0.01 seed=2 -> u=cell_type k=2 edges(obs)=619
+  [3/5] fad9abb80046 ok     aux=none dim=fixed:2 ivae=cpu_pilot alpha=0.01 seed=0 -> u=- k=2 edges(obs)=629
+  [4/5] 542f901df77d ok     aux=none dim=fixed:2 ivae=cpu_pilot alpha=0.01 seed=1 -> u=- k=2 edges(obs)=639
+  [5/5] 9f4eab7f8f81 ok     aux=none dim=fixed:2 ivae=cpu_pilot alpha=0.01 seed=2 -> u=- k=2 edges(obs)=642
+             dataset_id       run_id  status  aux latent_dim      ivae  alpha indep_test  use_tiers  max_k  seed aux_columns   k  n_edges_observed
+B03_SERGIO_DS1-73cc1cc8 a059cd9f832b skipped  all    fixed:2 cpu_pilot   0.01    fisherz       True      2     0         NaN NaN               NaN
+B03_SERGIO_DS1-73cc1cc8 6ad2d0912c80      ok  all    fixed:2 cpu_pilot   0.01    fisherz       True      2     1   cell_type 2.0             675.0
+B03_SERGIO_DS1-73cc1cc8 cb86664b477c      ok  all    fixed:2 cpu_pilot   0.01    fisherz       True      2     2   cell_type 2.0             619.0
+B03_SERGIO_DS1-73cc1cc8 fad9abb80046      ok none    fixed:2 cpu_pilot   0.01    fisherz       True      2     0             2.0             629.0
+B03_SERGIO_DS1-73cc1cc8 542f901df77d      ok none    fixed:2 cpu_pilot   0.01    fisherz       True      2     1             2.0             639.0
+B03_SERGIO_DS1-73cc1cc8 9f4eab7f8f81      ok none    fixed:2 cpu_pilot   0.01    fisherz       True      2     2             2.0             642.0
+	Command being timed: "python B03_ruche/run_cpu.py --compare"
+	User time (seconds): 2294.69
+	System time (seconds): 5.58
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 39:03.18
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1458036
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2306310
+	Voluntary context switches: 18065
+	Involuntary context switches: 15785
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/2026-ivae/B03_ruche/results/graphs/B03_SERGIO_DS1-73cc1cc8/542f901df77d",
+  "skeleton": {
+    "tp": 66,
+    "fp": 573,
+    "fn": 192,
+    "precision": 0.10328638497652583,
+    "recall": 0.2558139534883721,
+    "f1": 0.14715719063545152
+  },
+  "directed": {
+    "tp": 18,
+    "fp": 621,
+    "fn": 240,
+    "precision": 0.028169014084507043,
+    "recall": 0.06976744186046512,
+    "f1": 0.04013377926421404
+  },
+  "undirected_edges": 0,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/2026-ivae/B03_ruche/results/graphs/B03_SERGIO_DS1-73cc1cc8/6ad2d0912c80",
+  "skeleton": {
+    "tp": 73,
+    "fp": 602,
+    "fn": 185,
+    "precision": 0.10814814814814815,
+    "recall": 0.28294573643410853,
+    "f1": 0.1564844587352626
+  },
+  "directed": {
+    "tp": 18,
+    "fp": 655,
+    "fn": 240,
+    "precision": 0.02674591381872214,
+    "recall": 0.06976744186046512,
+    "f1": 0.03866809881847475
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/2026-ivae/B03_ruche/results/graphs/B03_SERGIO_DS1-73cc1cc8/9f4eab7f8f81",
+  "skeleton": {
+    "tp": 68,
+    "fp": 574,
+    "fn": 190,
+    "precision": 0.1059190031152648,
+    "recall": 0.26356589147286824,
+    "f1": 0.1511111111111111
+  },
+  "directed": {
+    "tp": 20,
+    "fp": 621,
+    "fn": 238,
+    "precision": 0.031201248049921998,
+    "recall": 0.07751937984496124,
+    "f1": 0.04449388209121246
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/2026-ivae/B03_ruche/results/graphs/B03_SERGIO_DS1-73cc1cc8/a059cd9f832b",
+  "skeleton": {
+    "tp": 63,
+    "fp": 570,
+    "fn": 195,
+    "precision": 0.0995260663507109,
+    "recall": 0.2441860465116279,
+    "f1": 0.1414141414141414
+  },
+  "directed": {
+    "tp": 14,
+    "fp": 616,
+    "fn": 244,
+    "precision": 0.022222222222222223,
+    "recall": 0.05426356589147287,
+    "f1": 0.03153153153153153
+  },
+  "undirected_edges": 3,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/2026-ivae/B03_ruche/results/graphs/B03_SERGIO_DS1-73cc1cc8/cb86664b477c",
+  "skeleton": {
+    "tp": 65,
+    "fp": 554,
+    "fn": 193,
+    "precision": 0.1050080775444265,
+    "recall": 0.25193798449612403,
+    "f1": 0.14823261117445838
+  },
+  "directed": {
+    "tp": 17,
+    "fp": 600,
+    "fn": 241,
+    "precision": 0.027552674230145867,
+    "recall": 0.06589147286821706,
+    "f1": 0.038857142857142854
+  },
+  "undirected_edges": 2,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
+{
+  "run": "/gpfs/workdir/chevalierp/microbio/2026-ivae/B03_ruche/results/graphs/B03_SERGIO_DS1-73cc1cc8/fad9abb80046",
+  "skeleton": {
+    "tp": 65,
+    "fp": 564,
+    "fn": 193,
+    "precision": 0.10333863275039745,
+    "recall": 0.25193798449612403,
+    "f1": 0.14656144306651636
+  },
+  "directed": {
+    "tp": 18,
+    "fp": 610,
+    "fn": 240,
+    "precision": 0.028662420382165606,
+    "recall": 0.06976744186046512,
+    "f1": 0.040632054176072234
+  },
+  "undirected_edges": 1,
+  "note": "Undirected edges count for skeleton only. Directed recall counts unresolved orientations as misses; not a CPDAG equivalence score."
+}
