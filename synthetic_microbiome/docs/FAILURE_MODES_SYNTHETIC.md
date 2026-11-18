@@ -4,8 +4,8 @@
 graph-corpus pipeline (`docs/GRAPH_CORPUS.md`) on a wide range of synthetic regimes with a ground-truth DAG,
 measure how close the graphs are to the truth, and find out **why** they fail.*
 
-Figures and tables are in [`docs/failure_modes/`](failure_modes/). A PDF version that starts from the coarse
-conclusions is in [`docs/report/failure_modes_report.pdf`](report/failure_modes_report.pdf). Commands to
+Figures and tables are in [`synthetic_microbiome/docs/failure_modes/`](failure_modes/). A PDF version that starts from the coarse
+conclusions is in [`synthetic_microbiome/docs/report/failure_modes_report.pdf`](report/failure_modes_report.pdf). Commands to
 reproduce everything are at the end of this page.
 
 ---
@@ -560,37 +560,37 @@ by any latent metric, do not translate into better graphs.**
 
 ```bash
 # environment: micromamba / conda env from environment.yml, then
-python scripts/make_failure_corpus.py --out data/failure_corpus --replicates 3 --n-random 100
-python scripts/run_failure_study.py --data data/failure_corpus --pattern 'ofat__*.csv' \
-    --grid configs/grids/failure_ofat.yaml --out results/failure_ofat --workers 4
-python scripts/run_failure_study.py --data data/failure_corpus --pattern 'rand__*.csv' \
-    --grid configs/grids/failure_random.yaml --out results/failure_random --workers 4
-python scripts/run_failure_study.py --data data/failure_corpus --pattern 'ofat__[bn]*_[bh]*.csv' \
-    --grid configs/grids/failure_ksweep.yaml --out results/failure_ksweep --workers 2
-for c in failure_ofat failure_random failure_ksweep; do python scripts/evaluate_corpus.py --out results/$c --workers 2; done
-python scripts/proxy_quality_curve.py --hidden-strength 0.5 1.0 2.0 --out docs/failure_modes/proxy_quality_curve.csv
-python scripts/make_failure_corpus.py --out data/failure_corpus --replicates 5 --replicate-start 3 --n-random 0 --append-design
-python scripts/run_failure_study.py --data data/failure_corpus --pattern 'ofat__*__r[3-7].csv' \
-    --grid configs/grids/failure_reps.yaml --out results/failure_reps --workers 4
-python scripts/run_failure_study.py --data data/failure_corpus --pattern 'ofat__*__r[0-2].csv' \
-    --grid configs/grids/failure_presets.yaml --out results/failure_presets --workers 4
-for c in failure_reps failure_presets; do python scripts/evaluate_corpus.py --out results/$c --workers 2; done
-python scripts/nonparametric_ci_check.py --corpus results/failure_ofat results/failure_reps --workers 2
-python scripts/alpha_sweep.py --corpus results/failure_ofat results/failure_reps --workers 2
-python scripts/crossfit_encoders.py --corpus results/failure_ofat results/failure_reps --workers 5
-python scripts/analyze_crossfit.py && python scripts/latent_excess.py --corpus results/failure_ofat results/failure_reps
-python scripts/fix_overconditioning.py --corpus results/failure_ofat results/failure_reps --workers 4
-python scripts/fix_overconditioning.py --corpus results/failure_ofat results/failure_reps --no-part1 \
-    --out docs/failure_modes/fix_skeleton.csv --workers 4
-python scripts/fix_overconditioning.py --corpus results/failure_ofat --no-part1 --lpo --workers 2 \
+python synthetic_microbiome/scripts/make_failure_corpus.py --out synthetic_microbiome/data/failure_corpus --replicates 3 --n-random 100
+python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern 'ofat__*.csv' \
+    --grid synthetic_microbiome/configs/failure_ofat.yaml --out synthetic_microbiome/results/failure_ofat --workers 4
+python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern 'rand__*.csv' \
+    --grid synthetic_microbiome/configs/failure_random.yaml --out synthetic_microbiome/results/failure_random --workers 4
+python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern 'ofat__[bn]*_[bh]*.csv' \
+    --grid synthetic_microbiome/configs/failure_ksweep.yaml --out synthetic_microbiome/results/failure_ksweep --workers 2
+for c in failure_ofat failure_random failure_ksweep; do python synthetic_microbiome/scripts/evaluate_corpus.py --out results/$c --workers 2; done
+python synthetic_microbiome/scripts/proxy_quality_curve.py --hidden-strength 0.5 1.0 2.0 --out synthetic_microbiome/docs/failure_modes/proxy_quality_curve.csv
+python synthetic_microbiome/scripts/make_failure_corpus.py --out synthetic_microbiome/data/failure_corpus --replicates 5 --replicate-start 3 --n-random 0 --append-design
+python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern 'ofat__*__r[3-7].csv' \
+    --grid synthetic_microbiome/configs/failure_reps.yaml --out synthetic_microbiome/results/failure_reps --workers 4
+python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern 'ofat__*__r[0-2].csv' \
+    --grid synthetic_microbiome/configs/failure_presets.yaml --out synthetic_microbiome/results/failure_presets --workers 4
+for c in failure_reps failure_presets; do python synthetic_microbiome/scripts/evaluate_corpus.py --out results/$c --workers 2; done
+python synthetic_microbiome/scripts/nonparametric_ci_check.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps --workers 2
+python synthetic_microbiome/scripts/alpha_sweep.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps --workers 2
+python synthetic_microbiome/scripts/crossfit_encoders.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps --workers 5
+python synthetic_microbiome/scripts/analyze_crossfit.py && python synthetic_microbiome/scripts/latent_excess.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps
+python synthetic_microbiome/scripts/fix_overconditioning.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps --workers 4
+python synthetic_microbiome/scripts/fix_overconditioning.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps --no-part1 \
+    --out synthetic_microbiome/docs/failure_modes/fix_skeleton.csv --workers 4
+python synthetic_microbiome/scripts/fix_overconditioning.py --corpus synthetic_microbiome/results/failure_ofat --no-part1 --lpo --workers 2 \
     --only "(baseline__base|n_hidden__1|n_hidden__2|noise_std__0.8|noise_std__1.5|hidden_strength__0.25|hidden_strength__0.5|hidden_children__3)__r[0-2]" \
-    --out docs/failure_modes/fix_lpo.csv
-python scripts/proxy_controls.py --corpus results/failure_ofat results/failure_reps --workers 3
-python scripts/analyze_fixes.py
-python scripts/analyze_failure_study.py --ofat results/failure_ofat --random results/failure_random \
-    --ksweep results/failure_ksweep --reps results/failure_reps --presets results/failure_presets \
-    --design data/failure_corpus/design.csv --figs docs/failure_modes
-python scripts/make_report_tables.py && (cd docs/report && latexmk -pdf failure_modes_report.tex)
+    --out synthetic_microbiome/docs/failure_modes/fix_lpo.csv
+python synthetic_microbiome/scripts/proxy_controls.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps --workers 3
+python synthetic_microbiome/scripts/analyze_fixes.py
+python synthetic_microbiome/scripts/analyze_failure_study.py --ofat synthetic_microbiome/results/failure_ofat --random synthetic_microbiome/results/failure_random \
+    --ksweep synthetic_microbiome/results/failure_ksweep --reps synthetic_microbiome/results/failure_reps --presets synthetic_microbiome/results/failure_presets \
+    --design synthetic_microbiome/data/failure_corpus/design.csv --figs synthetic_microbiome/docs/failure_modes
+python synthetic_microbiome/scripts/make_report_tables.py && (cd synthetic_microbiome/docs/report && latexmk -pdf failure_modes_report.tex)
 ```
 
 Compute: about 2 h on 4 single-threaded workers (laptop, 10 cores) for the OFAT (1 h 20) and random (35 min)

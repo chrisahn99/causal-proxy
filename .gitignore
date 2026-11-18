@@ -47,3 +47,14 @@ docs/report/*.fls
 docs/report/*.fdb_latexmk
 docs/report/*.synctex.gz
 docs/report/*.toc
+
+# Microbiome-inspired synthetic study (moved): regenerated data and run outputs
+synthetic_microbiome/data/
+synthetic_microbiome/results/
+synthetic_microbiome/docs/report/*.aux
+synthetic_microbiome/docs/report/*.log
+synthetic_microbiome/docs/report/*.out
+synthetic_microbiome/docs/report/*.fls
+synthetic_microbiome/docs/report/*.fdb_latexmk
+synthetic_microbiome/docs/report/*.synctex.gz
+synthetic_microbiome/docs/report/*.toc

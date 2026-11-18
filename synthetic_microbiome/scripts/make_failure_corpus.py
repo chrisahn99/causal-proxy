@@ -26,8 +26,12 @@ Output (``--out``)::
 
 Example
 -------
-    python scripts/make_failure_corpus.py --out data/failure_corpus --replicates 3 --n-random 100
+    python synthetic_microbiome/scripts/make_failure_corpus.py --out synthetic_microbiome/data/failure_corpus --replicates 3 --n-random 100
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import json
@@ -114,7 +118,7 @@ def write_dataset(out: Path, name: str, kw: dict, seed: int, meta: dict) -> dict
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--out", default="data/failure_corpus")
+    p.add_argument("--out", default="synthetic_microbiome/data/failure_corpus")
     p.add_argument("--replicates", type=int, default=3, help="seeds per OFAT level")
     p.add_argument("--n-random", type=int, default=100, help="datasets of the random design")
     p.add_argument("--random-seed", type=int, default=2026)

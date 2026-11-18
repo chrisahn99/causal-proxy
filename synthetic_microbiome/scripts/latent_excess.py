@@ -4,10 +4,14 @@
 For each dataset of the cross-fitting study, load the saved latents of the pipeline run
 (oracle u, k = 3, seed 0, alpha = 0.01) and compute ``z_from_h_r2``: mean over latents of the
 R^2 of z_l regressed on H (1 = every latent lives in span(H); low = latents carry variance
-that H does not explain, i.e. microbe-specific signal). Joined to docs/failure_modes/crossfit.csv.
+that H does not explain, i.e. microbe-specific signal). Joined to synthetic_microbiome/docs/failure_modes/crossfit.csv.
 
-    python scripts/latent_excess.py --corpus results/failure_ofat results/failure_reps
+    python synthetic_microbiome/scripts/latent_excess.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 import argparse
 import json
 from pathlib import Path
@@ -20,11 +24,11 @@ from scipy.stats import spearmanr
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", nargs="+", required=True)
-    ap.add_argument("--crossfit", default="docs/failure_modes/crossfit.csv")
-    ap.add_argument("--out", default="docs/failure_modes/crossfit_latent_excess.csv")
+    ap.add_argument("--crossfit", default="synthetic_microbiome/docs/failure_modes/crossfit.csv")
+    ap.add_argument("--out", default="synthetic_microbiome/docs/failure_modes/crossfit_latent_excess.csv")
     a = ap.parse_args()
     from cei_ivae.failure_modes import CorpusStore, DatasetSpec
-    from cei_ivae.failure_modes.evaluate import Truth
+    from smb.evaluate import Truth
     rows = []
     for corpus in a.corpus:
         led = CorpusStore(corpus).ledger()

@@ -12,9 +12,13 @@ and score the observed subgraph against the truth.
 
 Example
 -------
-    python scripts/nonparametric_ci_check.py --corpus results/failure_ofat --data data/failure_corpus \
-        --out docs/failure_modes/nonparametric_ci.csv --workers 3
+    python synthetic_microbiome/scripts/nonparametric_ci_check.py --corpus synthetic_microbiome/results/failure_ofat --data synthetic_microbiome/data/failure_corpus \
+        --out synthetic_microbiome/docs/failure_modes/nonparametric_ci.csv --workers 3
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import json
@@ -34,7 +38,7 @@ def job(args):
     os.environ["OMP_NUM_THREADS"] = "1"
     from cei_ivae.causal import CausalConfig, discover
     from cei_ivae.failure_modes import CorpusStore, DatasetSpec, load_dataset
-    from cei_ivae.failure_modes.evaluate import Truth, graph_scores
+    from smb.evaluate import Truth, graph_scores
 
     corpus, dataset_id, run_dir, test, max_samples, alpha = args
     card = json.loads((Path(corpus) / "datasets" / f"{dataset_id}.json").read_text())
@@ -57,8 +61,8 @@ def job(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--corpus", nargs="+", default=["results/failure_ofat"])
-    p.add_argument("--out", default="docs/failure_modes/nonparametric_ci.csv")
+    p.add_argument("--corpus", nargs="+", default=["synthetic_microbiome/results/failure_ofat"])
+    p.add_argument("--out", default="synthetic_microbiome/docs/failure_modes/nonparametric_ci.csv")
     p.add_argument("--max-samples", type=int, default=2000)
     p.add_argument("--alpha", type=float, default=0.01)
     p.add_argument("--workers", type=int, default=3)

@@ -1,5 +1,9 @@
 #!/usr/bin/env python
-"""LaTeX tables for docs/report/failure_modes_report.tex (from docs/failure_modes/*.csv)."""
+"""LaTeX tables for synthetic_microbiome/docs/report/failure_modes_report.tex (from synthetic_microbiome/docs/failure_modes/*.csv)."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 from pathlib import Path
@@ -14,7 +18,7 @@ METRICS = [("skel_f1", "F1"), ("skel_recall", "recall"), ("frac_confounded_pairs
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--figs", default="docs/failure_modes")
+    p.add_argument("--figs", default="synthetic_microbiome/docs/failure_modes")
     a = p.parse_args()
     t = pd.read_csv(Path(a.figs) / "ofat_table.csv")
     t = t[t.method.isin(METHODS)]
@@ -37,7 +41,7 @@ def main():
         cells = ["--" if pd.isna(v) else f"{v:.2f}" for v in vals]
         lines.append(f"{f.replace('_', ' ')} & {lev.replace('_', ' ')} & " + " & ".join(cells) + r"\\")
     lines += [r"\bottomrule", r"\end{longtable}}"]
-    out = Path("docs/report/ofat_table.tex")
+    out = Path("synthetic_microbiome/docs/report/ofat_table.tex")
     out.write_text("\n".join(lines))
     print(f"wrote {out}")
 

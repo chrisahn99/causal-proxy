@@ -3,8 +3,12 @@
 
 Example
 -------
-    python scripts/analyze_crossfit.py --csv docs/failure_modes/crossfit.csv --out docs/failure_modes
+    python synthetic_microbiome/scripts/analyze_crossfit.py --csv synthetic_microbiome/docs/failure_modes/crossfit.csv --out synthetic_microbiome/docs/failure_modes
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 from pathlib import Path
@@ -36,8 +40,8 @@ def paired(df, a, b, m):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--csv", default="docs/failure_modes/crossfit.csv")
-    ap.add_argument("--out", default="docs/failure_modes")
+    ap.add_argument("--csv", default="synthetic_microbiome/docs/failure_modes/crossfit.csv")
+    ap.add_argument("--out", default="synthetic_microbiome/docs/failure_modes")
     a = ap.parse_args()
     df = pd.read_csv(a.csv)
     df["regime"] = df.dataset_name.str.extract(r"ofat__(.+)__r\d")[0]

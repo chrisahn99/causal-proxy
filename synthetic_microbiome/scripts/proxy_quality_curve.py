@@ -9,8 +9,12 @@ quality at which residual confounding stops being detectable, as a function of n
 
 Example
 -------
-    python scripts/proxy_quality_curve.py --out docs/failure_modes/proxy_quality_curve.csv
+    python synthetic_microbiome/scripts/proxy_quality_curve.py --out synthetic_microbiome/docs/failure_modes/proxy_quality_curve.csv
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import warnings
@@ -21,7 +25,7 @@ import pandas as pd
 from cei_ivae.causal import CausalConfig, discover
 from cei_ivae.data import make_toy_microbiome
 from cei_ivae.data.preprocessing import standardize
-from cei_ivae.failure_modes.evaluate import Truth, graph_scores
+from smb.evaluate import Truth, graph_scores
 
 warnings.filterwarnings("ignore")
 
@@ -33,7 +37,7 @@ def main():
     p.add_argument("--seeds", nargs="+", type=int, default=list(range(10)))
     p.add_argument("--alpha", type=float, default=0.01)
     p.add_argument("--hidden-strength", nargs="+", type=float, default=[1.0])
-    p.add_argument("--out", default="docs/failure_modes/proxy_quality_curve.csv")
+    p.add_argument("--out", default="synthetic_microbiome/docs/failure_modes/proxy_quality_curve.csv")
     a = p.parse_args()
 
     rows = []

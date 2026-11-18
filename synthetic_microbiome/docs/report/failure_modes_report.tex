@@ -228,7 +228,7 @@ adding latents does the most harm.
 \section{Coarse direction 3b --- cross-fitting the encoder does not fix over-conditioning}\label{sec:crossfit}
 
 \paragraph{Question.} Is (B) a sample-reuse effect? If so, encoding each sample with an iVAE trained
-\emph{without} it would restore the lost edges. We ran \texttt{scripts/crossfit\_encoders.py} on the 248
+\emph{without} it would restore the lost edges. We ran \texttt{synthetic\_microbiome/scripts/crossfit\_encoders.py} on the 248
 linear-mechanism OFAT datasets (31 regimes $\times$ 8 DAGs). Settings: oracle $u$, $k=3$, preset \texttt{base},
 Fisher-z, $\alpha=0.01$. Three designs were compared:
 \begin{itemize}
@@ -282,7 +282,7 @@ These three ideas are tested in Section~\ref{sec:fixes}. None of them improves t
 \section{Coarse direction 3c --- fixes for over-conditioning stay on one trade-off}\label{sec:fixes}
 
 We tested fixes that change \emph{what goes into $\zhat$}, and fixes that change \emph{how PC uses it}. The data
-are the same 248 DAGs, run with \texttt{scripts/fix\_overconditioning.py} and \texttt{scripts/proxy\_controls.py}.
+are the same 248 DAGs, run with \texttt{synthetic\_microbiome/scripts/fix\_overconditioning.py} and \texttt{synthetic\_microbiome/scripts/proxy\_controls.py}.
 
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth]{fix_overcond.png}
@@ -469,10 +469,10 @@ shows the limit of the test.
 \end{itemize}
 
 \section{Reproduce}
-All scripts are in \texttt{scripts/}; the full command list is in \texttt{docs/FAILURE\_MODES\_SYNTHETIC.md}.
-Every figure and table of this report is produced by \texttt{scripts/analyze\_failure\_study.py} into
-\texttt{docs/failure\_modes/}. Per-run metrics for every graph are in
-\texttt{docs/failure\_modes/*\_runs\_enriched.csv.gz}.
+All scripts are in \texttt{synthetic\_microbiome/scripts/}; the full command list is in \texttt{docs/FAILURE\_MODES\_SYNTHETIC.md}.
+Every figure and table of this report is produced by \texttt{synthetic\_microbiome/scripts/analyze\_failure\_study.py} into
+\texttt{synthetic\_microbiome/docs/failure\_modes/}. Per-run metrics for every graph are in
+\texttt{synthetic\_microbiome/docs/failure\_modes/*\_runs\_enriched.csv.gz}.
 
 \appendix
 \section{Per-factor table (all metrics, $\alpha=0.01$)}

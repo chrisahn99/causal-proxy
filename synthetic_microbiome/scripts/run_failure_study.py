@@ -9,9 +9,13 @@ machine stays usable.
 
 Example
 -------
-    python scripts/run_failure_study.py --data data/failure_corpus --pattern 'ofat__*.csv' \
-        --grid configs/grids/failure_ofat.yaml --out results/failure_ofat --workers 4
+    python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern 'ofat__*.csv' \
+        --grid synthetic_microbiome/configs/failure_ofat.yaml --out synthetic_microbiome/results/failure_ofat --workers 4
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import os

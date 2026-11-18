@@ -10,9 +10,13 @@ Outputs (``--figs``): PNG figures and CSV tables used by
 
 Example
 -------
-    python scripts/analyze_failure_study.py --ofat results/failure_ofat --random results/failure_random \
-        --design data/failure_corpus/design.csv --figs docs/failure_modes
+    python synthetic_microbiome/scripts/analyze_failure_study.py --ofat synthetic_microbiome/results/failure_ofat --random synthetic_microbiome/results/failure_random \
+        --design synthetic_microbiome/data/failure_corpus/design.csv --figs synthetic_microbiome/docs/failure_modes
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import warnings
@@ -526,7 +530,7 @@ def main():
     p.add_argument("--ofat", required=True)
     p.add_argument("--random", default=None)
     p.add_argument("--design", required=True)
-    p.add_argument("--figs", default="docs/failure_modes")
+    p.add_argument("--figs", default="synthetic_microbiome/docs/failure_modes")
     p.add_argument("--alpha", type=float, default=0.01, help="alpha of the OFAT figures")
     p.add_argument("--ksweep", default=None, help="evaluated k-sweep corpus (optional)")
     p.add_argument("--reps", default=None, help="evaluated extra-replicate corpus (optional)")

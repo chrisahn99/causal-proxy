@@ -9,9 +9,13 @@ each graph against the truth. No retraining.
 
 Example
 -------
-    python scripts/alpha_sweep.py --corpus results/failure_ofat results/failure_reps \
-        --out docs/failure_modes/alpha_sweep.csv --workers 4
+    python synthetic_microbiome/scripts/alpha_sweep.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps \
+        --out synthetic_microbiome/docs/failure_modes/alpha_sweep.csv --workers 4
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import json
@@ -31,7 +35,7 @@ def job(args):
     os.environ["OMP_NUM_THREADS"] = "1"
     from cei_ivae.causal import CausalConfig, discover
     from cei_ivae.failure_modes import DatasetSpec, load_dataset
-    from cei_ivae.failure_modes.evaluate import Truth, graph_scores
+    from smb.evaluate import Truth, graph_scores
 
     corpus, dataset_id, runs = args
     card = json.loads((Path(corpus) / "datasets" / f"{dataset_id}.json").read_text())
@@ -59,7 +63,7 @@ def job(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--corpus", nargs="+", required=True)
-    p.add_argument("--out", default="docs/failure_modes/alpha_sweep.csv")
+    p.add_argument("--out", default="synthetic_microbiome/docs/failure_modes/alpha_sweep.csv")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--exclude", default="mechanism|output|noise_dist", help="regex of dataset names to skip")
     a = p.parse_args()

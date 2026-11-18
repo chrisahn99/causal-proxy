@@ -2,10 +2,14 @@
 """Tables, paired tests and figure for scripts/fix_overconditioning.py.
 
 Naive / oracle / noisy-oracle references for the pipeline-PC part come from the cross-fitting
-study (same datasets, same PC settings): docs/failure_modes/crossfit.csv.
+study (same datasets, same PC settings): synthetic_microbiome/docs/failure_modes/crossfit.csv.
 
-    python scripts/analyze_fixes.py
+    python synthetic_microbiome/scripts/analyze_fixes.py
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 from pathlib import Path
@@ -42,12 +46,12 @@ def paired(df, a, b, m):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fix", default="docs/failure_modes/fix_overcond.csv")
-    ap.add_argument("--lpo", default="docs/failure_modes/fix_lpo.csv")
-    ap.add_argument("--controls", default="docs/failure_modes/proxy_controls.csv")
-    ap.add_argument("--skeleton", default="docs/failure_modes/fix_skeleton.csv")
-    ap.add_argument("--crossfit", default="docs/failure_modes/crossfit.csv")
-    ap.add_argument("--out", default="docs/failure_modes")
+    ap.add_argument("--fix", default="synthetic_microbiome/docs/failure_modes/fix_overcond.csv")
+    ap.add_argument("--lpo", default="synthetic_microbiome/docs/failure_modes/fix_lpo.csv")
+    ap.add_argument("--controls", default="synthetic_microbiome/docs/failure_modes/proxy_controls.csv")
+    ap.add_argument("--skeleton", default="synthetic_microbiome/docs/failure_modes/fix_skeleton.csv")
+    ap.add_argument("--crossfit", default="synthetic_microbiome/docs/failure_modes/crossfit.csv")
+    ap.add_argument("--out", default="synthetic_microbiome/docs/failure_modes")
     a = ap.parse_args()
     out = Path(a.out)
     fx = pd.read_csv(a.fix)

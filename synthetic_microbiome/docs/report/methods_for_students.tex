@@ -222,7 +222,7 @@ $K$, $c$ or the density draw a different graph.
 \end{itemize}
 This design reveals \emph{interactions} between factors. It also serves as a training set for the question ``can
 we predict, without the truth, when the pipeline fails?''. In total the corpus has 372 datasets; their exact
-parameters are listed in \code{data/failure\_corpus/design.csv}.
+parameters are listed in \code{synthetic\_microbiome/data/failure\_corpus/design.csv}.
 
 %======================================================================
 \section{What the pipeline does with each dataset}
@@ -246,7 +246,7 @@ uses early stopping on the ELBO of a 10\,\% validation split. In the default (\c
 The representation passed to PC is the \textbf{posterior mean} $\zhat=\mu(x,u)$. Categorical $u$ is one-hot
 encoded. ``No $u$'' gives a plain VAE with an $\mathcal{N}(0,I)$ prior, the non-identifiable control.
 
-\paragraph{Pipeline settings that vary across runs} (the ``grid'', \code{configs/grids/failure\_*.yaml}):
+\paragraph{Pipeline settings that vary across runs} (the ``grid'', \code{synthetic\_microbiome/configs/failure\_*.yaml}):
 \begin{itemize}
   \item \textbf{choice of $u$}:
     \begin{itemize}
@@ -292,7 +292,7 @@ The evaluated object is always the \textbf{microbe--microbe subgraph} of the PC 
 \section{How a graph is evaluated}
 %======================================================================
 
-The code is \code{src/cei\_ivae/failure\_modes/evaluate.py}. Convention: an estimated adjacency matrix $\hat A$
+The code is \code{src/synthetic\_microbiome/smb/evaluate.py}. Convention: an estimated adjacency matrix $\hat A$
 with $\hat A_{ij}=1,\hat A_{ji}=0$ means $i\to j$; $\hat A_{ij}=\hat A_{ji}=1$ means $i$--$j$ (undirected); both
 zero means no edge. The \emph{skeleton} of a graph is its set of unordered adjacent pairs, ignoring direction. All
 metrics are computed on the $\binom{p}{2}$ unordered microbe pairs.
@@ -518,23 +518,23 @@ in the repository. Commands run from the repository root; use \code{OMP\_NUM\_TH
 {\footnotesize
 \begin{verbatim}
 # 1. generate the corpus (OFAT x 3 replicates + random design), then add 5 replicates
-python scripts/make_failure_corpus.py --out data/failure_corpus --replicates 3 --n-random 100
-python scripts/make_failure_corpus.py --out data/failure_corpus --replicate-start 3 \
+python synthetic_microbiome/scripts/make_failure_corpus.py --out synthetic_microbiome/data/failure_corpus --replicates 3 --n-random 100
+python synthetic_microbiome/scripts/make_failure_corpus.py --out synthetic_microbiome/data/failure_corpus --replicate-start 3 \
        --replicates 5 --n-random 0 --append-design
 # 2. run the pipeline grid on a family of datasets
-python scripts/run_failure_study.py --data data/failure_corpus --pattern "ofat__*.csv" \
-       --grid configs/grids/failure_ofat.yaml --out results/failure_ofat --workers 4
+python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern "ofat__*.csv" \
+       --grid synthetic_microbiome/configs/failure_ofat.yaml --out synthetic_microbiome/results/failure_ofat --workers 4
 # 3. score every graph (writes <corpus>/evaluation/runs.csv and baselines.csv)
-python scripts/evaluate_corpus.py --out results/failure_ofat --workers 4
+python synthetic_microbiome/scripts/evaluate_corpus.py --out synthetic_microbiome/results/failure_ofat --workers 4
 # 4. analyses and figures
-python scripts/analyze_failure_study.py
-python scripts/proxy_quality_curve.py; python scripts/alpha_sweep.py --corpus results/failure_ofat
-python scripts/nonparametric_ci_check.py
+python synthetic_microbiome/scripts/analyze_failure_study.py
+python synthetic_microbiome/scripts/proxy_quality_curve.py; python synthetic_microbiome/scripts/alpha_sweep.py --corpus synthetic_microbiome/results/failure_ofat
+python synthetic_microbiome/scripts/nonparametric_ci_check.py
 # figures of this note
-python scripts/make_methods_figures.py --dataset ofat__baseline__base__r4 --corpus results/failure_reps
+python synthetic_microbiome/scripts/make_methods_figures.py --dataset ofat__baseline__base__r4 --corpus synthetic_microbiome/results/failure_reps
 \end{verbatim}}
-\noindent The per-run metrics of the study are in \code{docs/failure\_modes/*.csv};\\ the findings are in
-\code{docs/report/failure\_modes\_report.pdf}.
+\noindent The per-run metrics of the study are in \code{synthetic\_microbiome/docs/failure\_modes/*.csv};\\ the findings are in
+\code{synthetic_microbiome/synthetic\_microbiome/docs/report/failure\_modes\_report.pdf}.
 
 %======================================================================
 \section{Questions to think about}

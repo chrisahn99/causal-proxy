@@ -30,11 +30,15 @@ the tested pair (a, b) (own implementation of stable PC skeleton + Fisher-z):
 
 Example
 -------
-    python scripts/fix_overconditioning.py --corpus results/failure_ofat results/failure_reps \
-        --out docs/failure_modes/fix_overcond.csv --workers 5
-    python scripts/fix_overconditioning.py --corpus results/failure_ofat --lpo \
-        --only "baseline|n_hidden__[12]|noise_std|hidden_strength__0" --out docs/failure_modes/fix_lpo.csv
+    python synthetic_microbiome/scripts/fix_overconditioning.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps \
+        --out synthetic_microbiome/docs/failure_modes/fix_overcond.csv --workers 5
+    python synthetic_microbiome/scripts/fix_overconditioning.py --corpus synthetic_microbiome/results/failure_ofat --lpo \
+        --only "baseline|n_hidden__[12]|noise_std|hidden_strength__0" --out synthetic_microbiome/docs/failure_modes/fix_lpo.csv
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import itertools
@@ -154,7 +158,7 @@ def job(args):
     from cei_ivae.causal import CausalConfig, discover
     from cei_ivae.data.auxiliary import encode_auxiliary
     from cei_ivae.failure_modes import DatasetSpec, load_dataset
-    from cei_ivae.failure_modes.evaluate import Truth, graph_scores
+    from smb.evaluate import Truth, graph_scores
     from cei_ivae.failure_modes.strategies import resolve_max_k
 
     corpus, dataset_id, alpha, frac, do_lpo, do_part1 = args
@@ -235,7 +239,7 @@ def job(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--corpus", nargs="+", required=True)
-    ap.add_argument("--out", default="docs/failure_modes/fix_overcond.csv")
+    ap.add_argument("--out", default="synthetic_microbiome/docs/failure_modes/fix_overcond.csv")
     ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--alpha", type=float, default=0.01)
     ap.add_argument("--breadth-frac", type=float, default=0.5)

@@ -4,18 +4,22 @@
 Writes ``<out>/evaluation/runs.csv`` (one row per run: ledger columns, graph and
 latent scores, u-z signals, data descriptors) and ``<out>/evaluation/baselines.csv``
 (naive PC on X and oracle PC on [X, H] for every dataset and alpha).
-See :mod:`cei_ivae.failure_modes.evaluate` for the definitions.
+See :mod:`smb.evaluate` for the definitions.
 
 Example
 -------
-    python scripts/evaluate_corpus.py --out results/failure_ofat
+    python synthetic_microbiome/scripts/evaluate_corpus.py --out synthetic_microbiome/results/failure_ofat
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import warnings
 from pathlib import Path
 
-from cei_ivae.failure_modes.evaluate import evaluate_corpus
+from smb.evaluate import evaluate_corpus
 
 warnings.filterwarnings("ignore")
 

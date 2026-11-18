@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Didactic figures for the methods report (docs/report/methods_for_students.tex).
+"""Didactic figures for the methods report (synthetic_microbiome/docs/report/methods_for_students.tex).
 
 1. ``methods_scm.png``      true graph of one synthetic dataset (microbes + hidden factors)
                             and the variance modulation of H by the segments u.
@@ -10,8 +10,12 @@ Also prints the metric values of the worked example (copied into the report).
 
 Example
 -------
-    python scripts/make_methods_figures.py --dataset ofat__baseline__base__r0
+    python synthetic_microbiome/scripts/make_methods_figures.py --dataset ofat__baseline__base__r0
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import json
@@ -24,7 +28,7 @@ import numpy as np  # noqa: E402
 
 from cei_ivae.causal import CausalConfig, discover  # noqa: E402
 from cei_ivae.failure_modes import CorpusStore, DatasetSpec, load_dataset, load_graph  # noqa: E402
-from cei_ivae.failure_modes.evaluate import Truth, graph_scores, latent_scores  # noqa: E402
+from smb.evaluate import Truth, graph_scores, latent_scores  # noqa: E402
 
 C_TP, C_CONF, C_OTHER, C_MISS, C_H = "#2a78d6", "#c0392b", "#e08e0b", "#9aa0a6", "#6a3d9a"
 
@@ -92,8 +96,8 @@ def draw_scored(ax, truth, est, title):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--dataset", default="ofat__baseline__base__r0")
-    a.add_argument("--corpus", default="results/failure_ofat")
-    a.add_argument("--out", default="docs/failure_modes")
+    a.add_argument("--corpus", default="synthetic_microbiome/results/failure_ofat")
+    a.add_argument("--out", default="synthetic_microbiome/docs/failure_modes")
     args = a.parse_args()
 
     led = CorpusStore(args.corpus).ledger()

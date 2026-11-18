@@ -43,11 +43,11 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from ..causal import CausalConfig, discover
-from ..metrics import correlation_matrix, skeleton
-from .datasets import DatasetSpec, load_dataset
-from .store import CorpusStore, load_graph
-from .strategies import candidate_labels, score_hetero
+from cei_ivae.causal import CausalConfig, discover
+from cei_ivae.metrics import correlation_matrix, skeleton
+from cei_ivae.failure_modes.datasets import DatasetSpec, load_dataset
+from cei_ivae.failure_modes.store import CorpusStore, load_graph
+from cei_ivae.failure_modes.strategies import candidate_labels, score_hetero
 
 
 # ----------------------------------------------------------------------------

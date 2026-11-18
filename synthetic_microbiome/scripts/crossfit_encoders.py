@@ -30,9 +30,13 @@ z_hat is a function of X, not that the encoder over-fits, and cross-fitting cann
 
 Example
 -------
-    python scripts/crossfit_encoders.py --corpus results/failure_ofat results/failure_reps \
-        --out docs/failure_modes/crossfit.csv --workers 5
+    python synthetic_microbiome/scripts/crossfit_encoders.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps \
+        --out synthetic_microbiome/docs/failure_modes/crossfit.csv --workers 5
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import json
@@ -94,7 +98,7 @@ def job(args):
     from cei_ivae.causal import CausalConfig, discover
     from cei_ivae.data.auxiliary import encode_auxiliary
     from cei_ivae.failure_modes import DatasetSpec, load_dataset
-    from cei_ivae.failure_modes.evaluate import Truth, graph_scores
+    from smb.evaluate import Truth, graph_scores
     from cei_ivae.failure_modes.strategies import resolve_max_k
 
     corpus, dataset_id, k, alpha, seed = args
@@ -153,7 +157,7 @@ def job(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--corpus", nargs="+", required=True)
-    p.add_argument("--out", default="docs/failure_modes/crossfit.csv")
+    p.add_argument("--out", default="synthetic_microbiome/docs/failure_modes/crossfit.csv")
     p.add_argument("--workers", type=int, default=5)
     p.add_argument("--alpha", type=float, default=0.01)
     p.add_argument("--k", type=int, default=3)

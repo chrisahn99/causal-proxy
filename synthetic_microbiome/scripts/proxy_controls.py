@@ -11,9 +11,13 @@ Fisher-z, alpha = 0.01, tiers) with 3 latents that contain no information on H:
     null_resid    the part of 3 random projections of X that is orthogonal to H (in-sample OLS):
                   a function of X with *exactly* no linear H content
 
-    python scripts/proxy_controls.py --corpus results/failure_ofat results/failure_reps \
-        --out docs/failure_modes/proxy_controls.csv --workers 4
+    python synthetic_microbiome/scripts/proxy_controls.py --corpus synthetic_microbiome/results/failure_ofat synthetic_microbiome/results/failure_reps \
+        --out synthetic_microbiome/docs/failure_modes/proxy_controls.csv --workers 4
 """
+
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # synthetic_microbiome/ (package smb)
 
 import argparse
 import json
@@ -31,7 +35,7 @@ def job(args):
     os.environ["OMP_NUM_THREADS"] = "1"
     from cei_ivae.causal import CausalConfig, discover
     from cei_ivae.failure_modes import DatasetSpec, load_dataset
-    from cei_ivae.failure_modes.evaluate import Truth, graph_scores
+    from smb.evaluate import Truth, graph_scores
     from cei_ivae.failure_modes.strategies import resolve_max_k
 
     corpus, dataset_id, alpha, n_rep = args
@@ -59,7 +63,7 @@ def job(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--corpus", nargs="+", required=True)
-    ap.add_argument("--out", default="docs/failure_modes/proxy_controls.csv")
+    ap.add_argument("--out", default="synthetic_microbiome/docs/failure_modes/proxy_controls.csv")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--alpha", type=float, default=0.01)
     ap.add_argument("--reps", type=int, default=2)
