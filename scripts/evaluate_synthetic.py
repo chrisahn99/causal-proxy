@@ -34,12 +34,15 @@ def main():
                     help="seconds per reference method and dataset (0 = no limit); slower ones are marked timeout")
     ap.add_argument("--no-checkpoint", action="store_true",
                     help="do not save/resume per-dataset results in <corpus>/evaluation/parts")
+    ap.add_argument("--collect-only", action="store_true",
+                    help="only assemble the datasets already saved in <corpus>/evaluation/parts (partial results)")
     a = ap.parse_args()
     d = Path(a.out) / "evaluation"
     d.mkdir(exist_ok=True)
     runs, base = evaluate_corpus(a.out, with_baselines=not a.no_baselines, with_fci=not a.no_fci,
                                  workers=a.workers, method_timeout=a.method_timeout or None,
-                                 checkpoint_dir=None if a.no_checkpoint else d / "parts")
+                                 checkpoint_dir=None if a.no_checkpoint else d / "parts",
+                                 collect_only=a.collect_only)
     runs.to_csv(d / "runs.csv", index=False)
     base.to_csv(d / "baselines.csv", index=False)
     print(f"{len(runs)} runs, {len(base)} baseline rows -> {d}")

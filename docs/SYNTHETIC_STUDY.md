@@ -36,7 +36,11 @@ The earlier microbiome-inspired study is archived in [`synthetic_microbiome/`](.
    [H, x] drops to F1 0.59.
 6. **k by ELBO** (≈ 4.7 latents) improves MCC but lowers F1 (0.46).
 
-The random design (100 datasets, all factors drawn at once) has been run; its scoring is in progress.
+**Random design** (all factors drawn at once; checkpoint with 90 of 100 datasets scored). The same picture
+holds. Pipeline F1 is 0.51, against 0.63 for naive PC and 0.66 for FCI. It wins on 24 % of datasets. u
+makes no difference. PC with the true H reaches only 0.70, because non-linear mechanisms and
+mediator/hub masking often occur together. The pipeline beats naive PC mostly where naive PC is poor
+(F1 < 0.5: wins on 62 %). This is a lead to confirm, not yet a result.
 
 ## Code
 

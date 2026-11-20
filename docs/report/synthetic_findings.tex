@@ -48,6 +48,9 @@ details and metric definitions are in the companion methods note (\code{syntheti
 %======================================================================
 \section{Coarse directions}
 %======================================================================
+\noindent\emph{Numbers in this box come from the 160 OFAT datasets. The random design (90 of 100 datasets
+scored so far, Section~\ref{sec:random}) gives the same picture: pipeline F1 0.51 vs 0.63 for naive PC.}
+
 \begin{keybox}{Main findings}
 \begin{enumerate}[leftmargin=14pt]
 \item \textbf{Net effect: harmful.} Over the 160 one-factor-at-a-time (OFAT) datasets, the pipeline (with
@@ -268,12 +271,60 @@ fewer confounded links at the same rate, which leaves F1 lower.}
 \end{table}
 
 %======================================================================
-\section{Random design: status}
+\section{Random design (checkpoint: 90 of 100 datasets)}\label{sec:random}
 %======================================================================
-The second design (100 datasets with every factor drawn at random, 400 pipeline runs) has been run; its scoring
-against ground truth is still in progress and is not part of this version. All numbers above come from the
-160 one-factor-at-a-time datasets. The random design will test whether the conclusions hold when factors
-interact (e.g.\ large $p$ \emph{and} dense graphs \emph{and} strong confounding at once).
+In the random design every factor is drawn at once, so factors interact (e.g.\ 50 observed nodes \emph{and}
+dense graphs \emph{and} non-linear mechanisms). This version uses the 90 datasets scored so far. The 10
+remaining are the largest (most observed nodes $\times$ samples); they may shift the numbers slightly. FCI
+exceeded its 5-minute limit on 4 datasets, which are left out of the FCI comparisons.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lccccc}
+\toprule
+method & F1 & precision & recall & conf.\ linked & MCC\\
+\midrule
+naive PC on $x$ & 0.63 & 0.61 & 0.77 & 0.34 & --\\
+FCI on $x$ & 0.66 & 0.64 & 0.77 & 0.33 & --\\
+pipeline, no $u$ & 0.51 & 0.69 & 0.49 & 0.15 & 0.40\\
+\textbf{pipeline, $u$ = env} & \textbf{0.51} & \textbf{0.70} & \textbf{0.50} & \textbf{0.16} & \textbf{0.40}\\
+PC on [best linear $f(x)$ for $H$, $x$] & 0.62 & 0.69 & 0.66 & 0.22 & --\\
+PC on [$H$, $x$] & 0.70 & 0.75 & 0.73 & 0.09 & --\\
+PC always conditioning on $H$ & 0.70 & 0.73 & 0.77 & 0.11 & --\\
+\bottomrule
+\end{tabular}
+\caption{Random design, 90 datasets; the pipeline here chooses $k$ by ELBO (the random grid has no fixed
+$k$). Paired Wilcoxon over datasets: pipeline vs naive $\Delta$F1 $=-0.12$ ($p=3\times10^{-6}$, wins on 24\%);
+vs FCI $-0.14$ (86 datasets, wins on 21\%); $u$ = env vs no $u$ $+0.01$ ($p=0.72$); best linear $f(x)$ vs naive
+$-0.01$ ($p=0.16$).}
+\end{table}
+
+\paragraph{The OFAT conclusions hold.}
+\begin{itemize}
+\item The pipeline is again clearly below naive PC and FCI (F1 0.51 vs 0.63 / 0.66).
+\item Deletion is again weakly selective: relative to naive PC, the pipeline keeps 64\% of the true edges and
+  47\% of the confounded links; PC with the true $H$ keeps 95\% and 27\%.
+\item $u$ again makes no difference to the graph or to latent recovery (MCC 0.40 with and without $u$).
+\item The best linear function of $x$ for $H$ again does no better than naive PC.
+\item Even the oracles are much lower here (0.70 vs 0.90 in OFAT): many datasets combine non-linear mechanisms
+  (the Fisher-z test fails) with mediator or hub masking (conditioning on the true $H$ removes edges that the
+  latent projection keeps).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\linewidth]{random_scatter.png}
+\caption{Each point is one dataset; above the diagonal, the pipeline beats naive PC.}
+\end{figure}
+
+\paragraph{Where the pipeline does better (to be confirmed).} Its advantage over naive PC grows with the number
+of observed nodes (Spearman $\rho=0.39$, $p=10^{-4}$) and of children per hidden node ($\rho=0.36$), and
+shrinks with graph density ($\rho=-0.32$). By masking, it is close to naive PC for source ($+0.04$) and hub
+($-0.03$) masking and furthest behind for confounders ($-0.21$). Most strikingly, it wins on 62\% of the
+datasets where naive PC is poor (F1 $<0.5$, mean $+0.09$), on 21\% where naive is middling, and on none where
+naive PC is good (F1 $\geq0.75$, mean $-0.27$). Part of this pattern is mechanical (room to improve, regression
+to the mean), so it is a lead for the next round, not a result: test whether a no-truth signal can predict
+in advance that naive PC is in trouble.
 
 %======================================================================
 \section{Next steps}\label{sec:next}

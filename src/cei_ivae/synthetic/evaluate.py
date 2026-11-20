@@ -391,13 +391,15 @@ def _job(args):
 
 def evaluate_corpus(root: str | Path, with_baselines: bool = True, with_fci: bool = True, workers: int = 1,
                     verbose: bool = True, method_timeout: Optional[float] = None,
-                    checkpoint_dir: Optional[str | Path] = None) -> Tuple[pd.DataFrame, pd.DataFrame]:
+                    checkpoint_dir: Optional[str | Path] = None,
+                    collect_only: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Score every ``ok`` run of a corpus built from :mod:`cei_ivae.synthetic` datasets.
 
     ``checkpoint_dir``: each finished dataset is written there as ``<dataset_id>.pkl`` and datasets already
     present are loaded instead of recomputed, so an interrupted evaluation resumes where it stopped.
     Datasets run from the smallest (observed nodes x samples) to the largest.
-    ``method_timeout``: per reference method and dataset, in seconds (see :func:`baselines`)."""
+    ``method_timeout``: per reference method and dataset, in seconds (see :func:`baselines`).
+    ``collect_only``: only assemble the checkpointed datasets (partial results), compute nothing."""
     import pickle
     import sys
     led = CorpusStore(root).ledger()
@@ -414,7 +416,7 @@ def evaluate_corpus(root: str | Path, with_baselines: bool = True, with_fci: boo
     order = size.sort_values().index
     groups = dict(list(led.groupby("dataset_id")))
     jobs = [(str(root), did, groups[did], with_baselines, with_fci, method_timeout,
-             None if parts is None else str(parts)) for did in order if did not in done]
+             None if parts is None else str(parts)) for did in order if did not in done and not collect_only]
     if verbose:
         print(f"{len(done)} datasets loaded from checkpoints, {len(jobs)} to evaluate", flush=True)
     res = [(did, r, None) for did, r in done.items()]
