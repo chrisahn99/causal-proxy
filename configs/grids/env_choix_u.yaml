@@ -1,0 +1,14 @@
+# Experience 3a : quelle strategie de choix de u retrouve les confondeurs ?
+# k fixe a la vraie valeur (2) pour isoler l'effet de u. 10 graines.
+name: env_choix_u
+design: factorial
+save_latents: true
+aux: [none, all, "col:env", top1:hetero, top1:mi, top1:entropy, top1:elbo, bottom1:hetero, random1]
+latent_dim: ["fixed:2"]
+ivae: [fast]
+pc:
+  alpha: [0.01]
+  indep_test: [fisherz]
+  use_tiers: [true]
+  max_k: [auto]
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]

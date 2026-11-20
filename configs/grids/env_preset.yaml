@@ -1,0 +1,13 @@
+# Test : la MCC basse vient-elle d'un entrainement trop court ?
+name: env_preset
+design: factorial
+save_latents: true
+aux: [none, "col:env"]
+latent_dim: ["fixed:2"]
+ivae: [fast, base, large]
+pc:
+  alpha: [0.01]
+  indep_test: [fisherz]
+  use_tiers: [true]
+  max_k: [auto]
+seeds: [0, 1, 2, 3, 4]
