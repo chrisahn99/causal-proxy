@@ -1,0 +1,397 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{../synthetic_study/}}
+\definecolor{accent}{HTML}{2a78d6}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcommand{\zhat}{\hat{z}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newtcolorbox{keybox}[1]{colback=accent!5,colframe=accent!70!black,title={#1},fonttitle=\bfseries,
+  left=4pt,right=4pt,top=3pt,bottom=3pt,boxsep=2pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{Generic synthetic SCMs with hidden nodes, and how we score them}\\[3pt]
+\large Methods note for the failure-mode study of iVAE-based causal discovery --- CEI 2026}
+\author{}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.2cm}
+
+\begin{abstract}
+\noindent This note describes the synthetic benchmark used to find out \emph{when} iVAE-based causal discovery
+fails. It covers no results. You will learn how a dataset is generated: the graph, which nodes are hidden, the
+mechanisms, the noise and the environments. You will also learn what the ``true graph'' is once nodes are hidden,
+what the pipeline does, and what every reported metric means. All of it is implemented in the \code{2026-ivae}
+repository (branch \code{experiments/chris}), mainly in \code{src/cei\_ivae/synthetic/}.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{The question and the pipeline}
+%======================================================================
+\paragraph{Question.} Causal discovery from observational data usually assumes that every relevant variable is
+measured. When some are not, the graph learnt over the measured ones contains errors. Hidden common causes create
+spurious links, and hidden intermediate variables turn indirect effects into apparent direct ones. One proposal is
+to \emph{learn} the hidden variables first with an identifiable VAE (iVAE), then run causal discovery on the
+measured variables together with the learnt ones. We want to know \textbf{in which data-generating situations this
+works, and in which it fails}. To answer, we need data whose generating process we control completely: which nodes
+are hidden, how they act, how non-linear the system is, and how informative the auxiliary variable is.
+
+\paragraph{Pipeline under test.}
+\begin{enumerate}
+\item Train an iVAE on the observed variables $x\in\mathbb{R}^p$ with an auxiliary variable $u$ (here, an
+      environment label). Take the posterior means $\zhat\in\mathbb{R}^k$ as the learnt latent variables.
+\item Run PC on $[\zhat, x]$, with background knowledge that the latents come first: no edge $x\to\zhat$.
+\item Keep the subgraph over the observed variables and compare it with the truth.
+\end{enumerate}
+
+\paragraph{Three separate steps.} \textbf{Generate} datasets with known truth
+(\code{scripts/make\_synthetic\_study.py}). \textbf{Discover}: run the pipeline over a grid of settings
+(\code{scripts/run\_corpus\_parallel.py}, which never reads the truth). \textbf{Evaluate} every output against the
+truth (\code{scripts/evaluate\_synthetic.py}).
+
+%======================================================================
+\section{How a dataset is generated}
+%======================================================================
+The generator is \code{generate(SCMConfig, seed)} in \code{src/cei\_ivae/synthetic/scm.py}. All random draws come
+from a single seeded generator, so every dataset is reproducible. The steps run in the order below.
+
+\subsection{Step 1 --- The graph and the hidden nodes}
+There are $p$ observed and $K$ hidden nodes. The \textbf{masking strategy} decides which nodes are hidden:
+\begin{itemize}
+\item \code{confounder}: draw a DAG over the $p$ observed nodes, then add $K$ extra root nodes, each with
+      $c$ (\code{hidden\_children}) observed children chosen at random. This is the textbook hidden-confounder
+      setting, where the iVAE's assumptions can hold.
+\item Otherwise, draw a DAG over all $p+K$ nodes and hide $K$ of them, chosen by role:
+  \begin{itemize}
+  \item \code{random}: any nodes;
+  \item \code{source}: root-like nodes, with fewest parents and then most children;
+  \item \code{mediator}: nodes with both parents and children;
+  \item \code{hub}: nodes of highest degree.
+  \end{itemize}
+  Hidden nodes may then have observed parents, be intermediate nodes, or even be leaves.
+\end{itemize}
+\textbf{Graph families} (\code{graphs.py}). The node order is randomly permuted, so the column order is never the
+causal order.
+\begin{itemize}
+\item \textbf{Erd\H{o}s--R\'enyi}: each pair is an edge with probability $\bar d/(d-1)$, where $\bar d$ is the
+      expected degree (in plus out).
+\item \textbf{Scale-free}: preferential attachment, where each new node attaches to $\max(1,\mathrm{round}(\bar d/2))$
+      earlier nodes chosen in proportion to their degree; this creates hubs.
+\end{itemize}
+
+\subsection{Step 2 --- Environments (the auxiliary variable)}
+Each sample $i$ gets an environment $e_i\in\{0,\dots,E-1\}$, drawn uniformly. For each \emph{target} node $j$ and
+environment $e$ we draw a mean shift $\mu_{e,j}$ and a log-variance $\log\sigma^2_{e,j}$, so that the exogenous
+noise of node $j$ is
+\[
+\varepsilon_{ij}=\mu_{e_i,j}+\sigma_{e_i,j}\,\eta_{ij},\qquad \eta_{ij}\ \text{i.i.d. from the noise distribution.}
+\]
+\begin{itemize}
+\item \textbf{Strength} (\code{env\_strength}): \code{none} gives $\sigma=1,\mu=0$; \code{weak} gives
+      $\sigma^2\in[0.7,1.4]$ with no mean shift; \code{medium} gives $\sigma^2\in[0.2,5]$ and $|\mu|\le1$;
+      \code{strong} gives $\sigma^2\in[0.02,20]$ and $|\mu|\le2$. Variances are log-uniform.
+\item \textbf{Target} (\code{env\_target}): \code{hidden} (the iVAE assumption), \code{observed} (a violation:
+      $u$ is informative about the data but not about the hidden nodes), \code{all}, or \code{none}.
+\end{itemize}
+With hidden root nodes and \code{env\_target = hidden}, the hidden nodes are independent given $e$, and their
+variances change across environments. This is exactly the iVAE prior $p(z\mid u)=\prod_k p(z_k\mid u)$. When hidden
+nodes have parents (other maskings), the conditional independence breaks, which is one of the failure modes we
+probe. The table also contains two other candidate labels:
+\begin{itemize}
+\item \code{env\_coarse}: environments merged into two groups ($e \bmod 2$), so only partly informative;
+\item \code{batch}: an independent random label, so uninformative (a negative control).
+\end{itemize}
+
+\subsection{Step 3 --- Mechanisms}
+Nodes are generated in topological order. For a node $j$ with parents $\mathrm{pa}(j)$ and a random function $f_j$
+drawn once per node:
+\[
+x_j=\sqrt{1-\nu}\;\frac{f_j\big(\gamma\odot x_{\mathrm{pa}(j)}\big)}{s_j}+\sqrt{\nu}\;\tilde\varepsilon_j,
+\]
+\begin{itemize}
+\item $\tilde\varepsilon_j$ is the standardised noise;
+\item $\nu$ (\code{noise\_frac}) is the share of noise variance;
+\item $s_j$ is the standard deviation of $f_j$ when every input weight is 1;
+\item $\gamma$ multiplies the inputs that come from \emph{hidden} parents (\code{hidden\_strength}), so the
+      share of variance due to hidden nodes grows with $\gamma$.
+\end{itemize}
+Root nodes are pure noise. The mechanism families (Figure~\ref{fig:mech}) are:
+\begin{itemize}
+\item \code{linear}: $f(v)=\sum_i w_iv_i$ with $|w_i|\sim\mathcal{U}(0.5,2)$ and random signs;
+\item \code{additive}: $f(v)=\sum_i g_i(v_i)$, each $g_i$ a smooth random function (20 random Fourier
+      features);
+\item \code{mlp}: $f(v)=w_2^\top\tanh(W_1v+b_1)$, a random one-hidden-layer network of all parents (16 units);
+\item \code{nonadditive}: the same network, with the noise as an extra \emph{input}: $x_j=f(v,\varepsilon)$;
+\item \code{pnl}: post-nonlinear, $x_j=g\big(\text{mlp}+\text{noise}\big)$ with $g(z)=\mathrm{sign}(z)|z|^{1.5}+0.5\tanh z$
+      strictly increasing.
+\end{itemize}
+Options:
+\begin{itemize}
+\item \textbf{Noise distribution}: Gaussian, Laplace, Student-$t_3$ or uniform, always rescaled to unit variance.
+\item \textbf{Heteroscedastic noise}: the noise is multiplied by $\exp(0.75\tanh f_j)$, so its scale depends on
+      the parents.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{mechanisms.png}
+\caption{The five mechanism families, for one parent and one child (noise share 0.2).}
+\label{fig:mech}
+\end{figure}
+
+\subsection{Step 4 --- Standardisation}
+Each node is centred and scaled to unit variance right after it is generated. Without this step, variances grow
+along the causal order in additive models, which lets some algorithms read the order off the marginal variances
+(``varsortability''). With a common noise share $\nu$, the fraction of each node's variance explained by its
+parents is also roughly constant.
+
+\subsection{Step 5 --- What is written}
+\begin{itemize}
+\item \textbf{The observed table}: \code{sample\_id}, \code{X01..Xp}, \code{env}, \code{env\_coarse},
+      \code{batch}. This is all the pipeline sees.
+\item \textbf{The truth file} \code{truth/<name>\_truth.npz}:
+  \begin{itemize}
+  \item the full DAG and the indices of the hidden nodes;
+  \item the values $H$ of the hidden nodes and the environment of every sample;
+  \item the three target graphs of Section~\ref{sec:targets};
+  \item the generator configuration.
+  \end{itemize}
+\end{itemize}
+
+\subsection{The study design}
+\paragraph{Baseline regime.} $n=3000$; $p=15$; $K=3$ hidden confounders with 4 children each; Erd\H{o}s--R\'enyi graph
+with $\bar d=2$; linear mechanisms; Gaussian noise; $\nu=0.5$; $\gamma=1$; 10 environments of medium strength acting
+on the hidden nodes.
+
+\paragraph{One-factor-at-a-time (OFAT).} Each factor of Table~\ref{tab:knobs} is moved alone to each of its levels,
+giving 40 regimes with 4 random graphs each (160 datasets). For a given seed, factors that do not change the graph
+(mechanism, noise, noise share, $\gamma$, environments) keep the same DAG, so their comparisons are paired.
+
+\paragraph{Random design.} 100 datasets with \emph{every} factor drawn at random:
+\begin{itemize}
+\item size: $n$ log-uniform in $[300,10^4]$, $p\in\{6..50\}$, $K\in\{1..5\}$;
+\item graph: any masking, any graph family, $\bar d\in[0.5,4]$;
+\item mechanisms and noise: any mechanism and noise, $\nu\in[0.1,0.9]$, $\gamma\in[0.25,2]$;
+\item environments: any strength, target and number.
+\end{itemize}
+The parameters of every dataset, and its structural descriptors, are in \code{design.csv}.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{@{}l c L L@{}}
+\toprule
+Factor & Baseline & OFAT levels & What it stresses \\
+\midrule
+samples $n$ & 3000 & 500, 1000, 10000 & power of the CI tests and of the encoder \\
+observed $p$ & 15 & 8, 30, 50 & dimension, PC search \\
+hidden $K$ & 3 & 1, 2, 5 & latent dimension (pipeline uses $k=3$ or an ELBO rule) \\
+children per hidden root $c$ & 4 & 2, 8 & reach of confounding \\
+expected degree $\bar d$ & 2 & 1, 4 & density \\
+graph family & ER & scale-free & hubs \\
+masking & confounder & random, source, mediator, hub & role of the hidden nodes \\
+mechanism & linear & additive, mlp, nonadditive, pnl & non-linearity, non-additivity \\
+noise & Gaussian & Laplace, Student-$t_3$, uniform & non-Gaussianity \\
+noise share $\nu$ & 0.5 & 0.2, 0.8 & signal-to-noise \\
+heteroscedastic & no & yes & noise depends on parents \\
+hidden strength $\gamma$ & 1 & 0.25, 0.5, 2 & confounding vs.\ direct effects \\
+environments $E$ & 10 & 2, 5, 20 & information in $u$ \\
+environment strength & medium & none, weak, strong & identifiability of the latents \\
+environment target & hidden & observed, all & violation of the iVAE assumption \\
+\bottomrule
+\end{tabularx}
+\caption{Factors of the generator. Each OFAT level changes one factor; everything else stays at baseline.}
+\label{tab:knobs}
+\end{table}
+
+%======================================================================
+\section{What is the ``true graph'' when nodes are hidden?}\label{sec:targets}
+%======================================================================
+Once nodes are hidden, the DAG over the observed nodes is no longer the right answer. Take $X_1\to H\to X_2$ with
+$H$ hidden: $X_1$ \emph{does} cause $X_2$, but they are not adjacent in the DAG. We therefore score every estimate
+against three targets, all over the observed nodes (Figure~\ref{fig:mask}).
+
+\begin{keybox}{The three targets}
+\textbf{Latent projection (ADMG) --- the headline target.}
+\begin{itemize}
+\item \emph{Directed part} $D$: $a\to b$ iff there is a directed path from $a$ to $b$ whose intermediate nodes are
+      all hidden. This is a direct causal relation relative to the observed set, and it includes effects mediated
+      by hidden nodes.
+\item \emph{Bidirected part} $B$: $a\leftrightarrow b$ iff some hidden node reaches both $a$ and $b$ through
+      hidden-only paths (hidden confounding).
+\end{itemize}
+Pairs that are bidirected but not directed are the \emph{confounded pairs}. A good method leaves them unlinked.
+\smallskip
+
+\textbf{DAG restricted to the observed nodes.} Direct edges only. This differs from $D$ whenever a hidden node is a
+mediator.
+\smallskip
+
+\textbf{MAG skeleton.} Two observed nodes are adjacent iff \emph{no} set of observed nodes d-separates them.
+This is the best any method that sees only $x$ can reach; FCI targets it. It contains the projection's
+directed pairs, the confounded pairs, and some further pairs linked by ``inducing paths''. We compute it with one
+d-separation test per pair: non-adjacent nodes are always separated by their observed ancestors. This was
+checked against causal-learn's \code{dag2pag}.
+\end{keybox}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{masking_examples.png}
+\caption{One small SCM per masking strategy (8 observed and 2 hidden nodes). Top: the full DAG. Bottom: the latent
+projection. Hidden roots create bidirected edges (confounding). Hidden mediators create new directed edges (blue).}
+\label{fig:mask}
+\end{figure}
+
+%======================================================================
+\section{The pipeline settings}
+%======================================================================
+\begin{itemize}
+\item \textbf{iVAE} (\code{src/cei\_ivae/models/ivae.py}):
+  \begin{itemize}
+  \item prior $p(z\mid u)=\prod_k\mathcal{N}(0,\lambda_k(u))$ with $\lambda$ an MLP of $u$; encoder $q(z\mid x,u)$;
+        decoder $p(x\mid z)$ Gaussian with learnt variance;
+  \item 3 layers of width 64, at most 300 epochs, early stopping on a 10\,\% validation ELBO;
+  \item $\zhat$ = posterior mean.
+  \end{itemize}
+\item \textbf{Choice of $u$}: \code{env} (true), \code{env\_coarse} (partly informative), \code{batch}
+      (uninformative), or none (plain VAE, not identifiable).
+\item \textbf{Latent dimension $k$}: fixed at 3 (the baseline $K$), or the smallest $k\in\{1..6\}$ whose held-out
+      ELBO is within 1\,\% of the best.
+\item \textbf{PC} (causal-learn):
+  \begin{itemize}
+  \item stable PC with the Fisher-$z$ test, $\alpha=0.01$, latents in tier 0;
+  \item maximum conditioning-set size unlimited up to 20 nodes, 3 up to 50, then 2;
+  \item two iVAE seeds per setting.
+  \end{itemize}
+\end{itemize}
+
+%======================================================================
+\section{Metrics}
+%======================================================================
+Code: \code{src/cei\_ivae/synthetic/evaluate.py}. The estimate is a CPDAG-style matrix:
+$\hat A_{ij}=1,\hat A_{ji}=0$ means $i\to j$, and both equal to 1 means undirected. Its \emph{skeleton} is its set of
+unordered adjacent pairs.
+
+\subsection{Graph metrics (for each target T: \code{proj\_}, \code{dag\_}, \code{mag\_})}
+For each unordered pair of observed nodes: TP means adjacent in both, FP adjacent only in the estimate, FN adjacent
+only in T.
+\[
+\text{precision}=\tfrac{TP}{TP+FP},\quad \text{recall}=\tfrac{TP}{TP+FN},\quad
+F_1=\tfrac{2\,\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}.
+\]
+An empty estimate has precision 1, and an empty target has recall 1.
+\begin{itemize}
+\item \textbf{Orientation} (\code{proj}, \code{dag}): each true positive is \emph{correct} (same direction as in
+      T), \emph{reversed}, or \emph{undirected}. Then $\text{orient\_acc}=\text{correct}/TP$. The comparison is with
+      a directed target, so edges that are not identifiable count as undirected errors; read the number
+      comparatively.
+\item \textbf{SHD} $=FP+FN+\text{reversed}+\text{undirected}$.
+\item \textbf{Confounded pairs linked} $=\#\{\text{confounded pairs adjacent in the estimate}\}/\#\{\text{confounded
+      pairs}\}$: did the latents remove hidden confounding? (Use \code{spurious\_confounded} and
+      \code{spurious\_other} for the split of the false positives.)
+\end{itemize}
+
+\subsection{Latent metrics (against the values $H$ of the hidden nodes)}
+Let $C_{kl}=|\mathrm{corr}(H_k,\zhat_l)|$.
+\begin{itemize}
+\item \textbf{MCC}: the mean of $C$ over the best one-to-one matching (Hungarian algorithm). There is a Pearson
+      version (\code{mcc}) and a rank version (\code{mcc\_spearman}). A value of 1 means each hidden node is
+      recovered by one latent, up to permutation and scaling (or any monotone map, for the rank version).
+\item \textbf{Subspace $R^2$} (\code{span\_r2}): regress each $H_k$ on \emph{all} latents and average the $R^2$.
+      PC conditions on the whole vector $\zhat$, so for a linear test this is the quantity that matters. It is
+      invariant to any invertible linear mixing, unlike MCC.
+\item \textbf{Reverse $R^2$} (\code{z\_from\_h\_r2}): regress each latent on all of $H$. A low value means the
+      latents carry variance that is not $H$, for instance noise from individual observed variables.
+\item \textbf{Coverage and purity}: $\frac1K\sum_k\max_lC_{kl}$ and $\frac1k\sum_l\max_kC_{kl}$.
+\item \textbf{Footprint}: for each matched pair, compare the observed neighbours of $\zhat_l$ in the PC graph with
+      the observed nodes that $H_k$ reaches through hidden-only paths. Report precision, recall and $F_1$.
+\item \textbf{Ceiling} (\code{r2\_h\_given\_x} in \code{design.csv}): $R^2$ of $H$ regressed linearly on all
+      observed variables. Any encoder that is a function of $x$ is limited by how much of $H$ the observed data
+      actually contain. A non-linear encoder can exceed this linear bound in non-linear SCMs, and the variable $u$
+      adds a little.
+\end{itemize}
+
+\subsection{Reference graphs (same $\alpha$, same Fisher-$z$ test)}
+\begin{itemize}
+\item \code{naive}: PC on $x$.
+\item \code{fci}: FCI on $x$. This is the standard method that allows hidden variables; it is scored on its
+      skeleton.
+\item \code{oracle\_tiers}: PC on $[H,x]$ with $H$ in tier 0 (the pipeline's design with perfect latents).
+\item \code{oracle}: the same without tiers. This differs when hidden nodes have observed parents.
+\item \code{oracle\_r0.99/0.95/0.9}: PC on $[H+\eta,x]$, where $\eta$ is independent noise with
+      $\mathrm{corr}(H+\eta,H)=r$. These are latents of known quality that, unlike $\zhat$, are not computed from
+      $x$.
+\item \code{oracle\_always}: a stable-PC skeleton in which \emph{every} test also conditions on $H$. In the
+      previous study this design made a large difference compared with treating $H$ as ordinary PC nodes.
+\end{itemize}
+
+\subsection{Signals available without the truth}
+For each run we record signals that can be computed on real data:
+\begin{itemize}
+\item the held-out ELBO;
+\item $u$--$z$ dependence: the correlation ratio $\eta^2=\mathrm{Var}(\mathbb{E}[\zhat\mid u])/\mathrm{Var}(\zhat)$,
+      and the spread of $\log\mathrm{Var}(\zhat\mid u)$ across levels of $u$;
+\item the number of active latent units and the largest correlation between latents;
+\item the fraction of undirected edges, and the mean number of observed neighbours per latent;
+\item seed stability: the Jaccard index of the skeletons obtained with the two iVAE seeds.
+\end{itemize}
+We then test whether these signals predict the true scores.
+
+%======================================================================
+\section{Statistics}
+%======================================================================
+\begin{itemize}
+\item The unit is a (dataset, setting) pair. Regime means are averaged over the 4 random graphs (and the 2 iVAE
+      seeds).
+\item Comparisons on the same datasets are paired: Wilcoxon signed-rank tests on per-dataset differences, plus win
+      rates.
+\item In the random design, we correlate the gain over naive PC with each generator factor and descriptor
+      (Spearman), and we split it by categorical factor.
+\end{itemize}
+
+%======================================================================
+\section{Reproducing}
+%======================================================================
+{\footnotesize
+\begin{verbatim}
+python scripts/make_synthetic_study.py --out data/synthetic_study --replicates 4 --n-random 100
+python scripts/run_corpus_parallel.py --data data/synthetic_study --pattern "ofat__*.csv" \
+       --grid configs/grids/synth_ofat.yaml --out results/synth_ofat --workers 5
+python scripts/run_corpus_parallel.py --data data/synthetic_study --pattern "rand__*.csv" \
+       --grid configs/grids/synth_random.yaml --out results/synth_random --workers 5
+python scripts/evaluate_synthetic.py --out results/synth_ofat --workers 5
+python scripts/evaluate_synthetic.py --out results/synth_random --workers 5
+python scripts/analyze_synthetic_study.py
+python scripts/make_synthetic_methods_figures.py          # figures of this note
+pytest tests/test_synthetic.py
+\end{verbatim}}
+
+%======================================================================
+\section{Questions to think about}
+%======================================================================
+\begin{enumerate}
+\item With \code{masking = mediator}, the pipeline puts the latents in tier 0, before every observed node. Which
+      true relations does that background knowledge forbid, and what should PC do with them?
+\item Why is the MAG skeleton a superset of the latent projection's skeleton? Build a 4-node example where it is
+      strictly larger.
+\item When the environments modulate the \emph{observed} nodes only, what can an iVAE with $u = $ \code{env}
+      learn? Is its latent space still useful to PC?
+\item Standardising every node removes varsortability. Which other ``shortcuts'' in synthetic data could a method
+      exploit, and how would you test for them?
+\item MCC and subspace $R^2$ can disagree. Which one should decide whether a learnt latent space is good enough for
+      causal discovery?
+\end{enumerate}
+
+\end{document}

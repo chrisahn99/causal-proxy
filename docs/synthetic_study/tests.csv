@@ -1,0 +1,37 @@
+a,b,metric,mean_diff,p_wilcoxon,frac_a_better,n
+pipeline (u = env),naive,proj_f1,-0.1166,9.017857707227783e-23,0.144,160
+pipeline (u = env),naive,proj_recall,-0.3445,5.15768721571535e-28,0.0,160
+pipeline (u = env),naive,frac_confounded_pairs_linked,-0.2887,1.6139877253715223e-25,0.006,156
+pipeline (u = env),naive,mag_f1,-0.2389,5.23918859463819e-28,0.0,160
+pipeline (u = env),fci,proj_f1,-0.1206,1.8811104551797986e-23,0.119,160
+pipeline (u = env),fci,proj_recall,-0.344,5.15768721571535e-28,0.0,160
+pipeline (u = env),fci,frac_confounded_pairs_linked,-0.2793,2.356012306503176e-25,0.006,156
+pipeline (u = env),fci,mag_f1,-0.2363,5.239073257637113e-28,0.0,160
+pipeline (u = env),pipeline (no u),proj_f1,-0.0096,0.2868605675576772,0.425,160
+pipeline (u = env),pipeline (no u),proj_recall,0.0082,0.24455997606956403,0.431,160
+pipeline (u = env),pipeline (no u),frac_confounded_pairs_linked,0.042,2.2409165072771226e-05,0.558,156
+pipeline (u = env),pipeline (no u),mag_f1,0.0224,0.0002947096104995238,0.613,160
+"pipeline (u = env, k by ELBO)",pipeline (u = env),proj_f1,-0.086,2.4201564815148308e-15,0.206,160
+"pipeline (u = env, k by ELBO)",pipeline (u = env),proj_recall,-0.1386,7.368064650848112e-21,0.094,160
+"pipeline (u = env, k by ELBO)",pipeline (u = env),frac_confounded_pairs_linked,-0.0806,2.3413951871839995e-13,0.167,156
+"pipeline (u = env, k by ELBO)",pipeline (u = env),mag_f1,-0.1003,1.7061356794845557e-22,0.113,160
+oracle_always,oracle_tiers,proj_f1,0.0212,3.993552340889008e-05,0.469,160
+oracle_always,oracle_tiers,proj_recall,0.0649,2.1836985874209728e-14,0.494,160
+oracle_always,oracle_tiers,frac_confounded_pairs_linked,0.003,0.32998966311377453,0.077,156
+oracle_always,oracle_tiers,mag_f1,0.0201,4.747218796638525e-09,0.463,160
+fci,naive,proj_f1,0.004,1.1406785244508396e-06,0.219,160
+fci,naive,proj_recall,-0.0005,0.17971249487899976,0.0,160
+fci,naive,frac_confounded_pairs_linked,-0.0094,1.4301768795193757e-05,0.0,156
+fci,naive,mag_f1,-0.0026,0.0010893707497240661,0.05,160
+oracle_xproj,naive,proj_f1,-0.0295,3.84382411364034e-06,0.35,160
+oracle_xproj,naive,proj_recall,-0.1337,5.860139115648096e-21,0.0,160
+oracle_xproj,naive,frac_confounded_pairs_linked,-0.1307,4.792081160320403e-21,0.006,156
+oracle_xproj,naive,mag_f1,-0.0845,6.734366930505941e-25,0.025,160
+oracle_r0.95,oracle_xproj,proj_f1,0.1784,1.357437393902796e-24,0.919,160
+oracle_r0.95,oracle_xproj,proj_recall,0.1142,8.018131232181425e-16,0.706,160
+oracle_r0.95,oracle_xproj,frac_confounded_pairs_linked,-0.3395,1.376338757292918e-25,0.019,156
+oracle_r0.95,oracle_xproj,mag_f1,-0.0987,8.344735603426174e-21,0.094,160
+pipeline (u = env),oracle_xproj,proj_f1,-0.087,3.085322770655574e-17,0.206,160
+pipeline (u = env),oracle_xproj,proj_recall,-0.2108,4.8296875080958314e-26,0.087,160
+pipeline (u = env),oracle_xproj,frac_confounded_pairs_linked,-0.158,4.8597787878581785e-20,0.077,156
+pipeline (u = env),oracle_xproj,mag_f1,-0.1544,3.721855928457602e-27,0.037,160

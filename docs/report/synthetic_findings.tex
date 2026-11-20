@@ -1,0 +1,315 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{../synthetic_study/}}
+\definecolor{accent}{HTML}{2a78d6}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcommand{\zhat}{\hat{z}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newtcolorbox{keybox}[1]{colback=accent!5,colframe=accent!70!black,title={#1},fonttitle=\bfseries,
+  left=4pt,right=4pt,top=3pt,bottom=3pt,boxsep=2pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{When does iVAE-based causal discovery fail?}\\[3pt]
+\large Findings on generic synthetic SCMs with controlled masking --- CEI 2026}
+\author{}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.2cm}
+
+\begin{abstract}
+\noindent We generated 260 generic synthetic datasets in which we control the whole data-generating process: graph
+family and density, which nodes are hidden and how, linear and non-linear mechanisms, noise, and the environments
+that play the role of the auxiliary variable $u$. On them we ran the pipeline ``iVAE $\to$ PC on $[\zhat, x]$'' (2\,960
+runs) and compared it with naive PC, FCI and a ladder of oracles. \textbf{The pipeline is worse than naive PC in
+almost every regime} (skeleton F1 0.55 vs 0.66 over the one-factor-at-a-time design). The reason is not mainly a bad
+encoder. A latent block that is a deterministic function of the observed variables makes PC delete true edges
+about as readily as spurious ones, and it does so even when it recovers the hidden variables well. The
+environments, which are what should make the iVAE identifiable, barely change latent recovery. The data-generating
+details and metric definitions are in the companion methods note (\code{synthetic\_methods.pdf}).
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Coarse directions}
+%======================================================================
+\begin{keybox}{Main findings}
+\begin{enumerate}[leftmargin=14pt]
+\item \textbf{Net effect: harmful.} Over the 160 one-factor-at-a-time (OFAT) datasets, the pipeline (with
+  $u$ = environment, $k=3$) has skeleton F1 0.55 against the latent projection, vs 0.66 for naive PC and 0.67 for
+  FCI. It beats naive PC on 23 of 160 datasets (14\%), with no regime where it wins reliably except perhaps
+  $n=10\,000$ (+0.02).
+\item \textbf{It removes edges without discriminating.} Relative to naive PC, it keeps 62\% of the true edges and
+  57\% of the spurious links between confounded pairs. PC with the true $H$ keeps 97\% and 5\%. The gain in
+  precision (0.54 $\to$ 0.57) is tiny compared with the loss in recall (0.91 $\to$ 0.56).
+\item \textbf{Even a perfect encoder of $x$ would not fix it.} Replacing $\zhat$ by the \emph{best linear
+  function of $x$} for $H$ (an oracle encoder) gives F1 0.63, still below naive PC. An independent-noise proxy of
+  $H$ with the same fidelity ($r=0.95$) gives 0.81. Fidelity to $H$ is not what matters. What matters is that the
+  proxy is computed from $x$ itself: conditioning on it partly conditions on the observed variables' own noise.
+\item \textbf{Latent recovery is set by recoverability, not by $u$.} MCC follows the ceiling $R^2(H\mid x)$:
+  it rises with how strongly the hidden nodes act (0.11 $\to$ 0.91 as \code{hidden\_strength} goes from 0.25 to
+  2) and with their number of children, and falls with the noise share. Turning the environment effect off,
+  weak, medium or strong changes MCC by at most 0.08, and $u$ = environment vs no $u$ differs by 0.03.
+\item \textbf{Non-linearity breaks both stages.} Under additive random-feature mechanisms, MCC drops to 0.18 and
+  even the oracle PC on $[H,x]$ falls to F1 0.59 because the Fisher-z test misses non-linear dependence. Here the
+  failure belongs to the CI test, not to the latent stage.
+\item \textbf{Choosing $k$ by ELBO makes it worse.} It picks $k\approx4.7$ instead of 3, improves MCC
+  (0.57 vs 0.46), and lowers F1 further (0.46 vs 0.55): more latent dimensions mean more conditioning on $x$.
+\end{enumerate}
+\end{keybox}
+
+\paragraph{What this means for the research question.} Within this design, the failure modes of iVAE-style
+causal discovery are not exotic corner cases. They are the default behaviour. The useful diagnostic questions
+are therefore the opposite of what one would first ask. Not ``in which regimes does it fail?'' but ``is there
+\emph{any} regime where conditioning on $\zhat$ helps?''. And the failure is mostly a property of the
+\emph{second} stage (PC with $\zhat$ as conditioning variables), not of the iVAE. Directions that follow
+(Section~\ref{sec:next}): use $\zhat$ for something other than plain conditioning, and test the iVAE on data where
+$u$ is the only route to identifiability.
+
+%======================================================================
+\section{Setup in one page}
+%======================================================================
+Everything is defined in the methods note. In short:
+\begin{itemize}
+\item \textbf{Data.} A random DAG (Erdős–Rényi or scale-free) over $p$ observed nodes plus $K$ hidden nodes,
+  chosen by a \emph{masking strategy}: added hidden confounders (default), random, sources, mediators or hubs.
+  Mechanisms: linear, additive random features, MLP, non-additive, post-non-linear. Noise: Gaussian, Laplace,
+  Student-$t_3$, uniform, optionally heteroscedastic. Environments shift the mean and variance of the exogenous
+  noise of a chosen set of nodes (by default the hidden ones). All observed variables are standardised.
+\item \textbf{Baseline regime.} $n=3000$, $p=15$, $K=3$ confounders with 4 children each, ER with expected
+  degree 2, linear, Gaussian, noise share 0.5, hidden strength 1, 10 environments of medium strength on the
+  hidden nodes. Each OFAT regime changes one factor; 40 regimes $\times$ 4 graphs = 160 datasets. A random design
+  draws every factor at once (100 datasets).
+\item \textbf{Pipeline runs.} Per dataset: $u\in\{$none, env, coarse env (2 levels), random batch$\}$ $\times$
+  $k\in\{3$, chosen by ELBO in $1..6\}$ $\times$ 2 seeds, then PC (Fisher-z, $\alpha=0.01$, latents first).
+\item \textbf{Truth.} Main target: the skeleton of the \emph{latent projection} over the observed nodes (an edge
+  where there is a directed path through hidden nodes only). We also report the DAG restricted to observed
+  nodes and the MAG skeleton. ``Confounded pairs linked'' is the share of pairs that are only connected through a
+  hidden common cause (bidirected-only) and that the method leaves adjacent: lower is better.
+\item \textbf{References.} Naive PC on $x$, FCI on $x$, PC on $[H,x]$ (with/without tiers), PC on
+  $[H+\text{noise},x]$ with $\mathrm{corr}=0.99/0.95/0.9$, PC on $[\hat{E}(H\mid x), x]$ (``best linear function of
+  $x$''), and a PC variant that always conditions on $H$.
+\end{itemize}
+
+%======================================================================
+\section{Headline numbers}
+%======================================================================
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{headline.png}
+\caption{All 160 OFAT datasets. ``Confounded pairs linked'': lower is better. The pipeline (blue) halves the
+confounded links but also cuts recall from 0.91 to 0.56.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{baseline regime (4 graphs)} & \multicolumn{3}{c}{all OFAT (160)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+method & F1 & recall & conf.\ linked & F1 & recall & conf.\ linked\\
+\midrule
+naive PC on $x$ & 0.57 & 0.85 & 0.78 & 0.66 & 0.91 & 0.67\\
+FCI on $x$ & 0.58 & 0.85 & 0.76 & 0.67 & 0.91 & 0.66\\
+pipeline, no $u$, $k=3$ & 0.44 & 0.44 & 0.34 & 0.55 & 0.56 & 0.34\\
+\textbf{pipeline, $u$ = env, $k=3$} & \textbf{0.48} & \textbf{0.50} & \textbf{0.38} & \textbf{0.55} & \textbf{0.56} & \textbf{0.38}\\
+pipeline, $u$ = env, $k$ by ELBO & 0.35 & 0.33 & 0.38 & 0.46 & 0.43 & 0.30\\
+PC on [best linear $f(x)$ for $H$, $x$] & 0.56 & 0.75 & 0.65 & 0.63 & 0.77 & 0.54\\
+PC on [$H$ + noise ($r$=0.95), $x$] & 0.77 & 0.85 & 0.23 & 0.81 & 0.89 & 0.20\\
+PC on [$H$ + noise ($r$=0.99), $x$] & 0.91 & 0.85 & 0.00 & 0.89 & 0.88 & 0.04\\
+PC on [$H$, $x$] (pipeline design) & 0.91 & 0.85 & 0.00 & 0.90 & 0.88 & 0.03\\
+PC always conditioning on $H$ & 0.98 & 0.98 & 0.00 & 0.92 & 0.95 & 0.03\\
+\bottomrule
+\end{tabular}
+\caption{Skeleton metrics against the latent projection; pipeline rows average the 2 seeds per dataset. The
+4 baseline graphs are counted once in the 160 (39 single-factor regimes + baseline, 4 graphs each). Paired Wilcoxon tests over
+datasets: pipeline vs naive, $\Delta$F1 $=-0.12$, $p<10^{-22}$; pipeline vs FCI, $-0.12$; $u$ = env vs no $u$,
+$-0.01$, $p=0.29$; best linear $f(x)$ vs naive, $-0.03$, $p<10^{-5}$.}
+\end{table}
+
+\paragraph{FCI does not help either.} FCI's skeleton is essentially naive PC's (it removes 1\% of the confounded
+links). This is expected for confounded pairs: two variables with a hidden common cause are not d-separated by
+any observed set, so no constraint-based method on $x$ alone can remove the link. FCI's job is to \emph{mark}
+those links (with $\leftrightarrow$), not to delete them. That is why ``confounded pairs linked'' is the place
+where a latent-variable method should show its value, and why the oracles (0.03) set the bar.
+
+%======================================================================
+\section{Why the pipeline fails: fidelity is not usefulness}
+%======================================================================
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fidelity.png}
+\caption{Left: skeleton F1 against how much of $H$ the latent block recovers ($R^2$). Purple: $H$ plus independent
+noise. Orange: the best linear function of $x$ for $H$. Blue: the pipeline's $\zhat$. Right: datasets binned by
+$R^2(H\mid x)$. Better recoverability does not lift the $x$-derived proxy above naive PC.}
+\end{figure}
+
+Two latent blocks can carry the same information about $H$ and still do very different things to PC:
+\begin{itemize}
+\item $H+e$ with independent noise $e$: conditioning on it partly blocks the paths through $H$, and leaves the
+  dependence between $x_i$ and $x_j$ that is due to a real edge untouched. F1 degrades smoothly with the noise
+  (0.90 $\to$ 0.81 $\to$ 0.76 for $r = 1, 0.95, 0.9$).
+\item $\hat{E}(H\mid x) = x\beta$: a linear combination of the observed variables. Conditioning on it is
+  conditioning on a mixture of the observed variables, including the very variables being tested. If $x_i \to
+  x_j$ is a true edge, and $x_i$ (or a descendant) has weight in the combination, then part of $x_i$'s own
+  variation is regressed out, and with finite samples the test of $x_i\perp x_j \mid \zhat$ can come out as
+  independent. The more $H$ is visible in $x$, the larger these weights, so \textbf{a more informative proxy is
+  not a more useful one}. Binned by $R^2(H\mid x)$, the best linear proxy goes from 0.70 to 0.57, tracking naive
+  PC down, never above it.
+\end{itemize}
+The pipeline is below even the linear oracle (0.55 vs 0.63, recall 0.56 vs 0.77). The iVAE's $\zhat$ is also a
+function of $x$, it has worse fidelity (subspace $R^2$ 0.36) and it has 3 dimensions regardless of $K$. Fixing the
+encoder would at best move the pipeline up to the orange points, not to the purple curve.
+
+\paragraph{Diagnostic: deletion selectivity.} A useful one-number check, computable for any method with ground
+truth: (true edges kept / naive true edges) vs (confounded links kept / naive confounded links). Pipeline:
+0.62 vs 0.57. No-$u$ pipeline: 0.61 vs 0.51. Best linear $f(x)$: 0.85 vs 0.81. $H$ + noise ($r=0.95$): 0.98 vs
+0.30. $H$: 0.97 vs 0.05. A method whose two numbers are close is just thinning the graph.
+
+%======================================================================
+\section{Factor by factor}
+%======================================================================
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{ofat_f1.png}
+\caption{Skeleton F1 per factor (other factors at baseline). Naive PC and FCI overlap almost everywhere.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+factor & what changes \\
+\midrule
+sample size & The only factor where the pipeline catches up: $\Delta$F1 vs naive goes from $-0.29$ ($n=500$) to
+  $+0.02$ ($n=10\,000$). Naive PC gets \emph{worse} with $n$ (0.74 $\to$ 0.57) because more data makes every
+  confounded link significant, while the over-conditioning of the pipeline weakens with more power. \\
+number observed $p$ & Small $p$ hurts most ($p=8$: $-0.29$); with $p=50$ the gap closes to $-0.05$. Each
+  latent then mixes many variables, so each $x_i$ has a smaller weight in it. \\
+hidden nodes $K$, children, strength & More and stronger confounding make every method on $x$ worse; the
+  pipeline stays 0.06--0.17 below naive. At \code{hidden\_strength} 2 the encoder recovers $H$ almost perfectly
+  (MCC 0.91) and F1 is still 0.41 vs 0.54. \\
+masking & Non-confounder maskings (random, source, mediator, hub) are easier for naive PC (0.80--0.94) because
+  fewer pairs are purely confounded; the pipeline loses 0.14--0.23 there. With hidden \emph{mediators} even PC
+  on $[H,x]$ drops (0.67): the latent projection keeps the mediated edge $x_i\to x_j$ but conditioning on the
+  true mediator removes it. Scoring such cases against the DAG over observed nodes is the fairer comparison,
+  and the methods note reports both. \\
+mechanism & Non-linear mechanisms hurt everything through the Fisher-z test; the gap to naive narrows (MLP
+  $-0.03$, PNL $-0.05$) mostly because naive also drops. \\
+noise, heteroscedasticity & No systematic effect. \\
+environments & Number, strength, and target of the environment effects change F1 by $\le 0.06$. When the
+  environments act on \emph{observed} nodes, the oracle itself falls to 0.68: the environment then acts as an
+  unobserved common cause of the targeted nodes, which our truth graph does not include. \\
+graph density & Denser graphs favour naive PC (0.79 at degree 4) more than the pipeline (0.52): $-0.27$. \\
+\bottomrule
+\end{tabularx}
+\caption{Reading the OFAT figure. $\Delta$F1 = pipeline ($u$ = env, $k=3$) minus naive PC.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{ofat_confounded.png}
+\caption{Share of confounded pairs left linked (lower is better).}
+\end{figure}
+
+%======================================================================
+\section{Latent recovery}
+%======================================================================
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{ofat_latent.png}
+\caption{MCC and subspace $R^2$ of $\zhat$ for $H$, with and without $u$, against the linear ceiling $R^2(H\mid x)$.}
+\end{figure}
+\begin{itemize}
+\item MCC tracks the ceiling closely. Factors that make $H$ more visible in $x$ (strength, children, low noise
+  share, few observed nodes) raise both. Non-linear mechanisms lower both, additive random features most of all
+  (ceiling 0.26, MCC 0.18).
+\item \textbf{The environment does not act as an identifiability lever.} Strong vs no environment effect: MCC 0.54
+  vs 0.46. $u$ = env vs no $u$ (fixed $k=3$): MCC 0.46 vs 0.42 over all datasets. Coarse env (2 levels) and a
+  random batch label (no information at all) give 0.43 and 0.41. Whatever the iVAE recovers, it recovers mostly
+  the way a linear factor model would.
+\item Recovery is not the bottleneck for graph quality (Section 4): even MCC 0.91 does not bring F1 above naive.
+\end{itemize}
+
+%======================================================================
+\section{Choices inside the pipeline}
+%======================================================================
+\begin{table}[H]
+\centering\small
+\begin{tabular}{llcccc}
+\toprule
+$u$ & $k$ & F1 & recall & conf.\ linked & MCC\\
+\midrule
+none & 3 & 0.56 & 0.56 & 0.34 & 0.42\\
+none & ELBO (4.7) & 0.47 & 0.41 & 0.23 & 0.50\\
+env & 3 & 0.55 & 0.56 & 0.39 & 0.46\\
+env & ELBO (4.7) & 0.46 & 0.43 & 0.30 & 0.57\\
+coarse env & 3 & 0.56 & 0.56 & 0.34 & 0.43\\
+random batch & 3 & 0.56 & 0.56 & 0.32 & 0.41\\
+\bottomrule
+\end{tabular}
+\caption{All OFAT runs. The choice of $u$ makes no difference to the graph; a larger $k$ trades recall for
+fewer confounded links at the same rate, which leaves F1 lower.}
+\end{table}
+
+%======================================================================
+\section{Random design: status}
+%======================================================================
+The second design (100 datasets with every factor drawn at random, 400 pipeline runs) has been run; its scoring
+against ground truth is still in progress and is not part of this version. All numbers above come from the
+160 one-factor-at-a-time datasets. The random design will test whether the conclusions hold when factors
+interact (e.g.\ large $p$ \emph{and} dense graphs \emph{and} strong confounding at once).
+
+%======================================================================
+\section{Next steps}\label{sec:next}
+%======================================================================
+\begin{enumerate}
+\item \textbf{Stop conditioning on $\zhat$ as if it were a measured variable.} Options: (a) use $\zhat$ only to
+  decide \emph{which} links are confounded (e.g.\ flag an edge $x_i - x_j$ when both load on the same latent and
+  the link vanishes given that latent), keeping the naive skeleton otherwise; (b) cross-fit the encoder and add
+  its residual noise as a correction (an earlier attempt with plain cross-fitting did not help, which this
+  analysis explains: a cross-fitted $\zhat$ is still a function of the same sample's $x$); (c) compare to methods
+  designed for this setting (e.g.\ latent-factor-adjusted CI tests, or FCI/RFCI with the $\leftrightarrow$ marks
+  used as the output).
+\item \textbf{Test $u$ where it must matter.} Our environments shift the hidden nodes but $H$ is also linearly
+  visible in $x$, so a linear factor model already gets most of what is recoverable. A sharper design: non-linear
+  mixing in which $H$ is \emph{not} linearly recoverable, and environments that are the only identifying signal.
+  Then compare iVAE with $u$ against a VAE without $u$ and against PCA.
+\item \textbf{Report against all three truths.} Mediator and hub masking change which edges are ``right''; the
+  latent projection, the DAG restricted to observed nodes and the MAG answer different questions.
+\item \textbf{Non-linear CI tests.} Several failures are those of Fisher-z, not of the latent stage. Rerun the
+  non-linear regimes with KCI or RCIT on a subset to separate the two.
+\end{enumerate}
+
+%======================================================================
+\section*{Reproduce}
+%======================================================================
+\begin{verbatim}
+python scripts/make_synthetic_study.py            # 260 datasets -> data/synthetic_study
+python scripts/run_corpus_parallel.py --data data/synthetic_study --pattern "ofat__*.csv" \
+    --grid configs/grids/synth_ofat.yaml --out results/synth_ofat --workers 5
+python scripts/run_corpus_parallel.py --data data/synthetic_study --pattern "rand__*.csv" \
+    --grid configs/grids/synth_random.yaml --out results/synth_random --workers 5
+python scripts/evaluate_synthetic.py --out results/synth_ofat --workers 5
+python scripts/evaluate_synthetic.py --out results/synth_random --workers 5
+python scripts/add_xproj_baseline.py --out results/synth_ofat     # only if evaluated before
+PYTHONPATH=scripts python scripts/analyze_synthetic_study.py
+\end{verbatim}
+Full commands are in \code{docs/SYNTHETIC\_STUDY.md}.
+
+\end{document}

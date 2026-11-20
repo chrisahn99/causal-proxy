@@ -61,6 +61,7 @@ python scripts/ledger.py summary --out results/graph_corpus
 
 * Usage guide: [docs/GRAPH_CORPUS.md](docs/GRAPH_CORPUS.md)
 * PDF tutorial with the parameter grids: [docs/tutorial/graph_corpus_tutorial.pdf](docs/tutorial/graph_corpus_tutorial.pdf)
+* Generic synthetic failure-mode study (generic SCMs, controlled masking): [docs/SYNTHETIC_STUDY.md](docs/SYNTHETIC_STUDY.md)
 * Archived microbiome-inspired synthetic study (self-contained): [synthetic_microbiome/](synthetic_microbiome/README.md)
 
 ---

@@ -42,7 +42,7 @@ def main():
     logs.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
            "VECLIB_MAXIMUM_THREADS": "1", "PYTHONWARNINGS": "ignore"}
-    script = Path(__file__).with_name("run_graph_grid.py")
+    script = Path(__file__).resolve().parents[2] / "scripts" / "run_graph_grid.py"
     procs = []
     for w in range(a.workers):
         chunk = [str(f) for f in files[w::a.workers]]
