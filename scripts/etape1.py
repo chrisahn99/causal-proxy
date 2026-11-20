@@ -173,37 +173,59 @@ def executer(tache, args, cache):
 
 
 def faire_paquet(i, taches, args):
-    sortie = Path(args.sortie) / "parts" / f"paquet_{i:05d}.csv"
+    """Execute un paquet. Les resultats sont ecrits apres chaque tache dans un fichier
+    partiel : si SLURM coupe le job (limite de temps), une relance reprend la ou il s'est
+    arrete. Le fichier final n'est cree que quand toutes les taches sont faites."""
+    dossier = Path(args.sortie) / "parts"
+    dossier.mkdir(parents=True, exist_ok=True)
+    sortie = dossier / f"paquet_{i:05d}.csv"
+    partiel = dossier / f"paquet_{i:05d}.partiel.csv"
     if sortie.exists() and not args.ecraser:
         print(f"paquet {i} deja fait : {sortie}")
         return
-    morceau = taches[i * args.taille_paquet:(i + 1) * args.taille_paquet]
+    debut_paquet = i * args.taille_paquet
+    morceau = taches[debut_paquet:debut_paquet + args.taille_paquet]
     if not morceau:
         raise SystemExit(f"paquet {i} vide ({len(taches)} taches)")
-    cache, lignes = {}, []
-    for tache in morceau:
+    lignes, faites = [], set()
+    if partiel.exists() and not args.ecraser:
+        anciennes = pd.read_csv(partiel)
+        lignes = anciennes.to_dict("records")
+        faites = set(anciennes["indice_tache"].astype(int))
+        print(f"paquet {i} : reprise, {len(faites)} taches deja faites", flush=True)
+    cache = {}
+    for k, tache in enumerate(morceau):
+        indice = debut_paquet + k
+        if indice in faites:
+            continue
         nouvelles = executer(tache, args, cache)
+        for ligne in nouvelles:
+            ligne["indice_tache"] = indice
         lignes += nouvelles
+        pd.DataFrame(lignes).to_csv(partiel, index=False)
         statut = "ERREUR" if nouvelles[0]["erreur"] else "ok"
         print(f"[{i}] {tache[0]} | {tache[1]} | u={tache[2]} | {tache[3]} | graine {tache[4]} | "
               f"{nouvelles[0]['secondes']} s | {statut}", flush=True)
-    sortie.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(lignes).to_csv(sortie, index=False)
+    partiel.replace(sortie)
 
 
 # ---------- fusion ----------
 
 def fusion(args):
-    parts = sorted((Path(args.sortie) / "parts").glob("paquet_*.csv"))
+    parts = sorted(p for p in (Path(args.sortie) / "parts").glob("paquet_*.csv") if ".partiel" not in p.name)
+    restants = sorted((Path(args.sortie) / "parts").glob("paquet_*.partiel.csv"))
+    if restants:
+        print(f"attention : {len(restants)} paquets inacheves (fichiers .partiel.csv), non fusionnes")
     if not parts:
         raise SystemExit("aucun paquet a fusionner")
     res = pd.concat([pd.read_csv(p) for p in parts], ignore_index=True)
     res.to_csv(Path(args.sortie) / "resultats.csv", index=False)
-    erreurs = res[res["erreur"].fillna("") != ""]
+    res["erreur"] = res["erreur"].astype("string").fillna("")
+    erreurs = res[res["erreur"] != ""]
     print(f"{len(parts)} paquets, {len(res)} lignes, {len(erreurs)} erreurs")
     if len(erreurs):
         print(erreurs[["jeu", "methode", "u", "variante", "graine", "erreur"]].head(10).to_string())
-    res = res[res["erreur"].fillna("") == ""].copy()
+    res = res[res["erreur"] == ""].copy()
 
     # gain par rapport a PC seul, sur le meme jeu
     base = res[res["methode"] == "pc_seul"].set_index("jeu")
@@ -220,8 +242,12 @@ def fusion(args):
     vue = res[res["u"].isin(["-", "env", "aucun"])]
     print("\n=== F1 du squelette (u = env pour les methodes qui en utilisent un) ===")
     print(vue.pivot_table(index="methode_complete", columns=groupes, values="skel_f1").round(2))
-    print("\n=== taux de liens parasites (plus bas = mieux) ===")
-    print(vue.pivot_table(index="methode_complete", columns=groupes, values="spurious_rate").round(2))
+    print("\n=== taux de liens parasites, paires cumulees sur tous les jeux (plus bas = mieux) ===")
+    sommes = vue.pivot_table(index="methode_complete", columns=groupes,
+                             values=["spurious_found", "n_confounded_pairs"], aggfunc="sum")
+    print((sommes["spurious_found"] / sommes["n_confounded_pairs"]).round(2))
+    print("nombre de paires confondues par colonne :",
+          sommes["n_confounded_pairs"].max().astype(int).to_dict())
     print("\n=== effet du choix de u (iVAE augmente, regime meanvar) : gain de F1 sur PC seul ===")
     ivae = res[(res["tache"] == "ivae") & (res["methode"] == "augmente")]
     if "regime" in ivae:
