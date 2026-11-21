@@ -2,7 +2,8 @@
 
 Chaque jeu de --racine (cree par make_environment_datasets.py) donne des taches :
   references (une par jeu) :
-    pc_seul, ges_seul, fci, lrps_ges, lrps_pc (Frot et al. 2019),
+    pc_seul, fci, lrps_ges, lrps_pc (Frot et al. 2019), ges_seul (option --avec-ges :
+    GES de causal-learn peut prendre plus d'une heure sur 30 variables confondues),
     oracle (PC sur [H, X]), oracle_residus (PC sur les residus de X regresse sur H),
     et pour chaque candidat u : pc_avec_u, fci_avec_u (u comme variable de contexte)
   vae   (une par jeu et graine) : VAE sans u, graphes "augmente", "hybride" et "residus"
@@ -104,8 +105,9 @@ def faire_references(ds, donnees, tags, args):
                        **score(adj.loc[observees, observees], ds.truth, ds.pairs)})
 
     ajouter("pc_seul", pc_seul(ds.observed, args.alpha))
-    G = ges(standardize(ds.observed), score_func="local_score_BIC")["G"].graph
-    ajouter("ges_seul", causallearn_to_adjacency(G, observees))
+    if args.avec_ges:
+        G = ges(standardize(ds.observed), score_func="local_score_BIC")["G"].graph
+        ajouter("ges_seul", causallearn_to_adjacency(G, observees))
     ajouter("fci", fci_graphe(ds.observed, args.alpha))
     graphes, infos = lrps_graphes(ds.observed, args.alpha)
     for methode, adj in graphes.items():
@@ -273,6 +275,7 @@ def main():
     parser.add_argument("--local", action="store_true", help="tous les paquets, a la suite")
     parser.add_argument("--fusion", action="store_true")
     parser.add_argument("--ecraser", action="store_true")
+    parser.add_argument("--avec-ges", action="store_true", help="ajoute GES seul aux references (lent)")
     args = parser.parse_args()
 
     if args.fusion:
