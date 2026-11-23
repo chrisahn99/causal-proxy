@@ -20,6 +20,12 @@ plus the manifest configs/datasets/environments_xavier.yaml.
 Decoy u-candidates are added by default (env_coarse, random_group, x_proxy, h_enfant),
 so that u-selection strategies can be compared against a known best choice (env).
 
+Confounding shape (--confounding): "linear" (x_j += sum_k B_kj H_k) or "nonlinear"
+(x_j += g_j(H), g_j a random one-hidden-layer tanh network of the hidden factors acting
+on x_j, rescaled to the variance of the linear term). With nonlinear confounding the
+observed covariance is no longer "sparse + low rank", so linear deconfounding (LRpS)
+loses its guarantee; this is the setting where a nonlinear latent model could help.
+
 Confounding density (--fanouts): an integer >= 1 is a number of observed children
 per hidden factor; a value < 1 is a fraction of the observed variables
 (e.g. 0.6 = dense confounding, the setting of Frot, Nandy, Maathuis 2019).
@@ -60,7 +66,24 @@ def signed_uniform(rng, low, high, size):
     return rng.choice([-1.0, 1.0], size=size) * rng.uniform(low, high, size=size)
 
 
-def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng):
+def confounding_term(H, B, j, confounding, rng, width=16):
+    """Contribution of the hidden factors to x_j."""
+    linear = H @ B[:, j]
+    if confounding == "linear":
+        return linear
+    acting = np.flatnonzero(B[:, j])
+    if len(acting) == 0:
+        return linear
+    inputs = H[:, acting] * B[acting, j]
+    W1 = rng.normal(0.0, 1.5, (len(acting), width))
+    b1 = rng.normal(0.0, 1.0, width)
+    w2 = rng.normal(0.0, 1.0, width)
+    g = np.tanh(inputs @ W1 + b1) @ w2
+    g = (g - g.mean()) / (g.std() + 1e-12)
+    return g * linear.std()
+
+
+def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng, confounding="linear"):
     names = list(adj.columns)
     p = len(names)
     A = adj.to_numpy() != 0
@@ -94,7 +117,7 @@ def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng):
     for j in topological_order(adj):
         parents = np.flatnonzero(A[:, j])
         signal = f(X[:, parents]) @ W[parents, j] if len(parents) else 0.0
-        X[:, j] = signal + H @ B[:, j] + rng.standard_normal(n_samples)
+        X[:, j] = signal + confounding_term(H, B, j, confounding, rng) + rng.standard_normal(n_samples)
         X[:, j] = (X[:, j] - X[:, j].mean()) / X[:, j].std()  # keep scales comparable along chains
 
     data = pd.DataFrame(X, columns=names)
@@ -148,6 +171,7 @@ def main():
     parser.add_argument("--n-envs", type=int, nargs="+", default=[2, 5, 10])
     parser.add_argument("--regimes", nargs="+", default=["meanvar", "mean", "none"])
     parser.add_argument("--mechanism", choices=["linear", "tanh"], nargs="+", default=["linear"])
+    parser.add_argument("--confounding", choices=["linear", "nonlinear"], nargs="+", default=["linear"])
     parser.add_argument("--replicates", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no-dag", action="store_true",
@@ -173,21 +197,23 @@ def main():
         if args.no_dag:
             adj = adj * 0
         p = adj.shape[1]
-        combos = itertools.product(args.fanouts, args.mechanism, args.regimes, args.n_envs, range(args.replicates))
-        for fanout_arg, mechanism, regime, n_envs, rep in combos:
+        combos = itertools.product(args.confounding, args.fanouts, args.mechanism, args.regimes,
+                                   args.n_envs, range(args.replicates))
+        for confounding, fanout_arg, mechanism, regime, n_envs, rep in combos:
             fanout = int(fanout_arg) if fanout_arg >= 1 else max(2, int(round(fanout_arg * p)))
             # Same hidden structure for every regime / n_envs of a graph replicate:
             # only the role of u changes, so results are comparable across regimes.
             structure_seed = args.seed * 100003 + g_idx * 1009 + rep
             rng = np.random.default_rng([structure_seed, args.n_hidden, fanout])
             data, hidden, children, env = simulate(adj, args.n_samples, args.n_hidden, fanout,
-                                                   n_envs, regime, mechanism, rng)
+                                                   n_envs, regime, mechanism, rng, confounding)
             aux_candidates = ["env"]
             proxy_source = None
             if not args.no_decoys:
                 proxy_source = add_decoys(data, env, n_envs, children, hidden, rng)
                 aux_candidates += ["env_coarse", "random_group", "x_proxy", "h_enfant"]
             name = (f"{graph}__env{n_envs}_{regime}_{mechanism}_f{fanout}"
+                    f"{'_hnl' if confounding == 'nonlinear' else ''}"
                     f"{'_nodag' if args.no_dag else ''}_r{rep}")
             target = out / name
             target.mkdir(parents=True, exist_ok=True)
@@ -201,6 +227,7 @@ def main():
                 "regime": regime,
                 "n_envs": n_envs,
                 "mechanism": mechanism,
+                "confounding": confounding,
                 "fanout": fanout,
                 "fanout_frac": round(fanout / p, 3),
                 "replicate": rep,

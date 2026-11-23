@@ -9,6 +9,10 @@ Chaque jeu de --racine (cree par make_environment_datasets.py) donne des taches 
   vae   (une par jeu et graine) : VAE sans u, graphes "augmente", "hybride" et "residus"
         (residus = PC sur X apres regression lineaire sur les latents)
 
+Jeux a confusion non lineaire (confounding = nonlinear, etape 1b) : on ajoute
+  oracle_residus_nl et residus_nl = PC sur X apres regression NON lineaire (ridge a noyau
+  gaussien, predictions hors echantillon) sur H ou sur les latents.
+
 Pourquoi "residus" : en confusion dense (un H sur beaucoup de variables), PC sur [H, X]
 supprime a tort des aretes H - x (les autres enfants de H "expliquent" H) et ne peut plus
 conditionner sur H ; meme avec le vrai H, le rappel tombe vers 0.4, alors que PC sur les
@@ -43,7 +47,7 @@ from experience_ivae_ameliore import VARIANTES, graphe_hybride, pc_avec_tiers, p
 from references_confusion import fci_graphe, lrps_graphes  # noqa: E402
 
 MESURES = ["skel_f1", "skel_precision", "skel_recall", "spurious_rate", "orient_accuracy", "mcc_conf"]
-CLES_TAGS = ["source_dataset", "regime", "n_envs", "mechanism", "fanout", "fanout_frac"]
+CLES_TAGS = ["source_dataset", "regime", "n_envs", "mechanism", "fanout", "fanout_frac", "confounding"]
 
 
 # ---------- liste des taches ----------
@@ -90,6 +94,28 @@ def residus(observees, latents):
     return pd.DataFrame(X - Z @ coef, columns=observees.columns)
 
 
+def residus_nl(observees, latents, graine=0):
+    """X moins sa prediction non lineaire (ridge a noyau gaussien) a partir des latents.
+    Hyperparametres choisis par validation croisee ; residus hors echantillon (5 plis)
+    pour ne pas absorber le bruit de X dans l'ajustement."""
+    from sklearn.kernel_ridge import KernelRidge
+    from sklearn.model_selection import GridSearchCV, KFold, cross_val_predict
+    X = standardize(observees)
+    Z = np.asarray(latents, dtype=float)
+    Z = (Z - Z.mean(axis=0)) / (Z.std(axis=0) + 1e-12)
+    k = Z.shape[1]
+    grille = {"alpha": [1e-2, 1e-1, 1.0], "gamma": [0.1 / k, 0.5 / k, 2.0 / k]}
+    plis = KFold(5, shuffle=True, random_state=graine)
+    recherche = GridSearchCV(KernelRidge(kernel="rbf"), grille, cv=KFold(3, shuffle=True, random_state=graine))
+    recherche.fit(Z, X)
+    prediction = cross_val_predict(KernelRidge(kernel="rbf", **recherche.best_params_), Z, X, cv=plis)
+    return pd.DataFrame(X - prediction, columns=observees.columns)
+
+
+def confusion_non_lineaire(ds):
+    return ds.info.get("confounding", "linear") == "nonlinear"
+
+
 def u_en_colonnes(donnees, u):
     return pd.get_dummies(donnees[u].astype(str), prefix=u, dtype=float)
 
@@ -114,6 +140,8 @@ def faire_references(ds, donnees, tags, args):
         ajouter(methode, adj, **infos)
     ajouter("oracle", pc_avec_tiers(ds.observed, ds.hidden.add_prefix("vrai_"), args.alpha), mcc_conf=1.0)
     ajouter("oracle_residus", pc_seul(residus(ds.observed, ds.hidden), args.alpha), mcc_conf=1.0)
+    if confusion_non_lineaire(ds):
+        ajouter("oracle_residus_nl", pc_seul(residus_nl(ds.observed, ds.hidden), args.alpha), mcc_conf=1.0)
     for u in candidats_u(ds.folder, args.u):
         U = u_en_colonnes(donnees, u).iloc[:, 1:]  # une modalite de reference en moins
         ajouter("pc_avec_u", pc_avec_tiers(ds.observed, U, args.alpha), u=u)
@@ -142,12 +170,17 @@ def faire_ivae(ds, donnees, tags, u, variante, graine, args):
     adj_complet = pc_avec_tiers(ds.observed, latents, args.alpha)
     adj_pc = pc_seul(ds.observed, args.alpha)
     hybride = graphe_hybride(adj_pc, adj_complet, list(latents.columns), observees)
-    return [
+    lignes = [
         {**commun, "methode": "augmente", **score(adj_complet.loc[observees, observees], ds.truth, ds.pairs)},
         {**commun, "methode": "hybride", **score(hybride, ds.truth, ds.pairs)},
         {**commun, "methode": "residus",
          **score(pc_seul(residus(ds.observed, latents), args.alpha), ds.truth, ds.pairs)},
     ]
+    if confusion_non_lineaire(ds):
+        lignes.append({**commun, "methode": "residus_nl",
+                       **score(pc_seul(residus_nl(ds.observed, latents, graine), args.alpha),
+                               ds.truth, ds.pairs)})
+    return lignes
 
 
 def executer(tache, args, cache):
@@ -240,7 +273,8 @@ def fusion(args):
     pd.set_option("display.width", 220)
     pd.set_option("display.max_rows", 400)
     pd.set_option("display.max_columns", 30)
-    groupes = [c for c in ["fanout", "mechanism"] if c in res]
+    groupes = [c for c in ["confounding", "fanout", "mechanism"] if c in res and res[c].nunique() > 1]
+    groupes = groupes or ["fanout"]
     vue = res[res["u"].isin(["-", "env", "aucun"])]
     print("\n=== F1 du squelette (u = env pour les methodes qui en utilisent un) ===")
     print(vue.pivot_table(index="methode_complete", columns=groupes, values="skel_f1").round(2))
