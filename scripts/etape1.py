@@ -112,8 +112,14 @@ def residus_nl(observees, latents, graine=0):
     return pd.DataFrame(X - prediction, columns=observees.columns)
 
 
-def confusion_non_lineaire(ds):
-    return ds.info.get("confounding", "linear") == "nonlinear"
+def confusion_non_lineaire(ds, args):
+    """Faut-il calculer les variantes non lineaires (residus_nl) pour ce jeu ?"""
+    return args.toujours_nl or ds.info.get("confounding", "linear") == "nonlinear"
+
+
+def part_expliquee(observees, residus_df):
+    """Part de variance de X (standardise) expliquee hors echantillon : 1 - var(residus)."""
+    return float(1.0 - residus_df.to_numpy().var(axis=0).mean())
 
 
 def u_en_colonnes(donnees, u):
@@ -140,8 +146,10 @@ def faire_references(ds, donnees, tags, args):
         ajouter(methode, adj, **infos)
     ajouter("oracle", pc_avec_tiers(ds.observed, ds.hidden.add_prefix("vrai_"), args.alpha), mcc_conf=1.0)
     ajouter("oracle_residus", pc_seul(residus(ds.observed, ds.hidden), args.alpha), mcc_conf=1.0)
-    if confusion_non_lineaire(ds):
-        ajouter("oracle_residus_nl", pc_seul(residus_nl(ds.observed, ds.hidden), args.alpha), mcc_conf=1.0)
+    if confusion_non_lineaire(ds, args):
+        r = residus_nl(ds.observed, ds.hidden)
+        ajouter("oracle_residus_nl", pc_seul(r, args.alpha), mcc_conf=1.0,
+                r2_latents=part_expliquee(ds.observed, r))
     for u in candidats_u(ds.folder, args.u):
         U = u_en_colonnes(donnees, u).iloc[:, 1:]  # une modalite de reference en moins
         ajouter("pc_avec_u", pc_avec_tiers(ds.observed, U, args.alpha), u=u)
@@ -176,10 +184,10 @@ def faire_ivae(ds, donnees, tags, u, variante, graine, args):
         {**commun, "methode": "residus",
          **score(pc_seul(residus(ds.observed, latents), args.alpha), ds.truth, ds.pairs)},
     ]
-    if confusion_non_lineaire(ds):
-        lignes.append({**commun, "methode": "residus_nl",
-                       **score(pc_seul(residus_nl(ds.observed, latents, graine), args.alpha),
-                               ds.truth, ds.pairs)})
+    if confusion_non_lineaire(ds, args):
+        r = residus_nl(ds.observed, latents, graine)
+        lignes.append({**commun, "methode": "residus_nl", "r2_latents": part_expliquee(ds.observed, r),
+                       **score(pc_seul(r, args.alpha), ds.truth, ds.pairs)})
     return lignes
 
 
@@ -310,6 +318,8 @@ def main():
     parser.add_argument("--fusion", action="store_true")
     parser.add_argument("--ecraser", action="store_true")
     parser.add_argument("--avec-ges", action="store_true", help="ajoute GES seul aux references (lent)")
+    parser.add_argument("--toujours-nl", action="store_true",
+                        help="calcule residus_nl et oracle_residus_nl meme si la confusion est lineaire")
     args = parser.parse_args()
 
     if args.fusion:
