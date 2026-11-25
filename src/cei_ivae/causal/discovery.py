@@ -104,6 +104,8 @@ def discover(
     mode: str = "augmented",
     config: Optional[CausalConfig] = None,
     footprints: Optional[Dict[str, List[str]]] = None,
+    context: Optional[np.ndarray] = None,
+    context_names: Optional[List[str]] = None,
 ) -> DiscoveryResult:
     """Run one causal-discovery mode.
 
@@ -122,28 +124,51 @@ def discover(
     footprints : dict, optional
         Latent -> list of features; required for ``latent`` mode (see
         :func:`cei_ivae.causal.decoding.latent_footprints`).
+    context : ndarray (n_samples, c), optional
+        Context variables added as extra PC nodes in a first tier that nothing can cause (CD-NOD style),
+        typically the auxiliary variable u as one segment-index column. iVAE latents are dependent through
+        u; with u as a node, PC can explain that dependence instead of linking co-modulated variables.
+        ``observed`` and ``augmented`` modes only. Default: no context node (unchanged behaviour).
+    context_names : list of str, optional
+        Defaults to ``u1, u2, ...``.
     """
     cfg = config or CausalConfig()
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     idx = _subsample(len(X), cfg.max_samples, cfg.seed)
     pc_kw = dict(alpha=cfg.alpha, indep_test=cfg.indep_test, max_k=cfg.max_k)
+    if context is not None:
+        if mode == "latent":
+            raise ValueError("context nodes are not supported in latent mode")
+        context = np.asarray(context, dtype=float).reshape(len(X), -1)
+        context_names = list(context_names or [f"u{i + 1}" for i in range(context.shape[1])])
+    else:
+        context, context_names = np.zeros((len(X), 0)), []
 
     if mode == "observed":
-        g = run_pc(X[idx], feature_names, **pc_kw)
-        return DiscoveryResult(mode, g, g)
+        if not context_names:
+            g = run_pc(X[idx], feature_names, **pc_kw)
+            return DiscoveryResult(mode, g, g)
+        names = context_names + list(feature_names)
+        g = run_pc(np.hstack([context[idx], X[idx]]), names, tiers=[context_names, list(feature_names)], **pc_kw)
+        return DiscoveryResult(mode, g, g.subgraph(feature_names))
 
     if Z is None:
         raise ValueError(f"mode '{mode}' needs latents Z")
     latent_names = latent_names or [f"z{i + 1}" for i in range(Z.shape[1])]
 
     if mode == "augmented":
-        names = list(latent_names) + list(feature_names)
-        tiers = [list(latent_names), list(feature_names)] if cfg.use_tiers else None
-        g = run_pc(np.hstack([Z[idx], X[idx]]), names, tiers=tiers, **pc_kw)
-        k = len(latent_names)
+        names = context_names + list(latent_names) + list(feature_names)
+        if cfg.use_tiers:
+            tiers = [list(latent_names), list(feature_names)]
+        else:
+            tiers = [list(latent_names) + list(feature_names)] if context_names else None
+        if context_names:
+            tiers = [context_names] + tiers
+        g = run_pc(np.hstack([context[idx], Z[idx], X[idx]]), names, tiers=tiers, **pc_kw)
+        c, k = len(context_names), len(latent_names)
         children = {z: [feature_names[j] for j in range(len(feature_names))
-                        if g.adj[i, k + j] or g.adj[k + j, i]] for i, z in enumerate(latent_names)}
+                        if g.adj[c + i, c + k + j] or g.adj[c + k + j, c + i]] for i, z in enumerate(latent_names)}
         return DiscoveryResult(mode, g, g.subgraph(feature_names), latent_children=children)
 
     # latent mode

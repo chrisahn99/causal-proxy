@@ -193,11 +193,20 @@ def execute_run(ctx: DatasetContext, rs: RunSpec, rid: str, store: CorpusStore, 
         meta["diagnostics"] = dict(ivae={**fit["diag"], "cache_hit": fit["cache_hit"]}, aux=ctx.aux_diagnostics(cols))
 
         t1 = time.time()
+        context, context_names = None, []
+        if getattr(rs, "u_node", False) and cols:      # u as one segment-index node (CD-NOD style)
+            seg = pd.Series(["|".join(map(str, t)) for t in zip(*[candidate_labels(ds, c) for c in cols])])
+            context, context_names = seg.factorize()[0].astype(float)[:, None], ["u"]
+            while set(context_names) & (set(ds.observed) | set(latent_names)):
+                context_names = ["_" + n for n in context_names]
+            meta["resolved"]["max_k"] = max_k = resolve_max_k(rs.max_k, len(ds.observed) + k + 1)
         res = discover(ds.X, ds.observed, fit["Z"], latent_names, mode="augmented",
                        config=CausalConfig(alpha=rs.alpha, indep_test=rs.indep_test, use_tiers=rs.use_tiers,
-                                           max_k=max_k, seed=rs.seed))
+                                           max_k=max_k, seed=rs.seed),
+                       context=context, context_names=context_names)
         pc_s = time.time() - t1
-        kinds = {**{n: "observed" for n in ds.observed}, **{n: "latent" for n in latent_names}}
+        kinds = {**{n: "observed" for n in ds.observed}, **{n: "latent" for n in latent_names},
+                 **{n: "context" for n in context_names}}
         meta["graph"] = graph_summary(res.graph, kinds)
         meta["diagnostics"]["pc"] = dict(n_nodes=len(res.graph.names))
         # train_s = cost of fitting this configuration's iVAE (even if reused from the cache)

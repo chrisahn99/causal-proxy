@@ -254,11 +254,25 @@ class MethodTimeout(BaseException):  # not swallowed by library `except Exceptio
     pass
 
 
+_warned_no_alarm = False
+
+
 def _capped(fn, seconds: Optional[float]):
-    """Run ``fn()``; return None if it takes longer than ``seconds`` (SIGALRM, main thread only)."""
+    """Run ``fn()``; return None if it takes longer than ``seconds`` (SIGALRM, main thread only).
+
+    On platforms without SIGALRM (Windows) the cap cannot be enforced: ``fn()`` runs to completion
+    and a warning is printed once per process."""
     if not seconds:
         return fn()
     import signal
+    if not hasattr(signal, "SIGALRM"):
+        global _warned_no_alarm
+        if not _warned_no_alarm:
+            import warnings
+            warnings.warn("method_timeout is ignored on this platform (no SIGALRM): methods run uncapped",
+                          RuntimeWarning, stacklevel=2)
+            _warned_no_alarm = True
+        return fn()
 
     def handler(signum, frame):
         raise MethodTimeout()

@@ -49,7 +49,7 @@ LEDGER_COLUMNS = [
     "aux_strategy", "aux_columns", "aux_dim", "latent_strategy", "latent_dim", "ivae_preset", "seed",
     "alpha", "indep_test", "use_tiers", "max_k_setting", "max_k",
     "n_edges_observed", "n_edges_latent", "n_directed", "n_undirected",
-    "val_neg_elbo", "active_units", "train_s", "pc_s", "run_dir", "error",
+    "val_neg_elbo", "active_units", "train_s", "pc_s", "run_dir", "error", "u_node",
 ]
 
 
@@ -106,8 +106,13 @@ class CorpusStore:
     def append_ledger(self, row: dict) -> None:
         with _locked(self.root / ".ledger.lock"):
             new = not self.ledger_path.exists()
+            fields = LEDGER_COLUMNS
+            if not new:                                 # keep the header of an existing ledger (older schema)
+                with open(self.ledger_path, newline="") as f:
+                    header = next(csv.reader(f), None)
+                fields = header or LEDGER_COLUMNS
             with open(self.ledger_path, "a", newline="") as f:
-                w = csv.DictWriter(f, fieldnames=LEDGER_COLUMNS, extrasaction="ignore")
+                w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
                 if new:
                     w.writeheader()
                 w.writerow(row)
@@ -153,7 +158,7 @@ def ledger_row(meta: dict) -> dict:
         n_directed=g.get("n_directed"), n_undirected=g.get("n_undirected"),
         val_neg_elbo=diag.get("best_val_neg_elbo"), active_units=diag.get("active_units"),
         train_s=t.get("train_s"), pc_s=t.get("pc_s"), run_dir=meta.get("run_dir"),
-        error=(meta.get("error") or "")[:300],
+        error=(meta.get("error") or "")[:300], u_node=bool(cfg.get("u_node", False)),
     )
 
 
@@ -164,10 +169,12 @@ def graph_summary(graph: CausalGraph, node_kinds: Dict[str, str]) -> dict:
     """Edge counts by type and by endpoint kind."""
     edges = graph.edges()
     obs = lambda n: node_kinds.get(n, "observed") == "observed"  # noqa: E731
+    ctx = lambda n: node_kinds.get(n) == "context"  # noqa: E731   (u as a PC node)
     return dict(
         n_nodes=len(graph.names), n_edges=len(edges),
         n_edges_observed=sum(obs(a) and obs(b) for a, b, _ in edges),
-        n_edges_latent=sum((not obs(a)) or (not obs(b)) for a, b, _ in edges),
+        n_edges_latent=sum(((not obs(a)) or (not obs(b))) and not (ctx(a) or ctx(b)) for a, b, _ in edges),
+        n_edges_context=sum(ctx(a) or ctx(b) for a, b, _ in edges),
         n_directed=sum(k == "->" for _, _, k in edges), n_undirected=sum(k == "--" for _, _, k in edges),
     )
 
@@ -207,13 +214,31 @@ def _locked(lock_path: Path):
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         import fcntl
-    except ImportError:  # Windows: no advisory locks, best effort
+    except ImportError:  # Windows: no fcntl; use msvcrt byte-range locks (parallel workers lost ledger rows)
         fcntl = None
-    with open(lock_path, "w") as fh:
+    msvcrt = None
+    if fcntl is None:
+        try:
+            import msvcrt
+        except ImportError:
+            msvcrt = None
+    with open(lock_path, "a+") as fh:
         if fcntl:
             fcntl.flock(fh, fcntl.LOCK_EX)
+        elif msvcrt:
+            import time
+            fh.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.02)
         try:
             yield
         finally:
             if fcntl:
                 fcntl.flock(fh, fcntl.LOCK_UN)
+            elif msvcrt:
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)

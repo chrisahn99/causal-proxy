@@ -68,7 +68,7 @@ BUILTIN_PRESETS: Dict[str, dict] = {
 DEFAULT_PROBE = {"model": {"hidden_dim": 32, "n_layers": 2},
                  "training": {"epochs": 80, "lr": 0.005, "early_stopping_patience": 15}}
 
-AXES = ("aux", "latent_dim", "ivae", "alpha", "indep_test", "use_tiers", "max_k", "seed")
+AXES = ("aux", "latent_dim", "ivae", "alpha", "indep_test", "use_tiers", "max_k", "u_node", "seed")
 
 
 def _as_list(v) -> list:
@@ -90,6 +90,7 @@ class GridSpec:
     indep_test: List[str] = field(default_factory=lambda: ["fisherz"])
     use_tiers: List[bool] = field(default_factory=lambda: [True])
     max_k: List[Any] = field(default_factory=lambda: ["auto"])
+    u_node: List[bool] = field(default_factory=lambda: [False])   # u as a PC context node (CD-NOD style)
     ivae_presets: Dict[str, dict] = field(default_factory=dict)
     probe: dict = field(default_factory=lambda: copy.deepcopy(DEFAULT_PROBE))
     save_latents: bool = False
@@ -108,6 +109,7 @@ class GridSpec:
             indep_test=[str(t) for t in _as_list(pc.pop("indep_test", ["fisherz"]))],
             use_tiers=[bool(t) for t in _as_list(pc.pop("use_tiers", [True]))],
             max_k=_as_list(pc.pop("max_k", ["auto"])),
+            u_node=[bool(t) for t in _as_list(pc.pop("u_node", [False]))],
             ivae_presets=d.pop("ivae_presets", {}) or {},
             probe=d.pop("probe", None) or copy.deepcopy(DEFAULT_PROBE),
             save_latents=bool(d.pop("save_latents", False)),
@@ -143,7 +145,8 @@ class GridSpec:
     def axes(self, aux_values: List[str]) -> Dict[str, list]:
         """Value lists of every axis (with ``aux`` already expanded for a dataset)."""
         return dict(aux=aux_values, latent_dim=self.latent_dim, ivae=self.ivae, alpha=self.alpha,
-                    indep_test=self.indep_test, use_tiers=self.use_tiers, max_k=self.max_k, seed=self.seeds)
+                    indep_test=self.indep_test, use_tiers=self.use_tiers, max_k=self.max_k, u_node=self.u_node,
+                    seed=self.seeds)
 
 
 @dataclass(frozen=True)
@@ -158,6 +161,7 @@ class RunSpec:
     use_tiers: bool
     max_k: Any
     seed: int
+    u_node: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -183,6 +187,8 @@ def design_points(grid: GridSpec, aux_values: List[str]) -> List[RunSpec]:
                 pts = [pts[i] for i in sorted(rng.choice(len(pts), size=n, replace=False))]
     seen, out = set(), []
     for p in pts:
+        if p.get("aux") == "none":                      # no u -> no context node to add
+            p = {**p, "u_node": False}
         rs = RunSpec(**p)
         if rs not in seen:
             seen.add(rs)
@@ -192,6 +198,9 @@ def design_points(grid: GridSpec, aux_values: List[str]) -> List[RunSpec]:
 
 def run_id(dataset_id: str, rs: RunSpec, grid: GridSpec) -> str:
     """Deterministic 12-hex id of a (dataset, configuration) pair."""
-    payload = dict(dataset=dataset_id, spec=rs.to_dict(), preset=grid.presets()[rs.ivae],
+    spec = rs.to_dict()
+    if not spec.get("u_node"):                          # default: ids identical to those of older grids
+        spec.pop("u_node", None)
+    payload = dict(dataset=dataset_id, spec=spec, preset=grid.presets()[rs.ivae],
                    probe=grid.probe if (rs.latent_dim.startswith(("elbo", "active")) or rs.aux.endswith(":elbo")) else None)
     return hashlib.sha1(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12]

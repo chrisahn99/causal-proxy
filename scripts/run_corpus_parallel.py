@@ -39,15 +39,18 @@ def main():
     env = {**os.environ, "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
            "VECLIB_MAXIMUM_THREADS": "1", "PYTHONWARNINGS": "ignore"}
     script = Path(__file__).with_name("run_graph_grid.py")
+    import shutil
+    # `nice` exists on Linux/macOS; on Windows the workers get a below-normal priority class instead
+    prefix = ["nice", "-n", str(a.nice)] if shutil.which("nice") else []
+    popen_kw = {} if prefix or os.name != "nt" else {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS}
     procs = []
     for w in range(a.workers):
         chunk = [str(f) for f in files[w::a.workers]]
         if not chunk:
             continue
-        cmd = ["nice", "-n", str(a.nice), sys.executable, str(script), "--data", *chunk,
-               "--grid", a.grid, "--out", a.out]
+        cmd = [*prefix, sys.executable, str(script), "--data", *chunk, "--grid", a.grid, "--out", a.out]
         log = open(logs / f"worker{w}.log", "a")
-        procs.append(subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT))
+        procs.append(subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, **popen_kw))
         print(f"worker {w}: {len(chunk)} datasets -> {logs / f'worker{w}.log'}")
     codes = [pr.wait() for pr in procs]
     print("exit codes:", codes)
