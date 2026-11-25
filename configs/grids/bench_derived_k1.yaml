@@ -1,0 +1,26 @@
+# Full experiment D: as bench_derived.yaml with k = 1 only (k = 2 lost 0.1-0.3 F1 in the pilot).
+# Benchmark batch (Marcos), experiment D: derived multi-environment data on benchmark DAGs
+# (scripts/make_derived_benchmarks.py). One hidden root whose noise is modulated by the environment.
+# The pipeline in the regime where it is defensible: latents = pure confounders, u modulates them,
+# u as a PC context node, non-linear CI test as well.
+#   u: none (plain VAE) | the true environment | a random label (negative control)
+#   k: 1 (true) | 2 (one too many: also lets us test the latent-independence-given-u signal)
+#   u_node: u added to PC as a context node or not (only for runs with a u)
+# Models per dataset: 3 u x 2 k x 3 seeds = 18; graphs: 18 x 2 tests x (1 or 2 u_node) = 60.
+name: bench_derived_k1
+design: factorial
+seeds: [0, 1, 2]
+aux:
+  - none
+  - col:env
+  - col:batch
+latent_dim:
+  - fixed:1
+ivae: [base]
+pc:
+  alpha: [0.01]
+  indep_test: [fisherz, rcit]
+  use_tiers: [true]
+  max_k: [auto]
+  u_node: [false, true]
+save_latents: true

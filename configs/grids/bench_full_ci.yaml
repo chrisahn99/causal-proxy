@@ -1,0 +1,20 @@
+# Benchmark batch (Marcos): pipeline on full (unmasked) benchmark datasets, two CI tests.
+# Used for the stress tests (P03 wind tunnel, B09 cyclic network). Nothing is masked by us; any hidden
+# factor is one the data already have (e.g. atmospheric pressure drift in P03). u = none (no auxiliary).
+# 2 latent-dimension rules x 3 seeds = 6 trained models; x 2 alphas x 2 tests = 24 graphs per dataset.
+name: bench_full_ci
+design: factorial
+seeds: [0, 1, 2]
+aux:
+  - none
+latent_dim:
+  - fixed:1              # one hidden factor (e.g. the atmosphere in P03)
+  - elbo:1-5             # data-driven k
+ivae: [base]
+pc:
+  alpha: [0.01, 0.05]
+  indep_test: [fisherz, rcit]
+  use_tiers: [true]
+  max_k: [auto]
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true

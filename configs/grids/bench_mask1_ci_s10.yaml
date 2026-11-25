@@ -1,0 +1,20 @@
+# 10-seed version of bench_mask1_ci.yaml (seeds 0-2 are reused: run ids do not depend on the grid name).
+# Benchmark batch (Marcos), experiment C with two CI tests: pipeline on root-masked datasets, 1 hidden node.
+# Same as bench_mask1.yaml plus RCIT (non-linear) for the PC step. Both tests reuse the same trained models.
+# 2 latent-dimension rules x 3 seeds = 6 trained models; x 2 alphas x 2 tests = 24 graphs per dataset.
+name: bench_mask1_ci_s10
+design: factorial
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+aux:
+  - none
+latent_dim:
+  - fixed:1              # = number of masked nodes (oracle k)
+  - elbo:1-5             # data-driven k
+ivae: [base]
+pc:
+  alpha: [0.01, 0.05]
+  indep_test: [fisherz, rcit]
+  use_tiers: [true]
+  max_k: [auto]
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true

@@ -1,0 +1,19 @@
+# 10-seed version of bench_mask2_ci.yaml (seeds 0-2 are reused: run ids do not depend on the grid name).
+# Benchmark batch (Marcos), experiment C with two CI tests: pipeline on root-masked datasets, 2 hidden nodes.
+# Same as bench_mask1_ci.yaml except the oracle latent dimension.
+name: bench_mask2_ci_s10
+design: factorial
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+aux:
+  - none
+latent_dim:
+  - fixed:2              # = number of masked nodes (oracle k)
+  - elbo:1-5             # data-driven k
+ivae: [base]
+pc:
+  alpha: [0.01, 0.05]
+  indep_test: [fisherz, rcit]
+  use_tiers: [true]
+  max_k: [auto]
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true

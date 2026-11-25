@@ -1,0 +1,19 @@
+# Benchmark batch (Marcos): pipeline on full (unmasked) benchmark datasets, Fisher-z only.
+# Same as bench_full_ci.yaml without RCIT (RCIT is slow on 2000-row data and did worse than Fisher-z for
+# naive PC on P03 and B09). 2 latent-dimension rules x 3 seeds x 2 alphas = 12 graphs per dataset.
+name: bench_full
+design: factorial
+seeds: [0, 1, 2]
+aux:
+  - none
+latent_dim:
+  - fixed:1              # one hidden factor (e.g. the atmosphere in P03)
+  - elbo:1-5             # data-driven k
+ivae: [base]
+pc:
+  alpha: [0.01, 0.05]
+  indep_test: [fisherz]
+  use_tiers: [true]
+  max_k: [auto]
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true
