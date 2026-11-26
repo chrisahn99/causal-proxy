@@ -33,7 +33,9 @@
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 
-\newtcolorbox{keybox}[1][]{breakable,colback=accent!5,colframe=accent!70!black,fonttitle=\bfseries,
+\newtcolorbox{keybox}[1][]{colback=accent!5,colframe=accent!70!black,fonttitle=\bfseries,
+  left=5pt,right=5pt,top=4pt,bottom=4pt,boxsep=2pt,title={#1}}
+\newtcolorbox{summarybox}[1][]{breakable,colback=accent!5,colframe=accent!70!black,fonttitle=\bfseries,
   left=5pt,right=5pt,top=4pt,bottom=4pt,boxsep=2pt,title={#1}}
 \newtcolorbox{warnbox}[1][]{colback=warn!4,colframe=warn!70!black,fonttitle=\bfseries,
   left=5pt,right=5pt,top=4pt,bottom=4pt,boxsep=2pt,title={#1}}
