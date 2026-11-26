@@ -184,6 +184,14 @@ def faire_ivae(ds, donnees, tags, u, variante, graine, args):
         {**commun, "methode": "residus",
          **score(pc_seul(residus(ds.observed, latents), args.alpha), ds.truth, ds.pairs)},
     ]
+    if avec_u:
+        # PC sur [u, z, X] : u comme variable de contexte (style CD-NOD), recommande par la
+        # revue de Chris (les latents sont dependants entre eux a travers u)
+        U_ctx = u_en_colonnes(donnees, u).iloc[:, 1:].reset_index(drop=True)
+        avant = pd.concat([U_ctx, latents], axis=1)
+        adj_u = pc_avec_tiers(ds.observed, avant, args.alpha)
+        lignes.append({**commun, "methode": "augmente_u",
+                       **score(adj_u.loc[observees, observees], ds.truth, ds.pairs)})
     if confusion_non_lineaire(ds, args):
         r = residus_nl(ds.observed, latents, graine)
         lignes.append({**commun, "methode": "residus_nl", "r2_latents": part_expliquee(ds.observed, r),

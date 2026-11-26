@@ -83,7 +83,8 @@ def confounding_term(H, B, j, confounding, rng, width=16):
     return g * linear.std()
 
 
-def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng, confounding="linear"):
+def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng, confounding="linear",
+             observed_root=False):
     names = list(adj.columns)
     p = len(names)
     A = adj.to_numpy() != 0
@@ -112,18 +113,32 @@ def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng, c
         raise ValueError(f"unknown regime {regime}")
     H = mu[env] + sd[env] * rng.standard_normal((n_samples, n_hidden))
 
+    # Optional observed root inside the system (Kim et al.'s "internal auxiliary"):
+    # a 5-level variable that shifts every hidden factor AND three observed variables directly.
+    direct = np.zeros((n_samples, p))
+    root, root_children = None, []
+    if observed_root:
+        root = rng.integers(5, size=n_samples)
+        H = H + rng.uniform(-1.5, 1.5, (5, n_hidden))[root]
+        idx = rng.choice(p, size=3, replace=False)
+        direct[:, idx] = rng.uniform(-1.5, 1.5, (5, 3))[root]
+        root_children = [names[i] for i in sorted(idx)]
+
     f = np.tanh if mechanism == "tanh" else (lambda v: v)
     X = np.zeros((n_samples, p))
     for j in topological_order(adj):
         parents = np.flatnonzero(A[:, j])
         signal = f(X[:, parents]) @ W[parents, j] if len(parents) else 0.0
-        X[:, j] = signal + confounding_term(H, B, j, confounding, rng) + rng.standard_normal(n_samples)
+        X[:, j] = (signal + confounding_term(H, B, j, confounding, rng) + direct[:, j]
+                   + rng.standard_normal(n_samples))
         X[:, j] = (X[:, j] - X[:, j].mean()) / X[:, j].std()  # keep scales comparable along chains
 
     data = pd.DataFrame(X, columns=names)
     data["env"] = [f"e{e}" for e in env]
+    if observed_root:
+        data["u_racine"] = [f"r{r}" for r in root]
     hidden = pd.DataFrame(H, columns=[f"H{k + 1}" for k in range(n_hidden)])
-    return data, hidden, children, env
+    return data, hidden, children, env, root_children
 
 
 def add_decoys(data, env, n_envs, children, hidden, rng):
@@ -133,6 +148,8 @@ def add_decoys(data, env, n_envs, children, hidden, rng):
     random_group : random labels, independent of H (useless)
     x_proxy      : quintiles of an observed child of H1 (caused by x: violates the iVAE model)
     h_enfant     : quintiles of a noisy child of H1 alone, not caused by x (x indep. u given H)
+    u_collision  : quintiles of a noisy child of H1 AND H2 (collider: conditioning on it
+                   makes the hidden factors dependent, which violates the factorized prior)
     """
     data["env_coarse"] = np.where(env < max(n_envs // 2, 1), "g0", "g1")
     data["random_group"] = [f"r{r}" for r in rng.integers(n_envs, size=len(data))]
@@ -141,6 +158,10 @@ def add_decoys(data, env, n_envs, children, hidden, rng):
     h1 = hidden.iloc[:, 0].to_numpy()
     enfant = h1 + 0.5 * h1.std() * rng.standard_normal(len(h1))
     data["h_enfant"] = pd.qcut(enfant, 5, labels=[f"h{q}" for q in range(5)]).astype(str)
+    if hidden.shape[1] >= 2:
+        somme = hidden.iloc[:, 0].to_numpy() + hidden.iloc[:, 1].to_numpy()
+        somme = somme + 0.5 * somme.std() * rng.standard_normal(len(somme))
+        data["u_collision"] = pd.qcut(somme, 5, labels=[f"c{q}" for q in range(5)]).astype(str)
     return proxy_source
 
 
@@ -176,6 +197,8 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no-dag", action="store_true",
                         help="no edges between observed variables (only H -> x): diagnostic run")
+    parser.add_argument("--observed-root", action="store_true",
+                        help="add u_racine, an observed root that shifts the hidden factors and 3 observed variables")
     parser.add_argument("--no-decoys", action="store_true",
                         help="only the true u (env), no decoy u-candidates")
     args = parser.parse_args()
@@ -205,15 +228,21 @@ def main():
             # only the role of u changes, so results are comparable across regimes.
             structure_seed = args.seed * 100003 + g_idx * 1009 + rep
             rng = np.random.default_rng([structure_seed, args.n_hidden, fanout])
-            data, hidden, children, env = simulate(adj, args.n_samples, args.n_hidden, fanout,
-                                                   n_envs, regime, mechanism, rng, confounding)
+            data, hidden, children, env, root_children = simulate(
+                adj, args.n_samples, args.n_hidden, fanout, n_envs, regime, mechanism, rng,
+                confounding, args.observed_root)
             aux_candidates = ["env"]
             proxy_source = None
             if not args.no_decoys:
                 proxy_source = add_decoys(data, env, n_envs, children, hidden, rng)
                 aux_candidates += ["env_coarse", "random_group", "x_proxy", "h_enfant"]
+                if "u_collision" in data:
+                    aux_candidates.append("u_collision")
+            if args.observed_root:
+                aux_candidates.append("u_racine")
             name = (f"{graph}__env{n_envs}_{regime}_{mechanism}_f{fanout}"
                     f"{'_hnl' if confounding == 'nonlinear' else ''}"
+                    f"{'_ur' if args.observed_root else ''}"
                     f"{'_nodag' if args.no_dag else ''}_r{rep}")
             target = out / name
             target.mkdir(parents=True, exist_ok=True)
@@ -228,6 +257,7 @@ def main():
                 "n_envs": n_envs,
                 "mechanism": mechanism,
                 "confounding": confounding,
+                "observed_root_children": root_children,
                 "fanout": fanout,
                 "fanout_frac": round(fanout / p, 3),
                 "replicate": rep,
