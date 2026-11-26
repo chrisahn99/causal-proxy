@@ -1,0 +1,182 @@
+"""
+Conditional-independence tests that **always condition on a latent block**.
+
+``CITester.test_pair(i, j, S)`` returns the p-value of
+
+    X_i ⫫ X_j | X_S, ẑ_(i,j) [, u]
+
+where ``ẑ_(i,j) = provider.get(provider.pair_key(i, j))`` is the block chosen by the proxy (the same
+block for every pair, except for leave-pair-out encoders). ``test_latent(l, j, S)`` tests the
+footprint edge ẑ_l -- X_j given X_S and the other latents of the block that excludes X_j.
+
+Methods (``method``)
+    ``fisherz``  partial correlation, Fisher z-transform. Exact for linear-Gaussian data; invariant
+                 only to *affine* re-mixing of ẑ. Uses one covariance matrix per block (fast).
+    ``gcm``      Generalised Covariance Measure (Shah & Peters 2020): regress X_i and X_j on the
+                 conditioning set, test whether the product of residuals has mean zero.
+                 ``regressor="rff"`` (random Fourier features + ridge, non-linear) or ``"linear"``.
+    ``kci``      kernel CI test (Zhang et al. 2011) from causal-learn. Slow: keep ``max_samples``
+                 around 500-1000.
+
+Add a method by writing a function ``(x, y, W) -> p-value`` and registering it in ``_NONPAR``.
+"""
+
+from __future__ import annotations
+
+from typing import Callable, Dict, List, Optional, Sequence
+
+import numpy as np
+from scipy.stats import norm
+
+METHODS = ("fisherz", "gcm", "kci")
+
+
+# ----------------------------------------------------------------------------
+# non-parametric tests on raw arrays
+# ----------------------------------------------------------------------------
+def _rff_features(W: np.ndarray, n_features: int, rng: np.random.Generator) -> np.ndarray:
+    Ws = (W - W.mean(0)) / (W.std(0) + 1e-12)
+    gamma = 1.0 / max(W.shape[1], 1)
+    Om = rng.normal(0, np.sqrt(2 * gamma), (W.shape[1], n_features))
+    b = rng.uniform(0, 2 * np.pi, n_features)
+    return np.column_stack([Ws, np.sqrt(2.0 / n_features) * np.cos(Ws @ Om + b)])
+
+
+def residualize(y: np.ndarray, W: np.ndarray, regressor: str = "rff", n_features: int = 200,
+                ridge: float = 1e-3, seed: int = 0) -> np.ndarray:
+    """Residual of ``y`` after regressing it on ``W`` (``linear`` OLS or ``rff`` ridge)."""
+    y = y - y.mean()
+    if W.shape[1] == 0:
+        return y
+    if regressor == "linear":
+        F = np.column_stack([W, np.ones(len(W))])
+        return y - F @ np.linalg.lstsq(F, y, rcond=None)[0]
+    F = _rff_features(W, n_features, np.random.default_rng(seed))
+    F = F - F.mean(0)
+    G = F.T @ F + ridge * len(F) * np.eye(F.shape[1])
+    return y - F @ np.linalg.solve(G, F.T @ y)
+
+
+def gcm_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, regressor: str = "rff", seed: int = 0) -> float:
+    rx, ry = residualize(x, W, regressor, seed=seed), residualize(y, W, regressor, seed=seed + 1)
+    R = rx * ry
+    sd = R.std()
+    if sd < 1e-12:
+        return 1.0
+    T = np.sqrt(len(R)) * R.mean() / sd
+    return float(2 * (1 - norm.cdf(abs(T))))
+
+
+def kci_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, **_) -> float:
+    from causallearn.utils.KCI.KCI import KCI_CInd, KCI_UInd
+    if W.shape[1] == 0:
+        p, _ = KCI_UInd().compute_pvalue(x[:, None], y[:, None])
+    else:
+        p, _ = KCI_CInd().compute_pvalue(x[:, None], y[:, None], W)
+    return float(p)
+
+
+_NONPAR: Dict[str, Callable] = {"gcm": gcm_pvalue, "kci": kci_pvalue}
+
+
+# ----------------------------------------------------------------------------
+# tester
+# ----------------------------------------------------------------------------
+class CITester:
+    """CI tests over the observed variables X, always conditioning on the proxy block.
+
+    Parameters
+    ----------
+    X : (n, d) observed data
+    provider : :class:`~cei_ivae.proxy.encoders.ProxyProvider` (or None for no proxy)
+    method : ``fisherz`` | ``gcm`` | ``kci``
+    extra : (n, e) optional block always conditioned on as well (e.g. one-hot u)
+    max_samples : sub-sample the rows (recommended for ``kci``)
+    regressor : for ``gcm``: ``rff`` or ``linear``
+    rows : explicit row subset (overrides ``max_samples``; used for N-subsampling diagnostics)
+    """
+
+    def __init__(self, X: np.ndarray, provider=None, method: str = "fisherz", extra: Optional[np.ndarray] = None,
+                 max_samples: Optional[int] = None, seed: int = 0, regressor: str = "rff",
+                 rows: Optional[np.ndarray] = None):
+        if method not in METHODS and method not in _NONPAR:
+            raise ValueError(f"unknown CI test '{method}'")
+        n = len(X)
+        if rows is None:
+            rows = np.arange(n)
+            if max_samples is not None and n > max_samples:
+                rows = np.sort(np.random.default_rng(seed).choice(n, max_samples, replace=False))
+        self.rows = rows
+        self.X = X[rows]
+        self.n, self.d = self.X.shape
+        self.provider, self.method, self.seed, self.regressor = provider, method, seed, regressor
+        self.extra = np.zeros((self.n, 0)) if extra is None else np.asarray(extra, float)[rows]
+        self.n_tests = 0
+        self._cov: Dict[tuple, np.ndarray] = {}
+        if method == "fisherz":
+            Xe = np.column_stack([self.X, self.extra])
+            self._Xe_c = Xe - Xe.mean(0)
+            self._C_xe = self._Xe_c.T @ self._Xe_c / (self.n - 1)
+
+    # -- blocks -----------------------------------------------------------------------------------
+    def block(self, key: tuple) -> np.ndarray:
+        if self.provider is None:
+            return np.zeros((self.n, 0))
+        return self.provider.get(key)[self.rows]
+
+    def _pair_key(self, i, j):
+        return () if self.provider is None else self.provider.pair_key(i, j)
+
+    def _node_key(self, j):
+        return () if self.provider is None else self.provider.node_key(j)
+
+    def _covariance(self, key: tuple) -> np.ndarray:
+        """Covariance of [X, extra, Z_key] (columns in that order)."""
+        C = self._cov.get(key)
+        if C is None:
+            Z = self.block(key)
+            Zc = Z - Z.mean(0)
+            cross = self._Xe_c.T @ Zc / (self.n - 1)
+            C = np.block([[self._C_xe, cross], [cross.T, Zc.T @ Zc / (self.n - 1)]])
+            self._cov[key] = C
+        return C
+
+    def _fisher(self, C: np.ndarray, a: int, b: int, cond: Sequence[int]) -> float:
+        idx = [a, b, *cond]
+        P = np.linalg.pinv(C[np.ix_(idx, idx)])
+        r = -P[0, 1] / np.sqrt(max(P[0, 0] * P[1, 1], 1e-300))
+        r = float(np.clip(r, -0.9999999, 0.9999999))
+        dof = max(self.n - len(cond) - 3, 1)
+        return float(2 * (1 - norm.cdf(abs(np.sqrt(dof) * np.arctanh(r)))))
+
+    # -- public tests -----------------------------------------------------------------------------
+    def test_pair(self, i: int, j: int, S: Sequence[int] = ()) -> float:
+        """p-value of X_i ⫫ X_j | X_S, extra, ẑ_(i,j)."""
+        self.n_tests += 1
+        key = self._pair_key(i, j)
+        if self.method == "fisherz":
+            C = self._covariance(key)
+            e = self.extra.shape[1]
+            cond = list(S) + list(range(self.d, self.d + e)) + list(range(self.d + e, C.shape[0]))
+            return self._fisher(C, i, j, cond)
+        W = np.column_stack([self.X[:, list(S)], self.extra, self.block(key)])
+        return _NONPAR[self.method](self.X[:, i], self.X[:, j], W, regressor=self.regressor, seed=self.seed)
+
+    def test_latent(self, l: int, j: int, S: Sequence[int] = ()) -> float:
+        """p-value of ẑ_l ⫫ X_j | X_S, extra, other latents (block that excludes X_j)."""
+        self.n_tests += 1
+        key = self._node_key(j)
+        if self.method == "fisherz":
+            C = self._covariance(key)
+            e = self.extra.shape[1]
+            k = C.shape[0] - self.d - e
+            zc = [self.d + e + m for m in range(k) if m != l]
+            cond = list(S) + list(range(self.d, self.d + e)) + zc
+            return self._fisher(C, self.d + e + l, j, cond)
+        Z = self.block(key)
+        W = np.column_stack([self.X[:, list(S)], self.extra, np.delete(Z, l, axis=1)])
+        return _NONPAR[self.method](Z[:, l], self.X[:, j], W, regressor=self.regressor, seed=self.seed)
+
+    @property
+    def k(self) -> int:
+        return 0 if self.provider is None else self.provider.k

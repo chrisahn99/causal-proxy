@@ -49,17 +49,30 @@ class Truth:
 
     def __init__(self, npz_path: str | Path):
         f = np.load(npz_path, allow_pickle=False)
-        self.names: List[str] = [str(c) for c in f["observed_names"]]
-        self.hidden_names: List[str] = [str(c) for c in f["hidden_names"]]
-        A, hid = f["A"].astype(int), f["hidden_idx"].astype(int)
+        self._set([str(c) for c in f["observed_names"]], [str(c) for c in f["hidden_names"]],
+                  f["A"], f["hidden_idx"], f["D"], f["B"], f["mag"], f["H"], f["env"],
+                  json.loads(str(f["config"])))
+
+    @classmethod
+    def from_dataset(cls, ds) -> "Truth":
+        """Truth of an in-memory :class:`~cei_ivae.synthetic.scm.SyntheticDataset` (nothing on disk)."""
+        t = object.__new__(cls)
+        t._set(list(ds.observed_names), list(ds.hidden_names), ds.A, ds.hidden_idx, ds.D, ds.B, ds.mag,
+               ds.H, ds.env, ds.config.to_dict())
+        return t
+
+    def _set(self, names, hidden_names, A, hid, D, B, mag, H, env, config):
+        self.names: List[str] = list(names)
+        self.hidden_names: List[str] = list(hidden_names)
+        A, hid = np.asarray(A).astype(int), np.asarray(hid).astype(int)
         p = len(self.names)
         self.A, self.hidden_idx = A, hid
         self.dag = A[:p, :p]                       # observed nodes come first in A
-        self.D, self.B, self.mag = f["D"].astype(int), f["B"].astype(int), f["mag"].astype(int)
-        self.H, self.env = f["H"], f["env"]
+        self.D, self.B, self.mag = np.asarray(D).astype(int), np.asarray(B).astype(int), np.asarray(mag).astype(int)
+        self.H, self.env = np.asarray(H), np.asarray(env)
         R = hidden_reach(A, hid)
         self.hidden_children = R[np.ix_(hid, np.arange(p))]       # (K, p): observed nodes each H reaches
-        self.config = json.loads(str(f["config"]))
+        self.config = config
         self._finish()
 
     def _finish(self):

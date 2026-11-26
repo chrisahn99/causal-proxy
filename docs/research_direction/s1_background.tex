@@ -1,0 +1,180 @@
+\section{Background: what you need to know}
+\label{sec:background}
+
+This section gives the minimum background to follow the rest of the document. The literature report
+(\emph{Learned Confounder Proxies Need More Than Identifiability}, version 2) covers the literature in depth and gives the references.
+
+\subsection{Causal graphs, PC and conditional independence}
+
+A causal graph is a DAG over variables: $X_a\to X_b$ means that $X_a$ is a direct cause of $X_b$. Under the
+usual \emph{Markov} and \emph{faithfulness} assumptions, the graph and the data's conditional independences
+determine each other. Two variables are \emph{adjacent} if and only if no set of other variables makes
+them conditionally independent.
+
+\textbf{PC} turns this into an algorithm. It starts from the complete graph. For every pair $(X_i,X_j)$ it
+looks for a conditioning set $S$ of neighbours with $X_i\ci X_j\mid X_S$. For this it uses a
+\emph{conditional-independence (CI) test} at level $\alpha$, for example the Fisher-$z$ test of partial
+correlation. If it finds such an $S$, it removes the edge and records $S$ as the \emph{separating set}. It then orients
+v-structures $X_i\to X_k\leftarrow X_j$ (when $X_k$ is not in the separating set of $X_i,X_j$) and propagates
+orientations with Meek's rules. The output is a CPDAG, in which some edges stay undirected.
+
+\textbf{Tiers} are background knowledge. Nodes in an earlier tier can cause nodes in a later tier, never the
+reverse. The team's pipeline puts the latents in the first tier: $\zhat\prec X$.
+
+\textbf{Causal sufficiency.} PC is correct only if there are \emph{no hidden common causes}. FCI drops this
+assumption. It outputs a PAG, in which a bidirected mark $X_i\leftrightarrow X_j$ says ``confounded''.
+
+\subsection{Hidden confounders create spurious edges}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  % panel a
+  \begin{scope}
+    \node[hid] (h) at (1.2,1.3) {$H$};
+    \node[obs] (a) at (0,0) {$X_a$};
+    \node[obs] (b) at (2.4,0) {$X_b$};
+    \draw[edge,hidc] (h) -- (a); \draw[edge,hidc] (h) -- (b);
+    \draw[spur] (a) -- (b);
+    \node[lbl] at (1.2,-0.8) {(a) PC on $X$: $X_a\nci X_b$\\ for every $S\subseteq X$ $\Rightarrow$ \textcolor{warn}{spurious edge}};
+  \end{scope}
+  % panel b
+  \begin{scope}[xshift=5.2cm]
+    \node[hid,cond] (h) at (1.2,1.3) {$H$};
+    \node[obs] (a) at (0,0) {$X_a$};
+    \node[obs] (b) at (2.4,0) {$X_b$};
+    \draw[edge,hidc] (h) -- (a); \draw[edge,hidc] (h) -- (b);
+    \node[lbl] at (1.2,-0.8) {(b) oracle: condition on $H$\\ $X_a\ci X_b\mid H$ $\Rightarrow$ \textcolor{good!70!black}{no edge}};
+  \end{scope}
+  % panel c
+  \begin{scope}[xshift=10.4cm]
+    \node[hid] (h) at (1.2,1.3) {$H$};
+    \node[lat,cond] (z) at (2.9,1.3) {$\zhat$};
+    \node[obs] (a) at (0,0) {$X_a$};
+    \node[obs] (b) at (2.4,0) {$X_b$};
+    \draw[edge,hidc] (h) -- (a); \draw[edge,hidc] (h) -- (b);
+    \draw[->,thick,latc!80!black,dotted] (h) -- (z);
+    \node[lbl] at (1.2,-0.8) {(c) our pipeline: condition on\\ a \emph{learned proxy} $\zhat$ instead};
+  \end{scope}
+\end{tikzpicture}
+\caption{Hidden confounding. Grey dashed circles are hidden variables, orange circles are learned latents, and a double
+border means ``conditioned on''. The whole project is about the gap between (b) and (c).}
+\label{fig:confounding}
+\end{figure}
+
+\subsection{What the iVAE does, and what $u$ is for}
+
+A VAE learns latents $z$ such that $x\approx f(z)$, but these latents are \emph{not identifiable}: many
+rotations of $z$ explain the data equally well. The \textbf{iVAE} (Khemakhem et al., AISTATS 2020) adds an
+\emph{observed} auxiliary variable $u$ and a conditionally factorized prior,
+$p(z\mid u)=\prod_i p(z_i\mid u)$. If $u$ changes the distribution of each latent \emph{diversely enough},
+the latents are identified up to permutation and componentwise transformations. Three facts matter for us:
+\begin{itemize}
+  \item ``Diversely enough'' means at least $km+1$ distinct values of $u$, with $k$ latents and $m$
+  sufficient statistics per latent (so $2k+1$ for a Gaussian whose mean and variance both vary). The
+  natural-parameter changes must also form an invertible matrix.
+  \item Modulating only the \emph{mean} of a Gaussian prior is not identifiable. Modulating the \emph{variance}
+  is identifiable, yet gives \emph{zero} linear correlation between $u$ and $z$. ``More $u$-$z$
+  correlation'' is therefore not the right knob.
+  \item The theory assumes $x=f(z)+\varepsilon$ with independent noise. Edges \emph{between} observed
+  variables violate this. \textbf{No theorem covers recovering $H$ when $X$ has its own causal edges},
+  which is exactly our setting.
+\end{itemize}
+
+\subsection{The augmented pipeline, and two ways of using $\zhat$}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6mm]
+  \node[box,fill=black!4] (d) {data\\ $X$ ($n\times d$), $u$};
+  \node[box,fill=latc!15,right=of d] (e) {iVAE\\ $q(z\mid x,u)$};
+  \node[box,fill=latc!15,right=of e] (z) {latents $\zhat$\\ (posterior mean)};
+  \node[box,fill=accent!8,right=of z] (pc) {PC on $[\zhat,X]$\\ tiers $\zhat\prec X$};
+  \node[box,fill=good!8,right=of pc] (o) {$X$-$X$ graph\\ + footprints $\zhat\to X$};
+  \draw[->,thick] (d) -- (e); \draw[->,thick] (e) -- (z); \draw[->,thick] (z) -- (pc); \draw[->,thick] (pc) -- (o);
+\end{tikzpicture}
+\caption{The team's pipeline. The output is the graph over the observed variables, which should be cleaned of
+confounding edges, plus each latent's footprint, the set of observed variables it touches.}
+\label{fig:pipeline}
+\end{figure}
+
+There are two ways to ``condition on $\zhat$''. The difference turns out to matter a lot:
+\begin{description}[leftmargin=1.2em]
+  \item[Latents as nodes] (\code{pc\_nodes}, the current pipeline). The latents are ordinary nodes of PC. PC
+  conditions on them only when it happens to choose them in a separating set. If an edge $\zhat_l - X_j$ is
+  removed early, $\zhat_l$ is no longer a neighbour and is never conditioned on again.
+  \item[Always conditioning] (\code{pc\_always}, new). \emph{Every} test $X_i\ci X_j\mid X_S$ also
+  conditions on the whole block $\zhat$. In the linear-Gaussian case this is \emph{exactly} ``regress $\zhat$
+  out of $X$, then run PC''. That is the two-stage method of Frot, Nandy and Maathuis (JRSSB 2019), with PCA
+  replaced by an iVAE, and it makes \textbf{PCA removal + PC} the first baseline any reviewer will ask for.
+\end{description}
+Always conditioning is also the only option when each pair needs its \emph{own} block, as with the
+leave-pair-out encoders of Section~\ref{sec:m2}.
+
+\subsection{Where this sits in the literature}
+
+\begin{itemize}
+  \item \textbf{iVAE Section 5.2 is not a validation of our pipeline.} It re-runs NonSENS (Monti et al., UAI
+  2019), a \emph{bivariate}, \emph{confounder-free} method. There the latents are the $d$ disturbances of the
+  variables, and the direction is decided by HSIC tests between $x_i$ and the recovered disturbances $\hat n_j$. It never runs CI tests on
+  $[X,\zhat]$. Its authors say the test-based route cannot be used under confounding. Our latents are
+  $k<d$ proxies for $q$ hidden confounders: a \emph{different estimand}.
+  \item \textbf{No peer-reviewed paper runs PC or FCI on $X$ plus learned confounder proxies with theory.} The one
+  close precedent is a preprint (Bagheri et al., arXiv:2403.05407). This is a real gap, and the weaknesses
+  of the pipeline are exactly what a paper can analyse.
+  \item \textbf{Sounder alternatives exist} for a graph over $X$ with hidden confounders. They are the baselines we must
+  beat or explain:
+  \begin{itemize}
+    \item FCI and its variants, and JCI-FCI or CD-NOD with $u$ as a node;
+    \item spectral ``estimate then adjust'' methods: Frot et al.\ 2019, DeCAMFounder (JRSSB 2023);
+    \item joint deep models: NOCADILAC (ICML 2023);
+    \item RCD and CAM-UV;
+    \item proxy-aware CI tests (Liu et al., ICML 2024).
+  \end{itemize}
+\end{itemize}
+
+\subsection{What the team has already found}
+\label{sec:prior}
+
+Two synthetic studies on the \code{experiments/chris} branch already point to the mechanisms:
+\begin{itemize}
+  \item the generic study: \code{docs/SYNTHETIC\_STUDY.md} and \code{docs/report/synthetic\_findings.pdf};
+  \item an earlier microbiome-inspired study: \code{synthetic\_microbiome/}.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+method (generic study, 160 one-factor-at-a-time datasets) & skeleton F1 & recall & confounded pairs linked\\
+\midrule
+naive PC on $X$ & 0.66 & 0.91 & 0.67\\
+FCI on $X$ & 0.67 & 0.91 & 0.66\\
+\textbf{pipeline} (iVAE, $u$ = environment, $k=3$, latents as nodes) & \textbf{0.55} & \textbf{0.56} & \textbf{0.38}\\
+PC on $[\text{best linear } f(X)\text{ for } H,\ X]$ & 0.63 & 0.77 & 0.54\\
+PC on $[H+\text{noise } (r=0.95),\ X]$ & 0.81 & 0.89 & 0.20\\
+PC on $[H,\ X]$ (oracle) & 0.90 & 0.88 & 0.03\\
+\bottomrule
+\end{tabular}
+\caption{Team results (November 2026). The pipeline beats naive PC on only 23 of 160 datasets.}
+\label{tab:prior}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{The pipeline thins the graph rather than deconfounding it.} It keeps 62\% of the true edges and
+  57\% of the confounded links that naive PC finds. That loss of true edges is a \emph{missed-edge} problem (M2).
+  \item \textbf{Fidelity is not usefulness.} The best \emph{linear function of $X$} for $H$ still does worse than naive PC, while
+  an \emph{independent-noise} proxy of the same fidelity does much better. The problem is that $\zhat$ is a
+  function of $X$, not that it is noisy (M2).
+  \item \textbf{Residual confounding persists.} Even $H$ plus noise at correlation 0.95 leaves about 20\% of
+  confounded pairs linked. The microbiome study found that a proxy needed a correlation of about 0.999 with $H$ to
+  remove it (M1).
+  \item \textbf{How $\zhat$ is used matters.} In the microbiome study, PC that \emph{always} conditions on the true $H$
+  reached F1 0.98, against 0.70 when $H$ enters as ordinary nodes. A first leave-pair-out experiment restored recall
+  to 0.96, but 81 to 87\% of confounded pairs stayed linked. Cross-fitting over rows did not help (F1 +0.004).
+  \item \textbf{$u$ and $k$ are not the levers people expect.} MCC follows how linearly recoverable $H$ is from $X$.
+  $u$ = environment versus no $u$ changes MCC from 0.42 to 0.46 and leaves F1 unchanged. Choosing $k$ by ELBO
+  raises MCC and \emph{lowers} F1.
+\end{itemize}
+These results came from a descriptive sweep. The research direction turns them into hypotheses with signatures,
+explains them, and looks for the regime where a fix works.

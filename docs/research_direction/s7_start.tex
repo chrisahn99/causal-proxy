@@ -1,0 +1,79 @@
+\section{Where to start on each axis}
+\label{sec:start}
+
+These are pointers, not instructions. Each starter config is small on purpose and runs in minutes. It shows that
+the axis is measurable with the tools. Change the grids, add proxies and seeds, and write your own configs.
+\code{configs/proxy/minimal\_experiment.yaml} lists the full design of the first experiment. It is about
+1.2 million jobs, so run slices of it, never the whole.
+
+\begin{rqbox}[RQ1 --- start from \code{configs/proxy/rq1\_residual\_confounding.yaml}]
+\begin{itemize}
+  \item \textbf{What it contains.} $N\in\{1000,5000,20000\}$; noisy oracles at four fixed $\Rsq$; \code{xproj}; an iVAE;
+  two $\alpha$; \code{pc\_always} and \code{pc\_nodes}; and the \code{edge\_growth} diagnostic.
+  \item \textbf{Columns to look at.} \code{spurious\_confounded} and \code{frac\_confounded\_pairs\_linked} against
+  \code{n\_samples}, per \code{r2\_target}; then \code{span\_r2} of the learned proxies.
+  \item \textbf{Knobs you will want.} \code{hidden\_strength} (loadings), \code{hidden\_children}, \code{alpha}, \code{k}
+  below \code{q}, \code{fci\_nodes}.
+  \item \textbf{For the closed form.} Build small linear worlds with \code{make\_dataset}, compute the population
+  partial correlations from the true covariance, and compare them with \code{CITester} p-values.
+\end{itemize}
+\end{rqbox}
+
+\begin{rqbox}[RQ2 --- start from \code{configs/proxy/rq2\_leave\_pair\_out.yaml}]
+\begin{itemize}
+  \item \textbf{What it contains.} \code{xproj}, \code{pca} and \code{ivae}, each with in-sample, cross-fitted and
+  leave-pair-out encoders; $\{2,5,15\}$ children per confounder; linear and \code{mlp} mechanisms.
+  \item \textbf{Columns to look at.} \code{proj\_fn} (missed), \code{proj\_fp} (spurious), \code{leak\_edges}, \code{span\_r2},
+  per \code{encoder} and \code{hidden\_children}.
+  \item \textbf{Knobs you will want.} \code{blocks}, \code{lpo\_exact} versus \code{lpo\_blocks}, the iVAE \code{preset} and
+  \code{training}, \code{model\_seeds}.
+  \item \textbf{Where to experiment.} New encoder variants, such as leave-neighbourhood-out or disjoint feature halves, are a
+  few lines in \code{ProxyProvider.pair\_key} / \code{node\_key}. Orientation accuracy is in \code{proj\_orient\_*}.
+\end{itemize}
+\end{rqbox}
+
+\begin{rqbox}[RQ3 --- start from \code{configs/proxy/rq3\_invariance.yaml}]
+\begin{itemize}
+  \item \textbf{What it contains.} The oracle with \code{rotate} and \code{nonlinear} transforms; a noisy oracle;
+  \code{xproj}, \code{pca}, \code{vae} and \code{ivae}; and both \code{fisherz} and \code{gcm}.
+  \item \textbf{Columns to look at.} \code{proj\_f1} against \code{span\_r2} and against \code{mcc}, by \code{kind}
+  (\code{analysis.matched}); \code{leak\_edges} as a covariate.
+  \item \textbf{Knobs you will want.} \code{mechanism}, \code{modulation}, \code{env\_strength}, \code{n\_envs},
+  \code{hidden\_children}, the iVAE \code{preset} (does a better-trained iVAE move along the same curve?), and
+  \code{ci\_test: kci} on small worlds.
+  \item \textbf{For matching.} The leave-pair-out versions of each kind remove most leakage, which makes the
+  comparison of kinds cleaner.
+\end{itemize}
+\end{rqbox}
+
+\begin{rqbox}[RQ4 --- start from \code{configs/proxy/rq4\_diagnostics.yaml}]
+\begin{itemize}
+  \item \textbf{What it contains.} Varied worlds (pervasiveness, $N$, linear and \code{mlp}, $u$ roles A, B and D), PCA and iVAE
+  proxies at $k\in\{q,q+1\}$, and every diagnostic.
+  \item \textbf{Columns to look at.} \code{gain\_proj\_f1} (from \code{analysis.add\_gain}) against \code{spec\_*},
+  \code{eg\_slope}, \code{copy\_r2\_max}, \code{fact\_*}, \code{ux\_reject\_rate}, \code{heldout\_neg\_elbo}. Use
+  \code{analysis.predictive\_validity(..., group="mechanism")} for transfer.
+  \item \textbf{Signals you will need to build.} The \emph{encoder gap} is a join of in-sample and leave-pair-out rows
+  of the same world. Stability across seeds uses \code{analysis.edge\_stability} on \code{adj/}. Better spectrum nulls go in
+  \code{diagnostics.py}.
+  \item \textbf{Data.} Pull in the \code{runs.csv} of RQ1 to RQ3 for variety. Real data with hidden inputs (Causal
+  Chambers) needs a loader that produces \code{X}, \code{U} and a known graph. That is the first piece of shared code to add
+  when the time comes.
+\end{itemize}
+\end{rqbox}
+
+\subsection*{Things that will bite}
+\begin{itemize}
+  \item \textbf{The \code{fast} iVAE preset is fast, not good.} Check \code{span\_r2} against the linear ceiling
+  \code{desc\_r2\_h\_given\_x} before concluding anything about iVAEs. Switch to \code{preset: base}, or override
+  \code{training}, when it matters.
+  \item \textbf{\code{oracle}, \code{noisy\_oracle} and \code{xproj} use the truth.} They are instruments for understanding,
+  never methods to report as competitors.
+  \item \textbf{Leakage is measured linearly} (\code{leak\_*} uses linear $R^2$), and the residual spectrum regresses
+  linearly. For nonlinear worlds these are lower bounds. Improving them is fair game.
+  \item \textbf{Cross-fitting aligns folds linearly} onto the first fold's coordinates. This is an approximation for
+  nonlinear encoders.
+  \item \textbf{GES is slow} beyond about 30 nodes, and KCI beyond about 1000 rows: use \code{max\_samples}, \code{timeout} and
+  small worlds.
+  \item \textbf{Seeds.} Never conclude from one data seed. Neural proxies also need several \code{model\_seeds}.
+\end{itemize}

@@ -1,0 +1,230 @@
+\section{Research plan: four axes, one per person}
+\label{sec:plan}
+
+The work is divided along the four research questions. Each person owns one axis, works on their own branch, and is
+responsible for its answer. The axes are meant to \emph{meet}: RQ1 and RQ2 isolate the two mechanisms, RQ3
+explains which proxy property matters, and RQ4 turns everything into signals usable on real data.
+
+For each axis, this section gives:
+\begin{itemize}
+  \item the main question;
+  \item why it matters;
+  \item what the theory predicts;
+  \item the \textbf{sub-questions} to attack;
+  \item what a good answer looks like.
+\end{itemize}
+It deliberately does \emph{not} give a to-do list. How to attack each sub-question is your call, and better ideas
+than the ones suggested here are welcome. Section~\ref{sec:start} gives a starting point in the code for each axis.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{lLlp{2.6cm}}
+\toprule
+axis & main question & mechanism & owner \\
+\midrule
+RQ1 & Does the spurious-edge rate rise with $N$ at fixed $\Rsq$? & M1 & \\
+RQ2 & Does the leave-pair-out encoder reduce missed edges? & M2 & \\
+RQ3 & Do iVAE, VAE and PCA proxies at matched $\Rsq$ give matched graphs? & invariance & \\
+RQ4 & Does the residual-confounding spectrum rank-correlate with the gain over naive PC? & diagnostics & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------------------------------------ RQ1
+\subsection{RQ1: residual confounding and sample size}
+
+\begin{rqbox}[RQ1. Does the spurious-edge rate rise with $N$ at fixed $\Rsq$?]
+\textbf{Why it matters.} If it does, residual confounding is a population effect that more data makes
+\emph{worse}, not a small-sample nuisance. Every ``our latents have MCC 0.97, so we are fine'' argument then fails.
+\textbf{Prediction.} Spurious edges between confounded pairs increase with $N$ and decrease with
+$\Rsq$. The Fisher-$z$ detection threshold $\sqrt{N}\,|\operatorname{atanh}\rho_{\rm res}|>z_{\alpha/2}$
+should explain where the transition happens.
+\end{rqbox}
+
+\textbf{Sub-questions}
+\begin{enumerate}[label=1.\arabic*]
+  \item \textbf{Does the effect exist, and does it follow the predicted scaling?} With proxies whose quality is
+  fixed by construction (noisy oracles), how do the spurious edges between confounded pairs move with $N$, the
+  loading strength and $\alpha$? Can one curve explain the transition, using only $\sqrt{N}\,\rho_{\rm res}$?
+  \item \textbf{What is $\rho_{\rm res}$ in closed form?} In the linear-Gaussian case, the residual partial correlation
+  of a confounded pair given $X_S$ and a noisy proxy follows from a Schur complement. How does it depend on
+  $\Rsq$, the loadings and the number of children? This is the seed of the theory in C2.
+  \item \textbf{How good must a proxy be?} For given $N$, $d$ and pervasiveness, what $\Rsq$ is needed to
+  keep spurious confounded edges below a target? Does this explain the ``correlation of 0.999 needed'' observation
+  of the earlier study?
+  \item \textbf{Do learned proxies behave like noisy oracles at the same $\Rsq$?} If an iVAE or the best
+  linear encoder (\code{xproj}) is worse than a noisy oracle of the same quality, something other than M1 is
+  acting. That something is M2, so this links to RQ2 and RQ3.
+  \item \textbf{Is a missing confounder ($k<q$) just the extreme case?} Does dropping a latent behave like
+  $\Rsq\to0$ for that confounder?
+  \item \textbf{Which remedy fits M1?} Candidates are an $\alpha$ that shrinks with $N$, relevance tests
+  ($|\rho|<\delta$), FCI (does it flag the pairs as $\leftrightarrow$ instead of linking them?), and a covariance
+  correction using the posterior variance of the iVAE. Which one restores the oracle behaviour, and at what
+  cost in power?
+\end{enumerate}
+\textbf{A good answer looks like} one figure of spurious edges against $N$ at several fixed $\Rsq$, with
+the predicted threshold overlaid. Add a closed-form or tightly bounded $\rho_{\rm res}$ in the linear-Gaussian case, and a recommendation on
+which remedy to use.
+
+% ------------------------------------------------------------------------------------------------ RQ2
+\subsection{RQ2: leakage and leave-pair-out encoders}
+
+\begin{rqbox}[RQ2. Does the leave-pair-out encoder reduce missed edges?]
+\textbf{Why it matters.} Missed edges, the ``thinning'', are the pipeline's largest loss in our own data. If they come
+from $\zhat$ depending on the tested pair, a leave-pair-out encoder is \emph{the fix}, and the method contribution
+(C4) of the paper.
+\textbf{Prediction.} In-sample and cross-fitted encoders thin the graph alike. Leave-pair-out encoders restore
+true edges. The benefit is largest when each confounder has few children and vanishes with pervasiveness.
+\end{rqbox}
+
+\textbf{Sub-questions}
+\begin{enumerate}[label=2.\arabic*]
+  \item \textbf{How much do ordinary encoders delete true edges, and why?} Separate the encoder's
+  \emph{quality}, how well it captures $H$, from its \emph{leakage}, how much it depends on the tested pair. The best linear
+  encoder \code{xproj} has perfect linear quality, so whatever it still loses is leakage. Does measured
+  leakage predict missed edges?
+  \item \textbf{Does leave-pair-out reduce missed edges, and at what price?} Removing features lowers
+  $\Rsq$, which may raise spurious edges through M1. Where is the trade-off, exact versus block versions, and how many
+  blocks are enough?
+  \item \textbf{Does cross-fitting really not help?} Confirm or refute, with the explanation (rows versus features),
+  across regimes.
+  \item \textbf{How does the benefit depend on pervasiveness?} Vary the children per confounder and $d$.
+  Is there a threshold below which no encoder can work, because $H$ is not recoverable without the pair?
+  \item \textbf{How much leakage survives through descendants?} $\zhat^{(-a,-b)}$ still uses the children of
+  $X_a$, which carry $X_a$'s noise. Is this residual leakage measurable and harmful? Would a
+  ``leave-neighbourhood-out'' encoder, which uses the current skeleton to exclude neighbours, do better?
+  \item \textbf{What happens to orientations and footprints?} Do the tiers in \code{pc\_nodes} force wrong
+  arrowheads that \code{pc\_always} with leave-pair-out avoids? Are footprints from leave-pair-out encoders
+  more accurate?
+  \item \textbf{Is there a sufficient condition?} Can you state and prove, in a simple linear model, that
+  pervasive confounders plus leave-pair-out give asymptotically correct tests? This is the positive half of C2.
+  \item \textbf{Stretch.} Two encoders on disjoint feature blocks give two conditionally independent proxies of
+  $H$, which is what proximal or proxy-aware CI tests (Liu et al.\ 2024) need. Is that bridge usable?
+\end{enumerate}
+\textbf{A good answer looks like} a figure of missed and spurious edges for in-sample, cross-fitted and
+leave-pair-out encoders across pervasiveness, with leakage on the side, and a clear statement of the regime
+where leave-pair-out reaches oracle-like F1, possibly with a proposition.
+
+% ------------------------------------------------------------------------------------------------ RQ3
+\subsection{RQ3: invariance, or what property of the proxy matters}
+
+\begin{rqbox}[RQ3. Do iVAE, VAE and PCA proxies at matched $\Rsq$ give matched graphs?]
+\textbf{Why it matters.} If yes, identifiability, the iVAE's selling point, is irrelevant for the $X$-$X$
+graph. Choosing $u$ and $k$ should then target $\Rsq$, not MCC. That reframes the whole project and
+answers the reviewer's ``why an iVAE at all?''.
+\textbf{Prediction.} Graph quality is a function of $\Rsq$ and leakage, whatever the encoder. Invertible
+re-mixing of a proxy leaves the graph unchanged under exact tests, and under Fisher-$z$ only for affine maps.
+\end{rqbox}
+
+\textbf{Sub-questions}
+\begin{enumerate}[label=3.\arabic*]
+  \item \textbf{Does invariance hold where it should?} Rotate or nonlinearly re-mix the oracle. Is the graph
+  unchanged under Fisher-$z$ for rotations? Does it break under Fisher-$z$ for nonlinear maps, and is it restored
+  by a nonparametric test (GCM, KCI)? Can you write the population statement and its proof?
+  \item \textbf{Which proxy metric predicts graph quality?} Across many proxies and worlds, compare
+  $\Rsq$, MCC (Pearson and Spearman) and $R^2(\zhat\mid H)$ as predictors of F1 and of missed and spurious edges.
+  Which wins, and does leakage add explanatory power?
+  \item \textbf{At matched $\Rsq$ (and leakage), are iVAE, VAE and PCA interchangeable?} Matching is the
+  hard part. Proxies of different kinds rarely land on the same $\Rsq$, and they may differ in leakage too.
+  How do you design a fair comparison: post-hoc bins, regression adjustment, or leave-pair-out versions that
+  remove leakage?
+  \item \textbf{When does the iVAE capture \emph{more} of $H$ than PCA?} Map the regime: nonlinear
+  mechanisms, few children, $u$-modulated confounders, modulation type, $N$. This is where an identifiable model could
+  still earn its place. It is also the bridge to Option 3 of the literature report, ``auxiliary variation substitutes for
+  pervasiveness''.
+  \item \textbf{Which CI test is needed when $\zhat$ is a nonlinear function of $H$?} Quantify the Fisher-$z$ gap
+  under componentwise nonlinear indeterminacy, and the power cost of GCM or KCI.
+  \item \textbf{Consequence for choosing $u$ and $k$.} If $\Rsq$ is the target, which ground-truth-free quantity
+  tracks it? This feeds RQ4 and the follow-up project on selecting $u$.
+\end{enumerate}
+\textbf{A good answer looks like} the invariance proposition with its finite-sample caveat, a figure of graph quality against $\Rsq$ with all proxy kinds
+on the same curve (or a clear explanation of why not), and a map of where iVAE beats PCA at capturing $H$.
+
+% ------------------------------------------------------------------------------------------------ RQ4
+\subsection{RQ4: diagnostics without ground truth}
+
+\begin{rqbox}[RQ4. Does the residual-confounding spectrum rank-correlate with the gain over naive PC?]
+\textbf{Why it matters.} On real data there is no truth. A method paper needs a way to tell users ``augmentation
+helps here'' or ``do not trust it here''. Reviewers ask for \emph{quantified} predictive validity, not a plausible
+signal.
+\textbf{Prediction.} Signals of uncaptured confounding (the residual spectrum, edge growth with $N$) and of leakage
+(the gap between in-sample and leave-pair-out encoders, copy latents) predict the change in F1 over naive PC.
+Representation-quality signals (held-out ELBO, MCC across seeds) do \emph{not}. That is a useful negative calibration.
+\end{rqbox}
+
+\textbf{Sub-questions}
+\begin{enumerate}[label=4.\arabic*]
+  \item \textbf{Which signals carry information about the gain?} The candidates are:
+  \begin{itemize}
+    \item the residual-confounding spectrum (eigenvalues of $X$'s residuals given $\zhat$, against a null);
+    \item edge growth under row subsampling;
+    \item the encoder gap (in-sample versus leave-pair-out graphs);
+    \item copy-latent scores;
+    \item the factorization of $\zhat$ given $u$;
+    \item residual $u$-$X$ dependence;
+    \item held-out ELBO;
+    \item stability across seeds.
+  \end{itemize}
+  Which rank-correlate with the gain, and how strongly (Spearman, AUROC for ``gain $>0$'')?
+  \item \textbf{Is the spectrum well calibrated?} Even without confounding, the residual correlation of a sparse
+  DAG has structure. What is the right null: Marchenko-Pastur, a permutation or bootstrap null, a comparison with
+  naive $X$? Does the spectrum detect a too-small $k$?
+  \item \textbf{Do the signals transfer?} Train or calibrate on one generator family (linear) and test on another
+  (\code{mlp}), on other roles of $u$, other $d$ and $N$. A signal that only works in-family is not a diagnostic.
+  \item \textbf{Do signals combine?} Does a simple model over several signals predict better than the best single
+  one, under leave-one-family-out validation? Beware of overfitting the generator.
+  \item \textbf{Can the signals choose $u$ and $k$?} If a signal predicts the gain, using it to pick $(u,k)$ on
+  held-out folds is the natural next step. Does it pick well? This is the bridge to Option 2 of the literature report.
+  \item \textbf{Real data.} Which real system with \emph{known} hidden factors can validate the sign of the
+  prediction? The Causal Chambers (Gamella et al.\ 2025) let you hide control inputs to create real confounders with
+  ground truth. This is the transfer step of the paper.
+\end{enumerate}
+\textbf{A good answer looks like} a table of signals by predictive validity (in-family and out-of-family) with
+confidence intervals, a reliability-style plot for the best signal, and a short list of signals that look plausible but fail.
+
+\paragraph{Note.} RQ4 needs \emph{variety}: worlds where augmentation sometimes helps and sometimes hurts. It
+can and should reuse the runs of RQ1 to RQ3. Results directories are plain CSV files, so share them.
+
+% ------------------------------------------------------------------------------------------------ joint
+\subsection{Shared threads}
+\label{sec:theory}
+
+\paragraph{Theory (C2, C3).} The theory is distributed:
+\begin{itemize}
+  \item RQ1 provides $\rho_{\rm res}$ in the linear-Gaussian case;
+  \item RQ2 provides the counterexamples (collider opening, explaining away, copy latents) and the sufficient condition;
+  \item RQ3 provides the invariance proposition.
+\end{itemize}
+Assembled, they give the structure-learning version of the deconfounder critique. A conjecture worth testing
+in the linear-Gaussian case: if $\varepsilon$ bounds $E\|\zhat-h(H)\|^2$ for an invertible $h$, and
+$\delta_{ij}$ measures the sensitivity of $\zhat$ to $(X_i,X_j)$, then
+\[
+\left|\rho(X_i,X_j\mid\zhat)-\rho(X_i,X_j\mid H)\right| = O\!\left(\sqrt{\varepsilon}+\delta_{ij}\right),
+\]
+so Fisher-$z$ errs once $N(\sqrt{\varepsilon}+\delta_{ij})^2$ exceeds its critical value. This conjecture is from the literature report, not from a published source.
+It unifies M1 (through $\varepsilon$) and M2 (through $\delta_{ij}$).
+
+\paragraph{Conventions everyone keeps.}
+\begin{itemize}
+  \item \textbf{Same metrics.} $X$-$X$ graph metrics against the latent projection, with spurious edges split into
+  confounded and other, and footprint metrics kept separate.
+  \item \textbf{Same baselines.} Every sweep includes \code{kind: none} so that gains can be computed.
+  \item \textbf{Separate seeds} for data and for models. Report variation across seeds: seed effects are first-order.
+  \item \textbf{Sortability.} Standardized variables are already the default. Check that a simple sortability
+  baseline cannot explain a result before claiming it (Reisach et al.).
+  \item \textbf{Shared code goes through merge requests to \code{main}}. This covers changes to \code{src/cei\_ivae/proxy/}
+  such as metrics, defaults, the generator and new kinds, and each change comes with a test. Experiment configs,
+  notebooks and analysis scripts live on your branch.
+\end{itemize}
+
+\paragraph{Indicative phases.}
+\begin{description}[leftmargin=1.2em,itemsep=1pt]
+  \item[Week 1] Everyone runs the smoke test and their starter config, reads Sections~\ref{sec:mechanisms}
+  to~\ref{sec:contrib} and the papers listed for their axis, and presents in five minutes what they think their
+  axis will find.
+  \item[Weeks 2--3] First answers to the core sub-question of each axis (1.1, 2.1--2.2, 3.1--3.2, 4.1), with
+  the minimal-experiment slices. Joint meeting: do the answers fit together?
+  \item[Weeks 4--6] Depth: theory pieces, remedies and fixes, transfer. RQ4 pulls in the runs of the others.
+  \item[Weeks 7--8] Integration: one shared figure set, the fix evaluated with the diagnostics, a real-data plan,
+  and a paper outline.
+\end{description}

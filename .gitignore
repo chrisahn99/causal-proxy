@@ -58,3 +58,12 @@ synthetic_microbiome/docs/report/*.fls
 synthetic_microbiome/docs/report/*.fdb_latexmk
 synthetic_microbiome/docs/report/*.synctex.gz
 synthetic_microbiome/docs/report/*.toc
+
+# Research-direction document: LaTeX build artifacts (the compiled PDF is versioned)
+docs/research_direction/*.aux
+docs/research_direction/*.log
+docs/research_direction/*.out
+docs/research_direction/*.fls
+docs/research_direction/*.fdb_latexmk
+docs/research_direction/*.synctex.gz
+docs/research_direction/*.toc

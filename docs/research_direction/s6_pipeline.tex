@@ -1,0 +1,189 @@
+\section{The pipeline: how to run experiments}
+\label{sec:pipeline}
+
+All tools live in the package \code{cei\_ivae.proxy} (directory \code{src/cei\_ivae/proxy/}). The full reference,
+with every option and output column, is \code{docs/PROXY\_STUDY.md}. This section is the guided tour.
+
+\subsection{Setup and first run}
+
+\begin{lstlisting}
+git checkout main && git pull            # after the scaffolding merge request is merged
+git checkout <your-RQ-branch>
+pip install -e ".[dev]"                   # once (environment: docs/INSTALL.md)
+pytest -q tests/test_proxy.py             # ~5 s, must pass
+
+python scripts/proxy_sweep.py --config configs/proxy/smoke.yaml --workers 4
+python scripts/proxy_summary.py --out results/proxy/smoke
+\end{lstlisting}
+
+\subsection{What one run does}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[box,fill=black!4,text width=3.2cm] (w) {\textbf{world}\\ \code{make\_dataset}\\[2pt]
+    \footnotesize $X$, $u$, truth ($H$, DAG, confounded pairs)};
+  \node[box,fill=latc!15,text width=3.4cm,right=of w] (p) {\textbf{proxy} $\zhat$\\ \code{build\_proxy}\\[2pt]
+    \footnotesize kind $\times$ encoder $\times$ $k$ $\times$ transform};
+  \node[box,fill=accent!8,text width=3.4cm,right=of p] (l) {\textbf{learner}\\ \code{pc\_always}, \code{pc\_nodes}, \code{fci\_nodes}, \code{ges\_nodes}\\[2pt]
+    \footnotesize CI test $\times$ $\alpha$ $\times$ $u$-conditioning};
+  \node[box,fill=good!8,text width=3.0cm,right=of l] (s) {\textbf{scores}\\[2pt] \footnotesize missed / spurious edges, footprints, $\Rsq$, MCC, leakage, diagnostics};
+  \draw[->,thick] (w) -- (p); \draw[->,thick] (p) -- (l); \draw[->,thick] (l) -- (s);
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror}] ($(w.south west)+(0,-0.2)$) -- ($(p.south east)+(0,-0.2)$)
+    node[midway,below=6pt,font=\footnotesize]{one \textbf{job} = (world, proxy, model seed): built once};
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror}] ($(l.south west)+(0,-0.2)$) -- ($(s.south east)+(0,-0.2)$)
+    node[midway,below=6pt,font=\footnotesize]{one \textbf{row} of \code{runs.csv} per learner run};
+\end{tikzpicture}
+\end{figure}
+
+\begin{description}[leftmargin=1.2em]
+  \item[World.] The world has $q$ hidden root confounders, independent given $u$, and a sparse DAG over the $d$
+  observed variables. Each confounder has \code{hidden\_children} observed children, which sets pervasiveness. The mechanisms are
+  \code{linear}, \code{additive} or \code{mlp}. $u$ has a causal role (\code{u\_role}, Figure~\ref{fig:uroles}) and
+  a modulation type (\code{variance}, \code{mean} or \code{both}).
+  \item[Proxy.] The proxy answers one question for the CI tests: \emph{which block $\zhat$ does the test of
+  $(X_i,X_j)$ condition on?} The kinds are:
+  \begin{itemize}
+    \item \code{none}: naive discovery;
+    \item \code{oracle}: $H$;
+    \item \code{noisy\_oracle}: $H$ plus independent noise at a chosen $\Rsq$, which isolates M1;
+    \item \code{xproj}: the best linear function of $X$ for $H$, a perfect linear encoder, which isolates M2;
+    \item \code{pca}, \code{vae} and \code{ivae}.
+  \end{itemize}
+  The encoders are \code{insample}, \code{crossfit} (over rows), \code{lpo\_blocks} (leave-pair-out over feature blocks) and
+  \code{lpo\_exact} (one encoder per pair; cheap for linear kinds). The transforms \code{rotate} and \code{nonlinear} re-mix $\zhat$
+  invertibly (RQ3). $k$ can be written relative to the truth: \code{q}, \code{q-1}, \code{q+2}.
+  \item[Learner.] \code{pc\_always} conditions every test on the block and is the only learner that accepts
+  pair-specific blocks. \code{pc\_nodes} is the current pipeline. \code{fci\_nodes} and \code{ges\_nodes} are FCI and GES
+  on $[\zhat,X]$. The CI tests are \code{fisherz}, \code{gcm} (regression-based, nonlinear) and \code{kci}.
+  \item[Scores.] The scores are $X$-$X$ graph metrics against the truth, footprint metrics, proxy quality
+  ($\Rsq$ = \code{span\_r2}, MCC, leakage) and the ground-truth-free diagnostics.
+\end{description}
+
+\subsection{Describing a sweep}
+
+A sweep is one YAML file. Every list is expanded, so the sweep is the cartesian product.
+
+\begin{lstlisting}
+name: my_sweep                  # outputs go to results/proxy/my_sweep
+data:
+  grid:                         # worlds: every combination of these values
+    n_samples: [1000, 5000, 20000]
+    hidden_children: [2, 5]
+  fixed: {n_observed: 10, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A}
+  seeds: 5                      # data seeds 0..4 (new graph and data each time)
+proxies:                        # list-valued fields are expanded too
+  - {kind: none}                # always include: it is the baseline of every "gain"
+  - {kind: noisy_oracle, r2: [0.9, 0.99]}
+  - {kind: ivae, k: [q, q+1], encoder: [insample, lpo_blocks], blocks: 5}
+model_seeds: 3                  # encoder seeds (deterministic proxies run once)
+discovery:
+  learner: [pc_always, pc_nodes]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [false]
+  max_k: 3                      # max conditioning-set size (besides the block)
+diagnostics: [spectrum, copy, factorization, ux, elbo, leakage]   # + edge_growth (costly)
+\end{lstlisting}
+
+Incompatible combinations are skipped. For example, the node learners cannot use a leave-pair-out proxy, which has a different block per
+pair, and GES ignores the CI test. Worlds with more children per confounder than observed variables are dropped.
+
+\subsection{Running}
+
+\begin{lstlisting}
+python scripts/proxy_sweep.py --config CONFIG --dry-run               # count jobs (by proxy kind / encoder)
+python scripts/proxy_sweep.py --config CONFIG --workers 8             # run; relaunch to resume
+python scripts/proxy_sweep.py --config CONFIG --workers 8 --limit 10  # the 10 costliest jobs only
+python scripts/proxy_sweep.py --config CONFIG --match "_ivae_"        # only jobs whose id matches
+python scripts/proxy_sweep.py --out results/proxy/NAME --collect      # rebuild runs.csv from parts
+\end{lstlisting}
+
+\begin{itemize}
+  \item \textbf{Resuming.} Finished jobs are never recomputed. You can interrupt a sweep, or enlarge the config and relaunch: only
+  the new jobs run.
+  \item \textbf{Failures.} A failing job writes its traceback to \code{errors/} and the sweep continues.
+  \item \textbf{Speed.} Each worker is one process with one thread, so \code{--workers} should not exceed your cores. Jobs run longest first.
+  \item \textbf{Cluster.} Split with \code{--match}, for example one array task per data seed with \code{--match "\_s3\_"}, writing into the same \code{--out}. Then run \code{--collect}.
+\end{itemize}
+
+\textbf{Measured cost} (Apple M-series laptop, 8 workers, \code{fast} iVAE preset; the full starter sweeps):
+\input{timings.tex}
+
+\subsection{Outputs}
+
+\begin{lstlisting}
+results/proxy/<name>/
+  config.yaml          the expanded config that was run
+  jobs.csv             all jobs of the config
+  parts/<job_id>.csv   one file per finished job (one row per learner run)
+  adj/<job_id>.npz     the estimated X-X graphs, keyed "<learner>|<ci_test>|<alpha>|<cond_u>"
+  errors/              tracebacks of failed jobs
+  runs.csv             everything, one row per learner run
+\end{lstlisting}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{2.6cm}L}
+\toprule
+group & main columns of \code{runs.csv} \\
+\midrule
+world & \code{dataset\_id}, \code{data\_seed}, every world knob, \code{q}, \code{desc\_*} (e.g.\ \code{desc\_r2\_h\_given\_x}: how linearly recoverable $H$ is from $X$; \code{desc\_n\_bidirected}: number of confounded pairs) \\
+proxy & \code{proxy} (label), \code{kind}, \code{k}, \code{encoder}, \code{transform}, \code{r2\_target}, \code{model\_seed}, \code{proxy\_seconds} \\
+proxy quality & \code{span\_r2} $=\Rsq$, \code{span\_r2\_min}, \code{z\_from\_h\_r2}, \code{mcc}, \code{mcc\_spearman}, \code{leak\_edges}, \code{leak\_nonadj} \\
+learner & \code{learner}, \code{ci\_test}, \code{alpha}, \code{condition\_on\_u}, \code{seconds}, \code{timeout} \\
+$X$-$X$ graph & \code{proj\_f1}, \code{proj\_precision}, \code{proj\_recall}, \code{proj\_shd}; \textbf{\code{proj\_fn}} (missed edges); \textbf{\code{proj\_fp}} (spurious edges) $=$ \code{spurious\_confounded} $+$ \code{spurious\_other}; \code{frac\_confounded\_pairs\_linked}; \code{proj\_orient\_*}; \code{mag\_f1} \\
+footprints & \code{fp\_precision}, \code{fp\_recall}, \code{fp\_f1} \\
+diagnostics & \code{spec\_top1}, \code{spec\_n\_spikes}, \code{spec\_excess} (and \code{*\_naive}), \code{copy\_r2\_max}, \code{fact\_abs\_corr}, \code{fact\_reject\_rate}, \code{ux\_reject\_rate}, \code{heldout\_neg\_elbo}, \code{eg\_*} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Analysing}
+
+\begin{lstlisting}
+from cei_ivae.proxy import analysis as A
+df = A.load_runs("results/proxy/my_sweep")
+df = A.add_gain(df, ["proj_f1", "proj_fp", "proj_fn"])   # gain_* vs kind "none", same world/learner/test/alpha
+A.summarize(df, by=["n_samples", "proxy"], metrics=["spurious_confounded", "proj_fn"])
+A.matched(df, match_on="span_r2", groups="kind", metric="proj_f1")       # proxies at matched R2(H|z)
+A.predictive_validity(df[df.kind != "none"], ["spec_excess", "eg_slope"],
+                      target="gain_proj_f1", group="mechanism")           # Spearman + AUROC per family
+A.plot_metric(df, x="n_samples", y="spurious_confounded", hue="proxy", logx=True, learner="pc_always")
+\end{lstlisting}
+From the shell: \code{python scripts/proxy\_summary.py --out DIR --by COLS --metrics COLS [--where QUERY]}.
+
+\subsection{Using the pieces directly}
+
+Every component can be used without a sweep, which helps with prototyping, debugging and theory checks:
+\begin{lstlisting}
+from cei_ivae.proxy import ProxyDataConfig, make_dataset, ProxySpec, build_proxy, CITester, pc_always, x_graph_metrics
+ds   = make_dataset(ProxyDataConfig(n_observed=10, hidden_children=2, n_samples=5000), seed=0)
+prov = build_proxy(ProxySpec(kind="ivae", k="q", encoder="lpo_blocks"), ds.X, ds.U, ds.H, seed=0)
+res  = pc_always(CITester(ds.X, prov, method="fisherz"), alpha=0.01, max_k=3)
+print(x_graph_metrics(ds.truth, res)["proj_fn"], res.footprints)
+Z = prov.get(prov.pair_key(0, 1))      # the block the test of (X1, X2) conditions on
+\end{lstlisting}
+\code{ds.truth} holds the DAG (\code{D}), the confounded pairs (\code{B}), the values $H$ and the true footprints
+(\code{hidden\_children}).
+
+\subsection{Extending}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{3.2cm}P{3.2cm}L}
+\toprule
+to add & file & how \\
+\midrule
+a proxy kind & \code{encoders.py} & add it to \code{KINDS}; implement it in \code{\_fit} (fit on rows, return an encoder) \\
+an encoder variant & \code{encoders.py} & define its keys in \code{pair\_key}, \code{node\_key}, \code{all\_keys} \\
+a CI test & \code{citests.py} & a function \code{(x, y, W) -> p-value}, registered in \code{\_NONPAR} \\
+a diagnostic & \code{diagnostics.py} & a function \code{(X, U, u, provider) -> dict}, registered in \code{DIAGNOSTICS} \\
+a learner & \code{learners.py}, \code{sweep.py} & return a \code{LearnerResult} (graph over $X$, footprints) \\
+a world knob & \code{generator.py} & a field of \code{ProxyDataConfig} (and of \code{synthetic/scm.py} if the SCM changes) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Never change the meaning of an existing column: add a new one. Changes to shared code go through a merge request to
+\code{main}, with a test in \code{tests/test\_proxy.py}.

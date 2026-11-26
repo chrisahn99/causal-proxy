@@ -1,0 +1,27 @@
+# RQ3 starter (invariance, "fidelity is not usefulness"): do iVAE, VAE and PCA proxies at matched
+# R^2(H | z) give matched graphs? The oracle with invertible transforms tests the invariance claim
+# directly (rotate: Fisher-z should not care; nonlinear: Fisher-z should, a non-parametric test
+# should not). ~30-60 min with 8 workers (GCM tests are slower than Fisher-z).
+name: rq3_invariance
+data:
+  grid:
+    n_observed: [10, 30]
+    mechanism: [linear, mlp]
+  fixed: {n_samples: 5000, n_hidden: 3, hidden_children: 5, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle, transform: [none, rotate, nonlinear]}
+  - {kind: noisy_oracle, r2: 0.95, transform: [none, nonlinear]}
+  - {kind: xproj}
+  - {kind: pca, k: q}
+  - {kind: vae, k: q}
+  - {kind: ivae, k: q}
+model_seeds: 2
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz, gcm]
+  alpha: [0.01]
+  max_k: 2
+  max_samples: 1500            # rows used by the non-parametric tests
+diagnostics: [leakage]

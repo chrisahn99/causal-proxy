@@ -1,0 +1,31 @@
+# The full "minimal first experiment" of the research plan (Option 1 of the literature report), written
+# as ONE config for reference. It is the union of what the four RQs need and is far too large to run
+# in one go (use --dry-run to count). Each RQ runs a slice of it: see rq1_..rq4_*.yaml and
+# docs/PROXY_STUDY.md. Copy the blocks you need into your own config.
+name: minimal_experiment
+data:
+  grid:
+    n_observed: [10, 30, 60]            # d
+    hidden_children: [2, 5, 15]         # pervasiveness (combinations with children > d are dropped)
+    mechanism: [linear, mlp]            # linear-Gaussian and non-linear variants
+    u_role: [A, B, C, D, E]             # causal role of u (Section 2.6 of the report)
+    modulation: [variance, mean, both]
+    n_samples: [1000, 5000, 20000]
+  fixed: {n_hidden: 3, noise: gaussian, expected_degree: 2.0, n_envs: 10, env_strength: medium}
+  seeds: 10                             # data seeds
+proxies:
+  - {kind: none}                                    # naive discovery
+  - {kind: oracle}                                  # ceiling
+  - {kind: noisy_oracle, r2: [0.9, 0.95, 0.99]}     # mechanism 1 only (proxy not a function of X)
+  - {kind: xproj, encoder: [insample, crossfit, lpo_exact]}   # perfect linear encoder
+  - {kind: pca, k: [q-1, q, q+1, q+2], encoder: [insample, crossfit, lpo_exact]}
+  - {kind: vae, k: [q-1, q, q+1, q+2], encoder: [insample, crossfit, lpo_blocks]}
+  - {kind: ivae, k: [q-1, q, q+1, q+2], encoder: [insample, crossfit, lpo_blocks], blocks: 5}
+model_seeds: 5
+discovery:
+  learner: [pc_always, pc_nodes, fci_nodes, ges_nodes]
+  ci_test: [fisherz, gcm]
+  alpha: [0.01, 0.001]
+  condition_on_u: [false, true]
+  max_k: 3
+diagnostics: [spectrum, copy, factorization, ux, elbo, leakage, edge_growth]

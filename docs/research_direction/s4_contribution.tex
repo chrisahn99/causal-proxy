@@ -1,0 +1,89 @@
+\section{What we are trying to demonstrate}
+\label{sec:contrib}
+
+\begin{keybox}[The contribution, in claims we can test]
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.6em]
+  \item \textbf{Two mechanisms, separable by their signatures.} Conditioning on a learned proxy
+  $\zhat=g(X,u)$ differs from conditioning on $H$ in both directions. Residual confounding (M1) \emph{grows
+  with $N$} at fixed proxy quality (RQ1). Leakage (M2) \emph{disappears with leave-pair-out encoders} and
+  fades with pervasiveness (RQ2). \hfill\emph{(empirical + proposition)}
+  \item \textbf{The deconfounder critique transfers to structure learning.} We need a proposition with explicit
+  counterexamples: edge deletion through copy latents and explaining away, and edge retention through residual
+  confounding. We also need a sufficient condition for soundness: pervasive confounders and encoders that
+  exclude the tested pair. Ideally the linear-Gaussian case gets a quantitative error bound (Section~\ref{sec:theory}).
+  \hfill\emph{(theory)}
+  \item \textbf{Invariance.} Block CI tests do not need identifiability. At matched $\Rsq$ and leakage,
+  iVAE, VAE and PCA proxies give matched graphs, and the right selection target for $u$ and $k$ is $\Rsq$,
+  not MCC (RQ3). \hfill\emph{(proposition + empirical)}
+  \item \textbf{A fix that follows from the mechanisms.} Leave-pair-out encoders with always-conditioning, plus
+  FCI output or proxy-aware tests, should recover oracle-like behaviour in a characterized regime (RQ2, RQ1).
+  \hfill\emph{(method)}
+  \item \textbf{Ground-truth-free diagnostics with measured predictive validity.} Signals computed without the
+  truth should predict when augmentation beats naive PC. Validity is measured by rank correlation and AUROC, trained on one
+  generator family and tested on another, and finally on real data with known hidden factors (RQ4).
+  \hfill\emph{(evaluation method)}
+\end{enumerate}
+\end{keybox}
+
+\subsection{What is \emph{not} the contribution}
+
+A descriptive grid of failures would rediscover published results. We should \textbf{expect} the
+following and \textbf{not claim} them:
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{LL}
+\toprule
+already shown & reference \\
+\midrule
+CRL methods fail on simple real data & Gamella, Bing and Runge (ICML 2025) \\
+seeds and hyper-parameters dominate & Locatello et al.\ (ICML 2019) \\
+synthetic DAG benchmarks are gameable (var- and $R^2$-sortability) & Reisach et al.\ (NeurIPS 2021, 2023) \\
+discovery is fragile under assumption violations & Montagna et al.\ (NeurIPS 2023) \\
+substitute-confounder adjustment fails without pinpointing & D'Amour; Ogburn et al.; Imai and Jiang; Grimmer et al. \\
+measurement error distorts CI-based discovery & Zhang et al.\ (2018); Yang et al.\ (2022) \\
+determinism breaks constraint-based discovery & Lemeire et al.\ (2012) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+What \emph{is} new is everything specific to \emph{learned} proxies used inside structure learning:
+\begin{itemize}
+  \item the $N$-scaling (M1);
+  \item the encoder-created leakage and its fix (M2);
+  \item the invariance argument;
+  \item diagnostics designed for augmentation, with quantified validity;
+  \item the transfer of the deconfounder debate.
+\end{itemize}
+
+\subsection{Baselines reviewers will ask for}
+
+\begin{itemize}
+  \item PC on $[X,H]$, the oracle ceiling, and PC on $X$, the naive floor.
+  \item \textbf{PCA removal + PC} (Frot et al.), the linear twin of always-conditioning.
+  \item FCI on $X$, and JCI-FCI or PC with $u$ as a context node.
+  \item FCI on $[u,\zhat,X]$ with tiers, the ``sound upgrade'' of our method.
+  \item Later: DeCAMFounder, NOCADILAC, CAM-UV and RCD.
+\end{itemize}
+The scaffolding already provides the oracle, naive PC, PCA in all encoder variants, the best linear encoder,
+FCI and GES with latents as nodes, and conditioning on $u$. The external methods are left for later.
+
+\subsection{Venues}
+
+\begin{description}[leftmargin=1.2em]
+  \item[ICML] needs C1 to C5 and real-data transfer.
+  \item[IJCAI] is realistic with C1, C3, C4 and C5 and a lighter version of C2.
+  \item[CLeaR, UAI or TMLR] are the fallback if the theory stays light: a careful empirical study with a solid diagnostic.
+\end{description}
+Deadlines for 2027 have not been checked.
+
+\begin{warnbox}[Risks to keep in mind]
+\begin{itemize}
+  \item In linear-Gaussian worlds, PCA removal + PC may match the iVAE. We must show the regime where it does not, or
+  say honestly that it does not exist. Candidates are few children per confounder, $u$-modulated confounders and nonlinear effects.
+  \item FCI may match augmented PC in F1, so the target (a deconfounded $X$-$X$ graph \emph{plus} footprints) must be argued.
+  \item The diagnostics may predict only weakly. A clean negative transfer result is still informative if reported honestly.
+  \item Novelty must be re-checked before submission. Read closely Bagheri et al.\ (arXiv:2403.05407) and run a fresh
+  OpenReview search of 2026 venues for ``proxy-augmented PC'' and ``leave-one-out encoder CI test''.
+\end{itemize}
+\end{warnbox}

@@ -15,6 +15,9 @@ One dataset is drawn in five steps (all from one seeded generator):
    noise of the *target* nodes (``env_target``: hidden / observed / all / none) has an
    environment-specific mean and variance (``env_strength``). With ``env_target="hidden"`` and
    hidden roots, this is exactly iVAE's conditionally factorial prior p(z|u).
+   ``env_modulation`` chooses what the environment shifts: ``both`` (mean and variance, the
+   default), ``variance`` only, ``mean`` only, or ``degenerate`` (a large mean shift with almost
+   no within-environment variance, so the targets are nearly a function of the environment).
 3. **Mechanisms.** Nodes are generated in topological order,
    ``x_j = sqrt(1 - nu) * f_j(pa_j) / s_j + sqrt(nu) * eps_j``  (additive-noise mechanisms), with
    ``nu = noise_frac`` the share of noise variance and ``s_j`` the standard deviation of ``f_j``
@@ -49,6 +52,7 @@ from .graphs import (GRAPH_TYPES, MASKINGS, choose_hidden, latent_projection, ma
 MECHANISMS = ("linear", "additive", "mlp", "nonadditive", "pnl")
 NOISES = ("gaussian", "laplace", "student3", "uniform")
 ENV_TARGETS = ("hidden", "observed", "all", "none")
+ENV_MODULATIONS = ("both", "variance", "mean", "degenerate")
 ENV_STRENGTHS = {  # name -> (log-variance range of the noise scale^2, max |mean shift|)
     "none": ((1.0, 1.0), 0.0),
     "weak": ((0.7, 1.4), 0.0),
@@ -77,6 +81,7 @@ class SCMConfig:
     n_envs: int = 10
     env_strength: str = "medium"
     env_target: str = "hidden"
+    env_modulation: str = "both"
     standardize: bool = True
 
     def validate(self) -> None:
@@ -86,6 +91,7 @@ class SCMConfig:
         assert self.noise in NOISES, self.noise
         assert self.env_target in ENV_TARGETS, self.env_target
         assert self.env_strength in ENV_STRENGTHS, self.env_strength
+        assert self.env_modulation in ENV_MODULATIONS, self.env_modulation
         assert 0 < self.noise_frac < 1, "noise_frac must be in (0, 1)"
         assert self.n_hidden >= 0 and self.n_observed >= 2
 
@@ -230,6 +236,13 @@ def generate(config: SCMConfig, seed: int = 0) -> SyntheticDataset:
               "none": np.zeros(d, bool)}[c.env_target]
     log_var = np.where(target[None, :], rng.uniform(np.log(vlo), np.log(vhi), (c.n_envs, d)), 0.0)
     means = np.where(target[None, :], rng.uniform(-mshift, mshift, (c.n_envs, d)), 0.0)
+    if c.env_modulation == "variance":
+        means = np.zeros_like(means)
+    elif c.env_modulation == "mean":
+        log_var = np.zeros_like(log_var)
+    elif c.env_modulation == "degenerate":     # targets ~ function of the environment
+        means = np.where(target[None, :], rng.normal(0, 1, (c.n_envs, d)), 0.0)
+        log_var = np.where(target[None, :], np.full((c.n_envs, d), np.log(0.01)), 0.0)
 
     # 3-4. mechanisms, in topological order ------------------------------------------
     X = np.zeros((c.n_samples, d))
