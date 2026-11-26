@@ -83,8 +83,30 @@ def confounding_term(H, B, j, confounding, rng, width=16):
     return g * linear.std()
 
 
+def choose_children(rng, p, n_hidden, fanout, overlap):
+    """Observed children of each hidden factor.
+
+    overlap None : each factor draws its children independently (historical behaviour).
+    overlap in [0, 1] : H1 draws `fanout` children; every other factor shares
+    round(overlap * fanout) of them with H1 and takes the rest outside H1's children.
+    overlap = 0 gives disjoint groups, overlap = 1 identical groups.
+    """
+    fanout = min(fanout, p)
+    if overlap is None:
+        return [rng.choice(p, size=fanout, replace=False) for _ in range(n_hidden)]
+    first = rng.choice(p, size=fanout, replace=False)
+    others = np.setdiff1d(np.arange(p), first)
+    n_shared = int(round(overlap * fanout))
+    groups = [first]
+    for _ in range(1, n_hidden):
+        shared = rng.choice(first, size=n_shared, replace=False)
+        rest = rng.choice(others, size=min(fanout - n_shared, len(others)), replace=False)
+        groups.append(np.concatenate([shared, rest]))
+    return groups
+
+
 def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng, confounding="linear",
-             observed_root=False):
+             observed_root=False, overlap=None):
     names = list(adj.columns)
     p = len(names)
     A = adj.to_numpy() != 0
@@ -93,8 +115,7 @@ def simulate(adj, n_samples, n_hidden, fanout, n_envs, regime, mechanism, rng, c
     # Each hidden factor acts on `fanout` distinct observed nodes
     B = np.zeros((n_hidden, p))
     children = []
-    for k in range(n_hidden):
-        idx = rng.choice(p, size=min(fanout, p), replace=False)
+    for k, idx in enumerate(choose_children(rng, p, n_hidden, fanout, overlap)):
         B[k, idx] = signed_uniform(rng, 0.8, 1.5, len(idx))
         children.append([names[i] for i in sorted(idx)])
 
@@ -197,6 +218,8 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no-dag", action="store_true",
                         help="no edges between observed variables (only H -> x): diagnostic run")
+    parser.add_argument("--overlaps", type=float, nargs="*", default=None,
+                        help="share of H1's children also affected by the other hidden factors (0 = disjoint, 1 = same)")
     parser.add_argument("--observed-root", action="store_true",
                         help="add u_racine, an observed root that shifts the hidden factors and 3 observed variables")
     parser.add_argument("--no-decoys", action="store_true",
@@ -220,9 +243,10 @@ def main():
         if args.no_dag:
             adj = adj * 0
         p = adj.shape[1]
-        combos = itertools.product(args.confounding, args.fanouts, args.mechanism, args.regimes,
+        overlaps = args.overlaps if args.overlaps else [None]
+        combos = itertools.product(args.confounding, overlaps, args.fanouts, args.mechanism, args.regimes,
                                    args.n_envs, range(args.replicates))
-        for confounding, fanout_arg, mechanism, regime, n_envs, rep in combos:
+        for confounding, overlap, fanout_arg, mechanism, regime, n_envs, rep in combos:
             fanout = int(fanout_arg) if fanout_arg >= 1 else max(2, int(round(fanout_arg * p)))
             # Same hidden structure for every regime / n_envs of a graph replicate:
             # only the role of u changes, so results are comparable across regimes.
@@ -230,7 +254,7 @@ def main():
             rng = np.random.default_rng([structure_seed, args.n_hidden, fanout])
             data, hidden, children, env, root_children = simulate(
                 adj, args.n_samples, args.n_hidden, fanout, n_envs, regime, mechanism, rng,
-                confounding, args.observed_root)
+                confounding, args.observed_root, overlap)
             aux_candidates = ["env"]
             proxy_source = None
             if not args.no_decoys:
@@ -243,6 +267,7 @@ def main():
             name = (f"{graph}__env{n_envs}_{regime}_{mechanism}_f{fanout}"
                     f"{'_hnl' if confounding == 'nonlinear' else ''}"
                     f"{'_ur' if args.observed_root else ''}"
+                    f"{'' if overlap is None else f'_ov{int(round(overlap * 100))}'}"
                     f"{'_nodag' if args.no_dag else ''}_r{rep}")
             target = out / name
             target.mkdir(parents=True, exist_ok=True)
@@ -258,6 +283,8 @@ def main():
                 "mechanism": mechanism,
                 "confounding": confounding,
                 "observed_root_children": root_children,
+                "overlap": overlap,
+                "shared_children": sorted(set(children[0]).intersection(*children[1:])) if len(children) > 1 else [],
                 "fanout": fanout,
                 "fanout_frac": round(fanout / p, 3),
                 "replicate": rep,
