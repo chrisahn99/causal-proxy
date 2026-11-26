@@ -1,0 +1,15 @@
+# Latent-dimension misspecification on the failure-mode corpus (baseline and n_hidden datasets):
+# true k is 1, 2, 3 or 5; the pipeline is forced to k = 1..6 with the oracle u and the data-driven u.
+name: failure_ksweep
+design: factorial
+seeds: [0, 1]
+aux: [col:age_group+diet, top1:hetero]
+latent_dim: [fixed:1, fixed:2, fixed:3, fixed:4, fixed:6]
+ivae: [base]
+pc:
+  alpha: [0.01]
+  indep_test: [fisherz]
+  use_tiers: [true]
+  max_k: [auto]
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true

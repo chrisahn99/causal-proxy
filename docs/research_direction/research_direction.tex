@@ -1,0 +1,90 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,shapes.geometric,decorations.pathreplacing}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+% ---------------------------------------------------------------- colours & macros
+\definecolor{accent}{HTML}{2a78d6}
+\definecolor{warn}{HTML}{c0392b}
+\definecolor{good}{HTML}{1e8449}
+\definecolor{latc}{HTML}{e8a33d}
+\definecolor{hidc}{HTML}{8e8e8e}
+\setlist{itemsep=2pt,topsep=3pt,leftmargin=1.4em}
+\setlist[enumerate]{leftmargin=2.4em}
+\newcommand{\zhat}{\hat z}
+\newcommand{\ci}{\perp\!\!\!\perp}
+\newcommand{\nci}{\not\!\perp\!\!\!\perp}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Rsq}{R^2(H\mid\zhat)}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\newtcolorbox{keybox}[1][]{colback=accent!5,colframe=accent!70!black,fonttitle=\bfseries,
+  left=5pt,right=5pt,top=4pt,bottom=4pt,boxsep=2pt,title={#1}}
+\newtcolorbox{summarybox}[1][]{breakable,colback=accent!5,colframe=accent!70!black,fonttitle=\bfseries,
+  left=5pt,right=5pt,top=4pt,bottom=4pt,boxsep=2pt,title={#1}}
+\newtcolorbox{warnbox}[1][]{colback=warn!4,colframe=warn!70!black,fonttitle=\bfseries,
+  left=5pt,right=5pt,top=4pt,bottom=4pt,boxsep=2pt,title={#1}}
+\newtcolorbox{rqbox}[1][]{colback=good!5,colframe=good!60!black,fonttitle=\bfseries,
+  left=5pt,right=5pt,top=4pt,bottom=4pt,boxsep=2pt,title={#1}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=single,framerule=0.3pt,rulecolor=\color{black!30},backgroundcolor=\color{black!3},
+  xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt,commentstyle=\color{black!55},
+  morecomment=[l]{\#},upquote=true}
+
+% TikZ styles
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  obs/.style={circle,draw,thick,minimum size=8.5mm,inner sep=0pt,font=\small},
+  hid/.style={circle,draw=hidc,dashed,thick,fill=hidc!12,minimum size=8.5mm,inner sep=0pt,font=\small},
+  lat/.style={circle,draw=latc!80!black,thick,fill=latc!25,minimum size=8.5mm,inner sep=0pt,font=\small},
+  cond/.style={double,double distance=1.2pt},
+  edge/.style={->,thick},
+  spur/.style={thick,dashed,warn},
+  gooded/.style={->,thick,good!70!black},
+  box/.style={draw,rounded corners=3pt,thick,align=center,inner sep=5pt,font=\small},
+  lbl/.style={font=\footnotesize,align=center},
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small CEI 2026 --- iVAE team}
+\rhead{\small Research direction: learned confounder proxies}
+\cfoot{\small\thepage}
+
+\title{\textbf{When does conditioning on learned confounder proxies\\ help structure learning?}\\[6pt]
+\large Research direction, research plan and pipeline guide}
+\author{CEI 2026 iVAE team}
+\date{26 November 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\vspace{-6mm}
+
+\input{s0_summary.tex}
+\input{s1_background.tex}
+\input{s2_mechanisms.tex}
+\input{s3_deconfounder.tex}
+\input{s4_contribution.tex}
+\input{s5_plan.tex}
+\input{s6_pipeline.tex}
+\input{s7_start.tex}
+\input{s8_refs.tex}
+
+\end{document}

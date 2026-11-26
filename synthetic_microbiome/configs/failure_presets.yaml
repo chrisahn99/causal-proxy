@@ -1,0 +1,11 @@
+# Does a better-trained / differently-regularised iVAE fix the graph? (oracle u, k = 3; base is in failure_ofat)
+name: failure_presets
+design: factorial
+seeds: [0]
+aux: [col:age_group+diet]
+latent_dim: [fixed:3]
+ivae: [small, large, beta2, fixedvar, meanprior, xl_long]
+ivae_presets:
+  xl_long: {model: {hidden_dim: 256, n_layers: 4}, training: {epochs: 800, lr: 0.001, early_stopping_patience: 80, lr_patience: 25}}
+pc: {alpha: [0.01], indep_test: [fisherz], use_tiers: [true], max_k: [auto]}
+save_latents: true

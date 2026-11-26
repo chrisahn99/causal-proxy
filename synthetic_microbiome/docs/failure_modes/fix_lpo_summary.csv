@@ -1,0 +1,6 @@
+method,n_datasets,skel_f1,skel_precision,skel_recall,frac_confounded_pairs_linked
+sk_naive,24,0.29,0.198,0.706,0.649
+sk_ivae,24,0.203,0.13,0.561,0.507
+sk_ivae_lpo_lin,24,0.249,0.149,1.0,0.913
+sk_ivae_lpo,24,0.257,0.158,0.958,0.868
+sk_oracle,24,0.984,0.975,1.0,0.002

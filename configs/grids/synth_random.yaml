@@ -1,0 +1,10 @@
+# Generic synthetic study, random family: every generator factor drawn at random.
+name: synth_random
+design: factorial
+seeds: [0, 1]
+aux: [none, col:env]
+latent_dim: [elbo:1-6]
+ivae: [base]
+pc: {alpha: [0.01], indep_test: [fisherz], use_tiers: [true], max_k: [auto]}
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true

@@ -1,0 +1,25 @@
+# RQ2 starter (mechanism 2, the proxy is a function of the tested variables): does the leave-pair-out
+# encoder reduce missed edges? Compares in-sample, cross-fitted (rows) and leave-pair-out (features)
+# versions of the same encoders. xproj = a perfect linear encoder, so its rows separate encoder error
+# from leakage. ~30-60 min with 8 workers (the iVAE lpo_blocks jobs train 15 models each).
+name: rq2_leave_pair_out
+data:
+  grid:
+    n_observed: [10, 30]
+    hidden_children: [2, 5, 15]
+    mechanism: [linear, mlp]
+  fixed: {n_samples: 5000, n_hidden: 3, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: xproj, encoder: [insample, crossfit, lpo_exact]}
+  - {kind: pca, k: q, encoder: [insample, crossfit, lpo_exact]}
+  - {kind: ivae, k: q, encoder: [insample, crossfit, lpo_blocks], blocks: 5}
+model_seeds: 1
+discovery:
+  learner: [pc_always, pc_nodes]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage, copy]

@@ -31,7 +31,10 @@ def correlation_matrix(z_true: np.ndarray, z_est: np.ndarray, method: str = "pea
     if method == "pearson":
         cc = np.corrcoef(z_true, z_est, rowvar=False)[:k, k:]
     elif method == "spearman":
-        cc = spearmanr(z_true, z_est)[0][:k, k:]
+        rho = spearmanr(z_true, z_est)[0]
+        if np.ndim(rho) == 0:            # exactly two columns: scipy returns a scalar
+            rho = np.array([[1.0, rho], [rho, 1.0]])
+        cc = rho[:k, k:]
     else:
         raise ValueError("method must be 'pearson' or 'spearman'")
     return np.abs(np.nan_to_num(cc))

@@ -1,0 +1,322 @@
+"""
+Confounder proxies ẑ: what is conditioned on in place of the hidden confounders H.
+
+A proxy is described by a :class:`ProxySpec` and built by :func:`build_proxy` into a
+:class:`ProxyProvider`. The provider answers one question for the CI tests:
+
+    *which latent block ẑ should the test of the pair (X_i, X_j) condition on?*
+
+For ordinary encoders the answer is the same block for every pair. For **leave-pair-out**
+encoders it is a block computed *without* X_i and X_j, which removes the direct dependence of ẑ
+on the tested pair (mechanism 2 of the research plan).
+
+Kinds of proxy (``kind``)
+    ``none``          no proxy (naive discovery on X)
+    ``oracle``        the true H
+    ``noisy_oracle``  H + independent noise with per-component R^2(H_k | ẑ_k) = ``r2``
+                      (a proxy that is *not* a function of X: mechanism 1 only)
+    ``xproj``         best linear function of X for H (a perfect linear encoder; uses the truth)
+    ``pca``           top-k principal components of X
+    ``vae``           plain VAE (non-identifiable control), posterior mean
+    ``ivae``          iVAE with u = the dataset's auxiliary variable, posterior mean
+
+Encoder variants (``encoder``)
+    ``insample``      fit on all rows and all features, encode all rows (the current pipeline)
+    ``crossfit``      K-fold over *rows*: fit on K-1 folds, encode the held-out fold (each fold is
+                      mapped linearly onto the latent coordinates of the first fold's model)
+    ``lpo_blocks``    leave-pair-out over *features*: features are split into ``blocks`` groups;
+                      the test of (X_i, X_j) uses an encoder trained without the group(s) of
+                      X_i and X_j. ``blocks + blocks*(blocks-1)/2`` encoders in total.
+    ``lpo_exact``     exact leave-pair-out: one encoder per pair, without X_i and X_j. Cheap for
+                      linear kinds (pca, xproj); neural kinds need ``allow_expensive: true``.
+
+Transforms (``transform``), applied after encoding, to test invariance claims
+    ``none`` | ``rotate`` (random orthogonal mix) | ``nonlinear`` (invertible componentwise map,
+    then a random invertible mix).
+
+The latent dimension ``k`` is an int or a string relative to the true number of confounders q:
+``"q"``, ``"q-1"``, ``"q+2"``...
+"""
+
+from __future__ import annotations
+
+import itertools
+import zlib
+from collections import OrderedDict
+from dataclasses import asdict, dataclass, field
+from typing import Dict, List, Optional, Tuple, Union
+
+import numpy as np
+
+KINDS = ("none", "oracle", "noisy_oracle", "xproj", "pca", "vae", "ivae")
+ENCODERS = ("insample", "crossfit", "lpo_blocks", "lpo_exact")
+TRANSFORMS = ("none", "rotate", "nonlinear")
+NEURAL = ("vae", "ivae")
+_TRUTH_KINDS = ("oracle", "noisy_oracle", "xproj")
+
+Key = Tuple[int, ...]  # sorted indices of the observed variables the encoder must NOT see
+
+
+@dataclass
+class ProxySpec:
+    """One proxy configuration. Every field can be given as a list in a sweep config."""
+
+    kind: str = "ivae"
+    k: Union[int, str] = "q"
+    encoder: str = "insample"
+    transform: str = "none"
+    r2: float = 0.95                 # noisy_oracle only
+    folds: int = 5                   # crossfit only
+    blocks: int = 5                  # lpo_blocks only
+    preset: str = "fast"             # vae / ivae: training preset (cei_ivae.failure_modes.grid.BUILTIN_PRESETS)
+    model: dict = field(default_factory=dict)      # vae / ivae: IVAEConfig overrides
+    training: dict = field(default_factory=dict)   # vae / ivae: TrainConfig overrides
+    allow_expensive: bool = False
+
+    def validate(self) -> None:
+        assert self.kind in KINDS, f"kind must be one of {KINDS}"
+        assert self.encoder in ENCODERS, f"encoder must be one of {ENCODERS}"
+        assert self.transform in TRANSFORMS, f"transform must be one of {TRANSFORMS}"
+        if self.encoder == "lpo_exact" and self.kind in NEURAL and not self.allow_expensive:
+            raise ValueError("lpo_exact with a neural encoder trains one model per pair; "
+                             "use lpo_blocks, or set allow_expensive: true")
+
+    @property
+    def uses_encoder(self) -> bool:
+        """False for proxies whose encoder variant is meaningless (none, oracle, noisy_oracle)."""
+        return self.kind not in ("none", "oracle", "noisy_oracle")
+
+    @property
+    def stochastic(self) -> bool:
+        """True if the model seed changes the proxy."""
+        return self.kind in NEURAL or self.kind == "noisy_oracle" or self.transform != "none" \
+            or self.encoder in ("crossfit", "lpo_blocks")
+
+    def label(self) -> str:
+        parts = [self.kind]
+        if self.kind == "noisy_oracle":
+            parts.append(f"r2={self.r2}")
+        if self.kind != "none":
+            parts.append(f"k={self.k}")
+        if self.uses_encoder:
+            parts.append(self.encoder)
+        if self.transform != "none":
+            parts.append(self.transform)
+        return "|".join(parts)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def resolve_k(k: Union[int, str], q: int, d: int) -> int:
+    """``3`` -> 3; ``"q"`` -> q; ``"q+2"`` -> q + 2. Clipped to [1, d - 3]."""
+    if isinstance(k, str):
+        s = k.replace(" ", "")
+        if not s.startswith("q"):
+            k = int(s)
+        else:
+            k = q + (int(s[1:]) if len(s) > 1 else 0)
+    return int(min(max(int(k), 1), max(d - 3, 1)))
+
+
+# ----------------------------------------------------------------------------
+# small linear helpers
+# ----------------------------------------------------------------------------
+def _ols_fit(A: np.ndarray, Y: np.ndarray) -> np.ndarray:
+    Ac = np.column_stack([A, np.ones(len(A))])
+    return np.linalg.lstsq(Ac, Y, rcond=None)[0]
+
+
+def _ols_predict(A: np.ndarray, beta: np.ndarray) -> np.ndarray:
+    return np.column_stack([A, np.ones(len(A))]) @ beta
+
+
+def _pca_fit(A: np.ndarray, k: int):
+    mu, sd = A.mean(0), A.std(0) + 1e-12
+    C = np.cov((A - mu) / sd, rowvar=False)
+    w, V = np.linalg.eigh(C)
+    return mu, sd, V[:, ::-1][:, :k]
+
+
+def _pca_apply(A: np.ndarray, fit) -> np.ndarray:
+    mu, sd, V = fit
+    return ((A - mu) / sd) @ V
+
+
+def _folds(n: int, K: int, seed: int) -> np.ndarray:
+    return np.random.default_rng([seed, 31]).permutation(n) % K
+
+
+def _random_orthogonal(k: int, rng: np.random.Generator) -> np.ndarray:
+    Q, R = np.linalg.qr(rng.standard_normal((k, k)))
+    return Q * np.sign(np.diag(R))
+
+
+# ----------------------------------------------------------------------------
+# provider
+# ----------------------------------------------------------------------------
+class ProxyProvider:
+    """Latent blocks ẑ for the CI tests.
+
+    ``get(key)`` returns the (n, k) block computed without the observed variables in ``key``.
+    ``pair_key(i, j)`` / ``node_key(j)`` give the key to use for the test of a pair / of the
+    footprint edge latent -> X_j. For non-leave-pair-out encoders every key is ``()``.
+    """
+
+    def __init__(self, spec: ProxySpec, X: np.ndarray, U: np.ndarray, H: Optional[np.ndarray],
+                 seed: int = 0, cache_size: int = 64):
+        spec.validate()
+        self.spec, self.X, self.U, self.H, self.seed = spec, X, U, H, int(seed)
+        self.n, self.d = X.shape
+        q = 0 if H is None else H.shape[1]
+        if spec.kind == "none":
+            self.k = 0
+        elif spec.kind == "xproj":
+            self.k = q
+        else:
+            self.k = resolve_k(spec.k, q, self.d)
+        if spec.kind in _TRUTH_KINDS and H is None:
+            raise ValueError(f"proxy kind '{spec.kind}' needs the true H")
+        self.encoder = spec.encoder if spec.uses_encoder else "insample"
+        self.pair_dependent = self.encoder in ("lpo_blocks", "lpo_exact")
+        self.info: Dict[str, float] = {}
+        self._val_losses: List[float] = []
+        self._cache: "OrderedDict[Key, np.ndarray]" = OrderedDict()
+        self._cache_size = cache_size
+        rng = np.random.default_rng([self.seed, 101])
+        self._block_of = rng.permutation(self.d) % max(1, min(spec.blocks, self.d))
+        self._Q = _random_orthogonal(self.k, rng) if self.k else None
+        self._M = (self._Q * rng.uniform(0.5, 2.0, self.k)) if self.k else None
+        self._noise = rng.standard_normal((self.n, max(self.k, q))) if spec.kind == "noisy_oracle" else None
+        self._extra = rng.standard_normal((self.n, max(self.k - q, 0))) if spec.kind == "oracle" else None
+        if self.encoder == "lpo_blocks":          # train every block encoder up front
+            for key in self.all_keys():
+                self.get(key)
+        elif self.encoder != "lpo_exact":         # one block for every pair: build it now
+            self.get(())
+
+    # -- keys -------------------------------------------------------------------------------------
+    def pair_key(self, i: int, j: int) -> Key:
+        if self.encoder == "lpo_exact":
+            return tuple(sorted((int(i), int(j))))
+        if self.encoder == "lpo_blocks":
+            bl = {self._block_of[i], self._block_of[j]}
+            return tuple(int(v) for v in np.flatnonzero(np.isin(self._block_of, list(bl))))
+        return ()
+
+    def node_key(self, j: int) -> Key:
+        if self.encoder == "lpo_exact":
+            return (int(j),)
+        if self.encoder == "lpo_blocks":
+            return tuple(int(v) for v in np.flatnonzero(self._block_of == self._block_of[j]))
+        return ()
+
+    def all_keys(self) -> List[Key]:
+        if self.encoder == "lpo_blocks":
+            B = sorted(set(self._block_of.tolist()))
+            groups = [[b] for b in B] + [list(c) for c in itertools.combinations(B, 2)]
+            return [tuple(int(v) for v in np.flatnonzero(np.isin(self._block_of, g))) for g in groups]
+        if self.encoder == "lpo_exact":
+            return [(j,) for j in range(self.d)] + list(itertools.combinations(range(self.d), 2))
+        return [()]
+
+    def metric_keys(self, max_keys: int = 10) -> List[Key]:
+        """Keys whose blocks are scored by the latent metrics (one per feature group)."""
+        if not self.pair_dependent:
+            return [()]
+        keys = sorted({self.node_key(j) for j in range(self.d)})
+        if len(keys) > max_keys:
+            idx = np.random.default_rng([self.seed, 5]).choice(len(keys), max_keys, replace=False)
+            keys = [keys[i] for i in sorted(idx)]
+        return keys
+
+    # -- blocks -----------------------------------------------------------------------------------
+    def get(self, key: Key = ()) -> np.ndarray:
+        key = tuple(key)
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            return self._cache[key]
+        Z = self._transform(self._compute(key))
+        self._cache[key] = Z
+        # linear blocks are cheap to recompute; trained (neural) blocks are never evicted
+        if len(self._cache) > self._cache_size and self.encoder != "lpo_blocks" and self.spec.kind not in NEURAL:
+            self._cache.popitem(last=False)
+        if self._val_losses:
+            self.info["heldout_neg_elbo"] = float(np.mean(self._val_losses))
+        return Z
+
+    def _compute(self, key: Key) -> np.ndarray:
+        s, k = self.spec, self.k
+        if s.kind == "none":
+            return np.zeros((self.n, 0))
+        H = self.H
+        if s.kind == "oracle":
+            Z = H[:, :k]
+            return np.column_stack([Z, self._extra]) if self._extra is not None and self._extra.shape[1] else Z
+        if s.kind == "noisy_oracle":
+            sd = np.sqrt(1.0 / s.r2 - 1.0)
+            q = H.shape[1]
+            Z = H[:, :min(k, q)] + sd * H[:, :min(k, q)].std(0) * self._noise[:, :min(k, q)]
+            if k > q:
+                Z = np.column_stack([Z, self._noise[:, q:k]])
+            return Z
+        keep = np.setdiff1d(np.arange(self.d), np.asarray(key, dtype=int))
+        Xk = self.X[:, keep]
+        if self.encoder != "crossfit":
+            return self._fit(Xk, self.U, np.arange(self.n), tag=key)(Xk, self.U)
+        # K-fold over rows. Each fold model has its own latent coordinates (sign, order, scale), so every
+        # fold is mapped linearly onto the coordinates of fold 0's model, using rows both were trained on.
+        folds = _folds(self.n, s.folds, self.seed)
+        encs = [self._fit(Xk[folds != f], self.U[folds != f], np.flatnonzero(folds != f), tag=f)
+                for f in range(s.folds)]
+        ref = encs[0](Xk, self.U)
+        Z = np.zeros((self.n, k))
+        for f, enc in enumerate(encs):
+            te = folds == f
+            Zf = enc(Xk, self.U)
+            if f:
+                anchor = (folds != 0) & (folds != f)
+                Zf = _ols_predict(Zf, _ols_fit(Zf[anchor], ref[anchor]))
+            Z[te] = Zf[te]
+        return Z
+
+    def _fit(self, Xtr: np.ndarray, Utr: np.ndarray, rows: np.ndarray, tag):
+        """Fit the encoder on (Xtr, Utr) (rows ``rows`` of the data); return ``encode(X, U) -> Z``."""
+        s, k = self.spec, self.k
+        if s.kind == "xproj":
+            beta = _ols_fit(Xtr, self.H[rows])
+            return lambda X, U: _ols_predict(X, beta)
+        if s.kind == "pca":
+            fit = _pca_fit(Xtr, k)
+            return lambda X, U: _pca_apply(X, fit)
+        # neural
+        from ..failure_modes.runner import build_configs
+        from ..failure_modes.grid import BUILTIN_PRESETS
+        from ..training import encode_latents, train_ivae
+        preset = BUILTIN_PRESETS[s.preset]
+        preset = {"model": {**preset.get("model", {}), **s.model},
+                  "training": {**preset.get("training", {}), **s.training}}
+        seed = int(self.seed * 1000 + (zlib.crc32(repr(tag).encode()) % 997 if not isinstance(tag, int) else tag))
+        mc, tc = build_configs(preset, k, seed)
+        ivae = s.kind == "ivae"
+        res = train_ivae(Xtr, Utr if ivae else np.zeros((len(Xtr), 0), np.float32), mc, tc)
+        self._val_losses.append(res.best_val_loss)
+        model = res.model
+        return lambda X, U: encode_latents(model, X, U if ivae else np.zeros((len(X), 0), np.float32))
+
+    def _transform(self, Z: np.ndarray) -> np.ndarray:
+        t = self.spec.transform
+        if t == "none" or Z.shape[1] == 0:
+            return Z
+        Zs = (Z - Z.mean(0)) / (Z.std(0) + 1e-12)
+        if t == "rotate":
+            return Zs @ self._Q
+        g = np.sign(Zs) * np.abs(Zs) ** 1.5 + 0.5 * np.tanh(Zs)    # strictly increasing
+        return g @ self._M
+
+
+def build_proxy(spec: ProxySpec, X: np.ndarray, U: np.ndarray, H: Optional[np.ndarray] = None,
+                seed: int = 0) -> ProxyProvider:
+    """Build the proxy described by ``spec`` on data ``(X, U)``. ``H`` is needed only for the
+    truth-based kinds (``oracle``, ``noisy_oracle``, ``xproj``)."""
+    return ProxyProvider(spec, X, U, H, seed)

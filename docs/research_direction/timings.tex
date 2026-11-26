@@ -1,0 +1,15 @@
+\begin{center}\small
+\begin{tabular}{lrrl}
+\toprule
+starter config & jobs & wall time & what dominates \\
+\midrule
+\code{smoke.yaml} & 16 & $\sim$5 s (4 workers) & --- \\
+\code{rq1\_residual\_confounding.yaml} & 480 & $\sim$1.5 min & iVAE fits at $N=20000$ (10--20 s each) \\
+\code{rq2\_leave\_pair\_out.yaml} & 550 & $\sim$6 min & iVAE \code{lpo\_blocks}: 15 fits per job ($\sim$30 s) \\
+\code{rq3\_invariance.yaml} & 320 & $\sim$16 min & GCM tests ($\sim$1--1.5 min per job at $d=30$) \\
+\code{rq4\_diagnostics.yaml} & 600 & $\sim$3.5 min & \code{edge\_growth} (three extra PC runs per job) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Linear proxies take about a second per job. One \code{fast} iVAE fit takes a few seconds at $N=5000$, $d=30$.
+Raising the preset to \code{base}, adding model seeds or using KCI multiplies these numbers.

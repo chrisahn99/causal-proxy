@@ -43,6 +43,36 @@ jupyter lab notebooks/01_toy_pipeline_demo.ipynb
 
 ---
 
+## Current research direction: learned confounder proxies (start here)
+
+**Question:** *when does conditioning on learned confounder proxies help structure learning?* The work is split into four research questions, one per team member:
+
+| | research question | mechanism |
+|---|---|---|
+| RQ1 | does the spurious-edge rate rise with N at fixed R²(H\|ẑ)? | residual confounding |
+| RQ2 | do leave-pair-out encoders reduce missed edges? | leakage |
+| RQ3 | do iVAE, VAE and PCA proxies at matched R² give matched graphs? | invariance |
+| RQ4 | do ground-truth-free diagnostics predict the gain over naive PC? | diagnostics |
+
+```bash
+pytest -q tests/test_proxy.py
+python scripts/proxy_sweep.py --config configs/proxy/smoke.yaml --workers 4      # ~10 s
+python scripts/proxy_summary.py --out results/proxy/smoke
+python scripts/proxy_sweep.py --config configs/proxy/rq2_leave_pair_out.yaml --workers 8
+```
+
+* **Research direction, plan and pipeline guide (PDF):** [docs/research_direction/research_direction.pdf](docs/research_direction/research_direction.pdf)
+* **Code reference:** [docs/PROXY_STUDY.md](docs/PROXY_STUDY.md)
+* **Code:** `src/cei_ivae/proxy/`
+  * generator, with u roles A to E
+  * proxies, with in-sample, cross-fitted and leave-pair-out encoders
+  * always-conditioning PC and CI tests
+  * metrics and diagnostics
+  * sweeps and analysis
+* **Configs:** `configs/proxy/`
+
+---
+
 ## Graph corpus for the failure-mode study (`pipeline/failure_modes`)
 
 Feed one or many tabular datasets. The pipeline runs **iVAE → PC on [observed variables, latents]** under a grid of configurations, and stores every causal graph with its metadata. Each configuration is a set of reproducible strategies:
@@ -61,6 +91,8 @@ python scripts/ledger.py summary --out results/graph_corpus
 
 * Usage guide: [docs/GRAPH_CORPUS.md](docs/GRAPH_CORPUS.md)
 * PDF tutorial with the parameter grids: [docs/tutorial/graph_corpus_tutorial.pdf](docs/tutorial/graph_corpus_tutorial.pdf)
+* Generic synthetic failure-mode study (generic SCMs, controlled masking): [docs/SYNTHETIC_STUDY.md](docs/SYNTHETIC_STUDY.md)
+* Archived microbiome-inspired synthetic study (self-contained): [synthetic_microbiome/](synthetic_microbiome/README.md)
 
 ---
 
@@ -90,6 +122,7 @@ python scripts/ledger.py summary --out results/graph_corpus
 │   │   ├── discovery.py       modes: observed | augmented | latent
 │   │   └── decoding.py        decoder loadings, latent footprints
 │   ├── failure_modes/         graph-corpus pipeline: datasets, strategies, grid, runner, store/ledger
+│   ├── proxy/                 learned-confounder-proxy study (generator, encoders, CI tests, learners, sweeps)
 │   ├── metrics.py             MCC (latent recovery), graph metrics (F1, SHD, ...)
 │   ├── plotting.py            figures
 │   └── pipeline.py            config-driven end-to-end runner
@@ -102,7 +135,9 @@ python scripts/ledger.py summary --out results/graph_corpus
 │   ├── benchmark_toy.py       multi-seed benchmark: naive vs iVAE vs oracle
 │   ├── make_synthetic_corpus.py  synthetic datasets in several regimes (with ground truth)
 │   ├── run_graph_grid.py      datasets x grid -> causal-graph corpus + ledger
-│   └── ledger.py              summary / show / failed / rebuild
+│   ├── ledger.py              summary / show / failed / rebuild
+│   ├── proxy_sweep.py         run / resume a proxy-study sweep (configs/proxy/*.yaml)
+│   └── proxy_summary.py       quick tables and predictive validity from a sweep
 ├── notebooks/
 │   ├── 01_toy_pipeline_demo.ipynb   ← start here
 │   └── build_demo_notebook.py       source of the notebook (edit this, then rebuild)

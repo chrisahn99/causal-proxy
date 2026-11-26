@@ -1,0 +1,556 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{../failure_modes/}}
+\definecolor{accent}{HTML}{2a78d6}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcommand{\zhat}{\hat{z}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newtcolorbox{keybox}[1]{colback=accent!5,colframe=accent!70!black,title={#1},fonttitle=\bfseries,
+  left=4pt,right=4pt,top=3pt,bottom=3pt,boxsep=2pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{Synthetic graphs and how we score them}\\[3pt]
+\large Methods companion to the iVAE $\to$ PC failure-mode study --- CEI 2026}
+\author{}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.2cm}
+
+\begin{abstract}
+\noindent This note explains \emph{how} the synthetic benchmark of the project is built and \emph{how} every
+estimated graph is evaluated. It covers no results. You should come out of it able to answer four questions:
+what data-generating process produces each dataset, which knobs we turn and why, what the pipeline does with the
+data, and what each number in the result tables (F1, SHD, MCC, subspace $R^2$, \dots) means exactly.
+Everything described here is implemented in the \code{2026-ivae} repository (branch \code{experiments/chris}).
+File names are given so you can read the code next to the text.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{The big picture}
+%======================================================================
+
+\paragraph{The scientific question.} We observe abundances $x\in\mathbb{R}^p$ of $p$ microbes and some metadata
+(age, diet, sex). We want the causal graph \emph{between the microbes}. The difficulty: unrecorded factors $H$
+(immune state, transit time, past antibiotics, \dots) act on several microbes at once. Two microbes that share
+a hidden parent are correlated, even conditionally on every other microbe. A causal-discovery algorithm run on $x$
+alone will therefore connect them. We call these links \emph{spurious edges}.
+
+\paragraph{The proposed fix (the pipeline).}
+\begin{enumerate}
+  \item Learn a representation $\zhat$ of the hidden factors with an \textbf{identifiable VAE} (iVAE). The model is
+        trained on $(x,u)$, where $u$ is an \emph{auxiliary variable} chosen among the metadata.
+  \item Run the \textbf{PC algorithm} on the augmented table $[\zhat, x]$. Background knowledge forbids any edge
+        $x\to\zhat$: the latents are placed in an earlier tier.
+  \item Keep the \textbf{microbe--microbe part} of the output graph. The hope is that conditioning on $\zhat$
+        removes the spurious edges.
+\end{enumerate}
+
+\paragraph{Why synthetic data.} On real data we can never check whether an edge is right. On synthetic data we
+choose the true graph, so every output can be scored. The study generates hundreds of datasets with known truth,
+runs the pipeline on each with many settings, and scores each output graph. Generation, discovery and evaluation
+are \textbf{three separate steps}. The pipeline never sees the truth; only the evaluation step opens the
+ground-truth file.
+
+\begin{center}
+\fbox{\parbox{0.92\textwidth}{\centering\small
+\textbf{1. generate} (\code{make\_failure\_corpus.py}) $\;\longrightarrow\;$
+\textbf{2. discover} (\code{run\_failure\_study.py}, iVAE + PC) $\;\longrightarrow\;$
+\textbf{3. evaluate} (\code{evaluate\_corpus.py})\\[2pt]
+table + sidecar + \emph{truth.npz} \hspace{1.2cm} one graph per (dataset, setting) \hspace{1.2cm} one row of scores per graph}}
+\end{center}
+
+%======================================================================
+\section{How a synthetic dataset is generated}
+%======================================================================
+
+The generator is \code{make\_toy\_microbiome} in \code{src/cei\_ivae/data/toy.py}. It draws one dataset from a
+\emph{structural causal model} (SCM) with hidden confounders. The steps below are executed in this order with a
+single random generator seeded by \code{seed}, so every dataset is exactly reproducible.
+
+\subsection{Step 1 --- Auxiliary variables and segments}
+Each of the $n$ samples receives
+\begin{itemize}
+  \item an \textbf{age group} $a\in\{1,\dots,G\}$ and a \textbf{diet} $d\in\{\text{omnivore},\text{vegetarian}\}$,
+        both drawn uniformly. Their combination is the \textbf{segment} $s=(a,d)$, with $S=2G$ segments in total
+        (10 at baseline);
+  \item an \textbf{age} in years, uniform inside the bracket of its age group, so it is a noisy continuous version
+        of $a$;
+  \item a \textbf{sex}, drawn uniformly and independently of everything else. It is a deliberately
+        \emph{uninformative} candidate for $u$ (a negative control).
+\end{itemize}
+
+\subsection{Step 2 --- Hidden confounders whose distribution depends on the segment}
+For each segment $s$ and hidden factor $k=1,\dots,K$ we draw a mean and a log-variance,
+\[
+  \mu_{s,k}\sim\mathcal{U}(-1,1), \qquad \log\sigma^2_{s,k}\sim\mathcal{U}\big(\log v_{\min},\log v_{\max}\big),
+\]
+and then, independently for each sample $i$ in segment $s_i$,
+\[
+  H_{ik}\;=\;\mu_{s_i,k}+\sigma_{s_i,k}\,\xi_{ik},\qquad \xi_{ik}\sim\mathcal{N}(0,1).
+\]
+This is precisely the assumption under which the iVAE is identifiable. Given $u$, the components of $H$ are
+independent, and their variances (and here also their means) change across the levels of $u$. The width of the
+variance range $[v_{\min},v_{\max}]$ is the \textbf{informativeness of $u$}. With $v_{\min}=v_{\max}$ and no mean
+modulation, $u$ carries no information about $H$ and identifiability is lost. Figure~\ref{fig:scm} (right) shows
+$H_1$ across the 10 segments of a baseline dataset.
+
+\subsection{Step 3 --- The true microbe DAG}
+The microbes are indexed $1,\dots,p$, and this order is used as a topological order. For every pair $i<j$ an edge
+$i\to j$ is added independently with probability $\min\!\big(1,\;\bar d/(p-1)\big)$, where $\bar d$ is the
+\textbf{expected degree}. This is an Erd\H{o}s--R\'enyi DAG. Each edge gets a weight
+$w_{ij}=\pm\,\mathcal{U}(0.5,1.0)$ with a random sign.
+
+\subsection{Step 4 --- Which microbes each hidden factor hits}
+Each hidden factor $H_k$ acts on $c$ microbes chosen uniformly at random (\textbf{hidden children}, $c=5$ at
+baseline), with loadings $\lambda_{kj}=\pm\,\mathcal{U}(0.8,1.2)\times\gamma$. The scalar $\gamma$ is the
+\textbf{confounder strength}. The binary matrix of who-hits-whom is the \emph{hidden map}; it is saved with the
+truth.
+
+\subsection{Step 5 --- Structural equations}
+The microbes are generated in topological order:
+\[
+  X_j\;=\;\sum_{i\in\mathrm{pa}(j)} w_{ij}\,\phi(X_i)\;+\;\sum_{k} \lambda_{kj}\,g(H_k)\;+\;\varepsilon_j .
+\]
+\begin{itemize}
+  \item \textbf{Microbe mechanism} $\phi$: identity (\emph{linear}) or $\tanh$ (\emph{non-linear}).
+  \item \textbf{Confounder mechanism} $g$: identity (\emph{linear}) or $g(h)=\tanh(h)+0.3h^2$, rescaled to the
+        standard deviation of $H$ (\emph{non-linear}). The latter is non-monotone, so the footprint of $H$ on $X$
+        is no longer a linear correlation.
+  \item \textbf{Noise} $\varepsilon_j$ is Gaussian, Laplace or Student-$t_3$, always rescaled so that its
+        standard deviation equals \code{noise\_std}.
+\end{itemize}
+With linear mechanisms and Gaussian noise, the Fisher-$z$ conditional-independence test used by PC is exact.
+Every other setting deliberately violates one of its assumptions.
+
+\subsection{Step 6 --- What is written to the table}
+\begin{itemize}
+  \item \textbf{continuous} output: $X$ is written as is (think of it as log-abundances);
+  \item \textbf{compositional} output: each row is turned into read counts,
+        $\text{counts}_i\sim\mathrm{Multinomial}\big(5000,\;\mathrm{softmax}(X_i)\big)$. This produces the zeros and
+        the sum constraint of real 16S data. The pipeline then applies a centred log-ratio transform (pseudocount
+        $0.5$) before anything else. The ground truth still refers to the latent $X$.
+\end{itemize}
+The observed table contains \code{sample\_id}, the taxa \code{taxon\_01} \dots, and the metadata
+\code{age}, \code{age\_group}, \code{diet}, \code{sex}. All observed columns are standardised before the iVAE
+and PC see them.
+
+\subsection{What the ground truth contains}
+The file \code{truth/<name>\_ground\_truth.npz} stores four arrays:
+\begin{itemize}
+  \item the true hidden factors $H$ ($n\times K$);
+  \item the microbe DAG (adjacency matrix $A$, $A_{ij}=1\Leftrightarrow i\to j$);
+  \item the hidden map ($K\times p$);
+  \item the segment of each sample.
+\end{itemize}
+From these, the evaluation derives the set of \textbf{confounded pairs}:
+\begin{keybox}{Confounded pair}
+Two microbes $i,j$ form a \emph{confounded pair} if they share at least one hidden parent \emph{and} are not
+adjacent in the true DAG. These are exactly the pairs that PC on $x$ alone is expected to link wrongly, and that the
+latents are supposed to separate.
+\end{keybox}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{methods_scm.png}
+\caption{One baseline dataset (\code{ofat\_\_baseline\_\_base\_\_r4}): 10 microbes, 7 true edges, 3 hidden
+factors with 5 children each. This gives 19 confounded pairs for only 7 true edges, so the confounding signal
+dominates. Right: the auxiliary segments modulate both the mean and the spread of $H_1$.}
+\label{fig:scm}
+\end{figure}
+
+\subsection{The baseline regime and the knobs}
+Table~\ref{tab:knobs} lists every parameter: its baseline value, the levels explored in the one-factor-at-a-time
+design, and the range of the random design.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{@{}l c L L@{}}
+\toprule
+Factor (argument) & Baseline & OFAT levels & What it stresses \\
+\midrule
+samples $n$ (\code{n\_samples}) & 3000 & 300, 1000, 10000 & statistical power of the CI tests and of the iVAE \\
+microbes $p$ (\code{n\_microbes}) & 10 & 6, 20, 40 & dimension, ratio $n/p$, PC search depth \\
+noise sd (\code{noise\_std}) & 0.3 & 0.1, 0.8, 1.5 & signal-to-noise of true edges and of $H$ \\
+expected degree $\bar d$ & 1.0 & 0.5, 2, 3 & density of the true DAG \\
+confounder strength $\gamma$ & 1.0 & 0.25, 0.5, 2 & how much $H$ dominates the true links \\
+hidden factors $K$ (\code{n\_hidden}) & 3 & 1, 2, 5 & number of latents to recover \\
+hidden children $c$ & 5 & 2, 3, 8 & reach of each confounder (number of confounded pairs) \\
+informativeness of $u$ & var.\ $[0.1,5]$ + means & none $[1,1]$, weak $[0.7,1.4]$, medium $[0.3,3]$, strong $[0.01,20]$ & iVAE identifiability \\
+segments $S$ (\code{n\_age\_groups}$\times2$) & 10 & 2, 4, 20 & number of environments seen by the iVAE \\
+microbe mechanism $\phi$ & linear & non-linear ($\tanh$) & Fisher-$z$ misspecification \\
+confounder mechanism $g$ & linear & non-linear & latent recovery and CI tests \\
+noise distribution & Gaussian & Laplace, Student-$t_3$ & heavy tails \\
+output & continuous & compositional & closure, zeros, CLR \\
+\bottomrule
+\end{tabularx}
+\caption{Factors of the data-generating process. ``none'' for informativeness also switches off the mean
+modulation; ``weak'' keeps the variance range narrow without mean modulation.}
+\label{tab:knobs}
+\end{table}
+
+\subsection{The corpus: two experimental designs}
+\paragraph{One-factor-at-a-time (OFAT).} Starting from the baseline, each factor of Table~\ref{tab:knobs} is moved
+\emph{alone} to each of its levels. Together with the baseline this gives 34 regimes. Each regime is generated
+with 8 replicate seeds (\code{r0}--\code{r7}), i.e.\ 8 different random DAGs, for 272 datasets. A useful detail:
+for a given seed, factors that do not change the number of random draws made before the DAG (noise, confounder
+strength, informativeness of $u$, segments, mechanisms, output) give \emph{the same DAG and hidden map}. Their
+comparisons are therefore \emph{paired}: only the factor differs, not the graph. Factors that change $n$, $p$,
+$K$, $c$ or the density draw a different graph.
+
+\paragraph{Random design.} 100 datasets whose factors are \emph{all} drawn at random from wide ranges:
+\begin{itemize}
+  \item size: $n$ log-uniform in $[300,10\,000]$; $p\in\{6,\dots,30\}$; $K\in\{1,\dots,5\}$;
+  \item graph and confounding: $\bar d\in[0.5,3]$, $\gamma$ log-uniform in $[0.25,2]$;
+  \item $u$: variance range with $v_{\min}\in[0.01,1]$ and $v_{\max}\in[1,20]$;
+  \item misspecification: mechanisms non-linear with probability 0.3; non-Gaussian noise with probability 0.4;
+        compositional output with probability 0.15.
+\end{itemize}
+This design reveals \emph{interactions} between factors. It also serves as a training set for the question ``can
+we predict, without the truth, when the pipeline fails?''. In total the corpus has 372 datasets; their exact
+parameters are listed in \code{synthetic\_microbiome/data/failure\_corpus/design.csv}.
+
+%======================================================================
+\section{What the pipeline does with each dataset}
+%======================================================================
+
+\subsection{The iVAE (\code{src/cei\_ivae/models/ivae.py})}
+The iVAE is a VAE whose prior depends on $u$:
+\[
+\underbrace{p_\theta(z\mid u)=\prod_{k}\mathcal{N}\big(z_k;\,m_k(u),\,\lambda_k(u)\big)}_{\text{prior: MLP of }u}\qquad
+\underbrace{p_\theta(x\mid z)=\mathcal{N}\big(x;\,f(z),\,\mathrm{diag}(\sigma^2)\big)}_{\text{decoder: MLP of }z}\]\[
+\underbrace{q_\psi(z\mid x,u)=\mathcal{N}\big(\mu(x,u),\,\mathrm{diag}\,s^2(x,u)\big)}_{\text{encoder: MLP of }(x,u)}
+\]
+It is trained by maximising the evidence lower bound,
+$\mathrm{ELBO}=\mathbb{E}_q[\log p(x\mid z)]-\mathrm{KL}\big(q(z\mid x,u)\,\|\,p(z\mid u)\big)$, with Adam. Training
+uses early stopping on the ELBO of a 10\,\% validation split. In the default (\code{base}) preset:
+\begin{itemize}
+  \item MLPs have 3 layers of width 64 with \code{xtanh} activations;
+  \item the prior has zero mean ($m_k\equiv0$, variance modulation only) and the decoder variance is learnt;
+  \item training runs for at most 300 epochs, with learning rate $3\cdot10^{-3}$ and batch size 128.
+\end{itemize}
+The representation passed to PC is the \textbf{posterior mean} $\zhat=\mu(x,u)$. Categorical $u$ is one-hot
+encoded. ``No $u$'' gives a plain VAE with an $\mathcal{N}(0,I)$ prior, the non-identifiable control.
+
+\paragraph{Pipeline settings that vary across runs} (the ``grid'', \code{synthetic\_microbiome/configs/failure\_*.yaml}):
+\begin{itemize}
+  \item \textbf{choice of $u$}:
+    \begin{itemize}
+      \item \code{col:age\_group+diet}: the oracle $u$, exactly the segments that modulate $H$;
+      \item \code{top1:hetero}: the candidate whose levels most modulate the variances of $x$;
+      \item \code{all}: every candidate;
+      \item \code{bottom1:hetero}: the least informative candidate, typically \code{sex};
+      \item \code{none}: no $u$.
+    \end{itemize}
+  \item \textbf{latent dimension $k$}:
+    \begin{itemize}
+      \item \code{fixed:k};
+      \item \code{elbo:1-6}: train small probe iVAEs for $k=1..6$ and keep the smallest $k$ whose held-out
+            ELBO is within 1\,\% of the best.
+    \end{itemize}
+  \item \textbf{PC level $\alpha$}: $\{0.001, 0.01, 0.05\}$.
+  \item \textbf{iVAE seed}: 0 or 1, used for stability.
+  \item \textbf{iVAE presets}: \code{small}, \code{large}, \code{beta2}, \code{fixedvar}, \code{meanprior}
+        (learnt prior mean), \code{xl\_long}.
+\end{itemize}
+
+\subsection{PC (\code{src/cei\_ivae/causal/})}
+We use the \code{causal-learn} implementation of PC in its stable (order-independent) variant.
+\begin{itemize}
+  \item \textbf{Skeleton phase.} Start from the complete graph. Remove the edge $i$--$j$ as soon as a set $S$ of
+        current neighbours is found with $X_i\perp\!\!\!\perp X_j\mid S$ at level $\alpha$, trying sets of
+        increasing size. The default test is \textbf{Fisher-$z$}: the partial correlation $\hat\rho_{ij\cdot S}$
+        is transformed into
+        $z=\tfrac12\sqrt{n-|S|-3}\,\log\frac{1+\hat\rho}{1-\hat\rho}$ and compared with $\mathcal{N}(0,1)$. The
+        maximum size of $S$ is unlimited up to 20 nodes, 3 up to 50 nodes, and 2 above.
+  \item \textbf{Orientation phase.} Orient unshielded colliders $i\to k\leftarrow j$ and then apply Meek's rules.
+        The output is a CPDAG: directed edges plus undirected edges whose direction is not identifiable from
+        conditional independences.
+  \item \textbf{Tiers.} In the augmented run the latents are in tier 0 and the microbes in tier 1, so
+        $x\to\zhat$ edges are forbidden. Latents may still be adjacent to microbes ($\zhat\to x$) or to each other.
+  \item \textbf{Non-parametric test.} In a dedicated experiment, Fisher-$z$ is replaced by RCIT (randomised
+        conditional independence test, on a 2000-sample subsample). This checks whether a failure comes from the
+        linear-Gaussian test rather than from the representation.
+\end{itemize}
+The evaluated object is always the \textbf{microbe--microbe subgraph} of the PC output.
+
+%======================================================================
+\section{How a graph is evaluated}
+%======================================================================
+
+The code is \code{src/synthetic\_microbiome/smb/evaluate.py}. Convention: an estimated adjacency matrix $\hat A$
+with $\hat A_{ij}=1,\hat A_{ji}=0$ means $i\to j$; $\hat A_{ij}=\hat A_{ji}=1$ means $i$--$j$ (undirected); both
+zero means no edge. The \emph{skeleton} of a graph is its set of unordered adjacent pairs, ignoring direction. All
+metrics are computed on the $\binom{p}{2}$ unordered microbe pairs.
+
+\subsection{Skeleton metrics: is the right pair connected?}
+Classify each unordered pair $\{i,j\}$:
+\begin{center}\small
+\begin{tabular}{lcc}
+\toprule
+ & adjacent in truth & not adjacent in truth \\
+\midrule
+adjacent in estimate & TP (true positive) & FP (spurious edge) \\
+not adjacent in estimate & FN (missed edge) & TN \\
+\bottomrule
+\end{tabular}
+\end{center}
+\[
+\text{precision}=\frac{TP}{TP+FP},\qquad \text{recall}=\frac{TP}{TP+FN},\qquad
+F_1=\frac{2\cdot\text{precision}\cdot\text{recall}}{\text{precision}+\text{recall}}.
+\]
+\begin{itemize}
+  \item \textbf{Precision}: of the edges we report, what fraction are real?
+  \item \textbf{Recall}: of the real edges, what fraction did we find?
+  \item \textbf{$F_1$} is their harmonic mean. It is the headline number of the study (\code{skel\_f1}).
+  \item \textbf{Conventions}: an empty estimate has precision 1; a true DAG with no edge gives recall 1; $F_1=0$
+        when both are 0.
+  \item \code{exact\_skeleton} is 1 when FP $=$ FN $=0$.
+\end{itemize}
+$F_1$ ignores true negatives on purpose: in sparse graphs almost all pairs are TN, so an ``accuracy'' would always
+look high.
+
+\subsection{Splitting the spurious edges: is it the confounder?}
+A false positive can have two causes, and the split tells us which mechanism is at work:
+\begin{itemize}
+  \item \code{spurious\_confounded}: FPs on \emph{confounded pairs}. These are the edges the latents are meant to
+        remove.
+  \item \code{spurious\_other}: all remaining FPs, for instance a test error or a misspecified CI test.
+\end{itemize}
+The normalised version is
+\[
+\code{frac\_confounded\_pairs\_linked}=\frac{\#\{\text{confounded pairs that are adjacent in the estimate}\}}
+{\#\{\text{confounded pairs}\}} .
+\]
+It is $\approx 0.55$ for naive PC at baseline and should go to 0 with a perfect confounder representation. It is
+the most direct measure of ``did conditioning on $\zhat$ deconfound the graph?''.
+
+\subsection{Orientation metrics: is the arrow right?}
+They are computed on the true positives only. Each TP is either
+\begin{itemize}
+  \item \textbf{correct}: same direction as in the true DAG;
+  \item \textbf{reversed}: the opposite direction;
+  \item \textbf{undirected}: left as $i$--$j$ by PC.
+\end{itemize}
+Then $\code{orient\_acc}=\text{correct}/TP$.
+
+\paragraph{Caveat.} The comparison is with the true \emph{DAG}, not with its Markov equivalence class. A chain
+$X_1\to X_2\to X_3$ cannot be oriented from conditional independences, so a perfect PC output leaves it
+undirected, and orientation accuracy counts it as a miss. Orientation numbers are therefore pessimistic. Compare
+them across methods rather than reading them as absolute.
+
+\subsection{Structural Hamming distance (SHD)}
+\[
+\mathrm{SHD}=FP+FN+\#\text{reversed}+\#\text{undirected},\qquad
+\code{shd\_norm}=\mathrm{SHD}/\#\text{true edges}.
+\]
+SHD is the number of edge edits needed to turn the estimate into the true DAG. An undirected true edge costs one
+edit, as does a reversed one. Lower is better. The normalised version makes graphs of different sizes comparable.
+Note that conventions for SHD differ between papers; for instance, a reversal is sometimes counted as 2.
+
+\subsection{Latent metrics: is $\zhat$ a good copy of $H$?}
+They are only defined on synthetic data, where $H$ is known. Let $C_{kl}=|\mathrm{corr}(H_k,\zhat_l)|$, a
+$K\times k$ matrix.
+
+\paragraph{MCC (mean correlation coefficient).} Latents are identifiable at best up to permutation and
+component-wise transformations, so we first match each true factor with one latent. The matching is a one-to-one
+assignment $\pi$ that maximises $\sum_k C_{k\pi(k)}$, found with the Hungarian algorithm. Then
+\[
+\mathrm{MCC}=\frac{1}{\min(K,k)}\sum_{\text{matched pairs}} C_{k\pi(k)} .
+\]
+\begin{itemize}
+  \item \code{mcc} uses Pearson correlation: invariant to sign and scale.
+  \item \code{mcc\_spearman} uses rank correlation: invariant to any monotone transformation.
+\end{itemize}
+MCC $=1$ means each true factor is recovered exactly by one latent. This is the standard metric of the
+non-linear ICA / iVAE literature.
+
+\paragraph{Coverage and purity.} These complement MCC when $k\neq K$:
+\begin{itemize}
+  \item \code{h\_coverage} $=\frac1K\sum_k\max_l C_{kl}$: is every true factor captured by \emph{some} latent?
+        Low if $k$ is too small.
+  \item \code{z\_purity} $=\frac1k\sum_l\max_k C_{kl}$: is every latent related to \emph{some} true factor? Low if
+        there are junk latents.
+\end{itemize}
+
+\paragraph{Subspace $R^2$ (\code{span\_r2}).} For each true factor $H_k$, regress it on all latents together (OLS
+with intercept). Then
+\[
+\code{span\_r2}=\frac1K\sum_k R^2\big(H_k\sim \zhat_1+\dots+\zhat_k\big),\qquad
+\code{span\_r2\_min}=\min_k R^2(\cdot),\qquad \code{span\_r}=\sqrt{\code{span\_r2}} .
+\]
+\begin{keybox}{Why both MCC and subspace $R^2$?}
+PC conditions on the \emph{whole vector} $\zhat$, and a partial correlation given $\zhat$ is unchanged by any
+invertible linear mixing of $\zhat$. So, for a linear CI test, what matters is whether the \emph{span} of $\zhat$
+contains $H$, not whether each latent is aligned with one factor. MCC measures alignment (what identifiability
+promises). Subspace $R^2$ measures what PC actually needs. In the worked example below the two disagree: two
+latents each mix $H_2$ and $H_3$ (MCC $0.94$), while together they explain $H$ almost perfectly ($R^2=0.977$).
+\end{keybox}
+
+\paragraph{Footprints.} For each matched pair $(H_k,\zhat_{\pi(k)})$, compare
+\begin{itemize}
+  \item the microbes adjacent to $\zhat_{\pi(k)}$ in the augmented PC graph (the \emph{estimated} footprint), with
+  \item the true children of $H_k$ (a row of the hidden map).
+\end{itemize}
+Pooling over matched pairs gives \code{footprint\_precision}, \code{footprint\_recall} and \code{footprint\_f1},
+defined as in the skeleton case. This answers ``does the graph say which microbes each latent drives?'', which is
+what a biologist would interpret.
+
+\subsection{Reference graphs: what is good, what is bad?}
+A raw $F_1$ means little on its own, so every dataset is also analysed with three references using the same PC
+settings:
+\begin{itemize}
+  \item \textbf{naive}: PC on $x$ only. The pipeline must beat this to be useful.
+  \item \textbf{oracle}: PC on $[H,x]$ with the true hidden factors and the same tiers. This is the best a
+        perfect representation could do. Its $F_1$ is \emph{not} 1: finite samples, weak edges and orientation
+        limits remain.
+  \item \textbf{noisy oracles}: PC on $[H+\eta,x]$ with $\eta$ independent Gaussian noise of standard deviation
+        $\mathrm{sd}(H)\sqrt{1/r^2-1}$, so that $\mathrm{corr}(H+\eta,H)=r$ for $r\in\{0.99,0.95,0.9\}$. These
+        proxies have a known quality but, unlike $\zhat$, \emph{are not computed from $x$}. Comparing $\zhat$ with
+        a noisy oracle of equal correlation separates two effects: ``the proxy is imperfect'' and ``the proxy is a
+        function of the variables being tested''. A dedicated script (\code{proxy\_quality\_curve.py}) sweeps $r$
+        up to $0.999$ and $1$.
+\end{itemize}
+
+\subsection{Signals available without the truth}
+On real data none of the above can be computed. We therefore also record quantities that \emph{can} be measured
+on real data, and test whether they predict the graph scores:
+\begin{itemize}
+  \item \textbf{held-out ELBO} of the iVAE (\code{best\_val\_neg\_elbo}, lower is better);
+  \item \textbf{$u$--$z$ dependence}:
+    \begin{itemize}
+      \item the correlation ratio $\eta^2(\zhat_l\mid u)=\mathrm{Var}\big(\mathbb{E}[\zhat_l\mid u]\big)/
+            \mathrm{Var}(\zhat_l)$, the share of a latent's variance explained by the levels of $u$;
+      \item the \emph{variance-modulation score}: the standard deviation, across levels of $u$, of the
+            log-variance of $\zhat_l$, averaged over latents. It checks the iVAE assumption on the output.
+    \end{itemize}
+    Both are computed for the run's own $u$, for the true segments, and for all categorical candidates.
+  \item \textbf{seed stability}: the Jaccard index $|E_1\cap E_2|/|E_1\cup E_2|$ between the skeletons obtained
+        with two iVAE seeds, all else equal;
+  \item \textbf{collapse diagnostics}: the number of active units (per-unit KL $>0.05$) and the maximum absolute
+        correlation between latents;
+  \item \textbf{graph descriptors}: the fraction of undirected edges and the mean number of microbe children per
+        latent.
+\end{itemize}
+They are related to the true scores in three ways: Spearman correlations, overall and within dataset; shallow
+decision trees validated with \code{GroupKFold} by dataset, so a dataset is never in both the train and the test
+fold; and transfer from the OFAT design to the random design.
+
+%======================================================================
+\section{A worked example}
+%======================================================================
+Take the dataset of Figure~\ref{fig:scm}: 7 true edges and 19 confounded pairs. Figure~\ref{fig:scoring} shows
+three estimated graphs. Each was obtained with $\alpha=0.01$, and the pipeline used the oracle $u$, $k=3$ and
+seed 0. Table~\ref{tab:example} gives their scores.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{methods_scoring.png}
+\caption{The scoring categories on one dataset. Red edges join confounded pairs (the target of the method),
+orange edges are other spurious edges, and dotted grey edges are true edges that were missed.}
+\label{fig:scoring}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+ & naive (PC on $x$) & pipeline (PC on $[\zhat,x]$) & oracle (PC on $[H,x]$) \\
+\midrule
+estimated edges & 14 & 7 & 4 \\
+TP / FN & 2 / 5 & 2 / 5 & 2 / 5 \\
+FP confounded / other & 11 / 1 & 4 / 1 & 2 / 0 \\
+precision & 0.14 & 0.29 & 0.50 \\
+recall & 0.29 & 0.29 & 0.29 \\
+$F_1$ & 0.19 & 0.29 & 0.36 \\
+frac.\ confounded pairs linked & 11/19 = 0.58 & 4/19 = 0.21 & 2/19 = 0.11 \\
+orientation correct / reversed / undirected & 1 / 1 / 0 & 1 / 1 / 0 & 2 / 0 / 0 \\
+SHD & $11{+}1{+}5{+}1{+}0=18$ & $4{+}1{+}5{+}1{+}0=11$ & $2{+}0{+}5{+}0{+}0=7$ \\
+\bottomrule
+\end{tabular}
+\caption{Scores of the three graphs of Figure~\ref{fig:scoring}. SHD $=$ FP $+$ FN $+$ reversed $+$ undirected.}
+\label{tab:example}
+\end{table}
+
+\paragraph{How to read the table.} The latents removed 7 of the 11 confounded links (precision doubles). They
+did not reach the oracle, and none of the three graphs finds the five missing true edges. Those are weak
+edges that even PC with the true $H$ misses at $n=3000$. The latents of this run have
+\[
+C=|\mathrm{corr}(H,\zhat)|=\begin{pmatrix}0.98&0.23&0.01\\0.02&0.50&0.93\\0.06&0.91&0.17\end{pmatrix},
+\]
+so the Hungarian matching pairs $H_1\leftrightarrow\zhat_1$, $H_2\leftrightarrow\zhat_3$ and
+$H_3\leftrightarrow\zhat_2$, giving $\text{MCC}=(0.98+0.93+0.91)/3=0.94$. Yet $\zhat_2$ also correlates $0.50$
+with $H_2$, so the latents mix $H_2$ and $H_3$. All three latents together still explain 97.7\,\% of the variance
+of $H$ (subspace $R^2$). For the matched latents, 9 of their 11 microbe neighbours are true children (footprint
+precision 0.82), and 9 of the 15 true children are found (recall 0.60).
+
+%======================================================================
+\section{Aggregation and statistics}
+%======================================================================
+\begin{itemize}
+  \item \textbf{Unit of analysis.} One row per (dataset, pipeline setting). Regime-level numbers are means over
+        the 8 replicate DAGs and, unless stated, over the pipeline settings of interest.
+  \item \textbf{Paired comparisons.} The same DAG is analysed by several methods (e.g.\ $u$ vs.\ no $u$, pipeline
+        vs.\ naive). Differences are tested with a Wilcoxon signed-rank test on the per-DAG differences, not
+        with an unpaired test.
+  \item \textbf{Win rate.} The fraction of datasets where the pipeline's $F_1$ is strictly above naive PC's.
+  \item \textbf{Required proxy quality.} The smallest $r$ at which the noisy oracle's fraction of confounded links
+        reaches the oracle's (\code{proxy\_quality\_curve.py}).
+\end{itemize}
+
+%======================================================================
+\section{Reproducing everything}
+%======================================================================
+Environment: a Python 3.11 environment with \code{pytorch} and \code{causal-learn}, then \code{pip install -e .}
+in the repository. Commands run from the repository root; use \code{OMP\_NUM\_THREADS=1} with several workers.
+{\footnotesize
+\begin{verbatim}
+# 1. generate the corpus (OFAT x 3 replicates + random design), then add 5 replicates
+python synthetic_microbiome/scripts/make_failure_corpus.py --out synthetic_microbiome/data/failure_corpus --replicates 3 --n-random 100
+python synthetic_microbiome/scripts/make_failure_corpus.py --out synthetic_microbiome/data/failure_corpus --replicate-start 3 \
+       --replicates 5 --n-random 0 --append-design
+# 2. run the pipeline grid on a family of datasets
+python synthetic_microbiome/scripts/run_failure_study.py --data synthetic_microbiome/data/failure_corpus --pattern "ofat__*.csv" \
+       --grid synthetic_microbiome/configs/failure_ofat.yaml --out synthetic_microbiome/results/failure_ofat --workers 4
+# 3. score every graph (writes <corpus>/evaluation/runs.csv and baselines.csv)
+python synthetic_microbiome/scripts/evaluate_corpus.py --out synthetic_microbiome/results/failure_ofat --workers 4
+# 4. analyses and figures
+python synthetic_microbiome/scripts/analyze_failure_study.py
+python synthetic_microbiome/scripts/proxy_quality_curve.py; python synthetic_microbiome/scripts/alpha_sweep.py --corpus synthetic_microbiome/results/failure_ofat
+python synthetic_microbiome/scripts/nonparametric_ci_check.py
+# figures of this note
+python synthetic_microbiome/scripts/make_methods_figures.py --dataset ofat__baseline__base__r4 --corpus synthetic_microbiome/results/failure_reps
+\end{verbatim}}
+\noindent The per-run metrics of the study are in \code{synthetic\_microbiome/docs/failure\_modes/*.csv};\\ the findings are in
+\code{synthetic_microbiome/synthetic\_microbiome/docs/report/failure\_modes\_report.pdf}.
+
+%======================================================================
+\section{Questions to think about}
+%======================================================================
+\begin{enumerate}
+\item The DAG uses the column order as a topological order, and the scale of $X_j$ grows along that order in
+      linear SCMs. PC does not exploit this, since it only uses correlations and we standardise. Which other
+      algorithms would, and how would you remove the artefact?
+\item Why can conditioning on $\zhat=\mu(x,u)$ remove a \emph{true} edge, while conditioning on $H$ cannot?
+      (Hint: what is $\zhat$ a function of?)
+\item The orientation metrics compare with the DAG, not the CPDAG. Write the CPDAG-based version. Which numbers
+      in the study would change?
+\item MCC and subspace $R^2$ can disagree. Construct a 2-factor example with MCC $\approx 0.7$ and subspace
+      $R^2=1$.
+\item Which of the ``signals available without the truth'' would you trust on real data, and how would you
+      validate that choice on this benchmark?
+\end{enumerate}
+
+\end{document}

@@ -168,6 +168,12 @@ def make_toy_microbiome(
     noise_std: float = 0.3,
     mechanism: str = "linear",
     seed: int = 0,
+    hidden_strength: float = 1.0,
+    hidden_mechanism: str = "linear",
+    edge_weight_range: Tuple[float, float] = (0.5, 1.0),
+    noise_dist: str = "gaussian",
+    output: str = "continuous",
+    seq_depth: int = 5000,
 ) -> ToyDataset:
     """Simulate a confounded microbiome-like dataset with known ground truth.
 
@@ -200,6 +206,23 @@ def make_toy_microbiome(
         Linear-Gaussian SCM (Fisher-z tests are exact) or ``tanh`` parent effects.
     seed : int
         Random seed (everything is reproducible).
+    hidden_strength : float
+        Multiplies the confounding loadings ``lam_kj`` (default range 0.8-1.2).
+        Small = weak confounding, large = confounding dominates the true links.
+    hidden_mechanism : {"linear", "nonlinear"}
+        How H enters the microbes: ``lam * H`` or ``lam * g(H)`` with
+        ``g(h) = tanh(h) + 0.3 h^2`` (non-monotone, non-Gaussian footprint).
+    edge_weight_range : (float, float)
+        Range of |w_ij| for the true microbe -> microbe effects.
+    noise_dist : {"gaussian", "laplace", "student3"}
+        Distribution of eps (rescaled to standard deviation ``noise_std``).
+    output : {"continuous", "compositional"}
+        ``"compositional"`` turns the latent log-abundances ``X`` into
+        multinomial read counts (``seq_depth`` reads per sample, softmax of X):
+        the table then has zeros and a closure constraint, as real 16S data.
+        The ground truth still refers to the latent log-abundances.
+    seq_depth : int
+        Reads per sample for ``output="compositional"``.
 
     Returns
     -------
@@ -226,23 +249,50 @@ def make_toy_microbiome(
 
     # --- causal structure ---------------------------------------------------------
     adj = _random_dag(n_microbes, expected_degree, rng)
-    W = adj * rng.uniform(0.5, 1.0, adj.shape) * rng.choice([-1, 1], adj.shape)
+    W = adj * rng.uniform(edge_weight_range[0], edge_weight_range[1], adj.shape) * rng.choice([-1, 1], adj.shape)
     adj_hidden = np.zeros((n_hidden, n_microbes), dtype=int)
     for k in range(n_hidden):
         adj_hidden[k, rng.choice(n_microbes, hidden_children, replace=False)] = 1
     Lam = adj_hidden * rng.uniform(0.8, 1.2, adj_hidden.shape) * rng.choice([-1, 1], adj_hidden.shape)
+    Lam = Lam * hidden_strength
 
     phi = (lambda v: v) if mechanism == "linear" else np.tanh
     if mechanism not in ("linear", "nonlinear"):
         raise ValueError("mechanism must be 'linear' or 'nonlinear'")
 
+    if hidden_mechanism == "linear":
+        GH = H
+    elif hidden_mechanism == "nonlinear":
+        GH = np.tanh(H) + 0.3 * H ** 2
+        GH = (GH - GH.mean(0)) / (GH.std(0) + 1e-12) * H.std(0)
+    else:
+        raise ValueError("hidden_mechanism must be 'linear' or 'nonlinear'")
+
+    def _noise(size):
+        if noise_dist == "gaussian":
+            return rng.standard_normal(size)
+        if noise_dist == "laplace":
+            return rng.laplace(0, 1 / np.sqrt(2), size)
+        if noise_dist == "student3":
+            return rng.standard_t(3, size) / np.sqrt(3.0)
+        raise ValueError("noise_dist must be gaussian | laplace | student3")
+
     X = np.zeros((n_samples, n_microbes))
     for j in range(n_microbes):  # topological order
-        X[:, j] = phi(X) @ W[:, j] + H @ Lam[:, j] + noise_std * rng.standard_normal(n_samples)
+        X[:, j] = phi(X) @ W[:, j] + GH @ Lam[:, j] + noise_std * _noise(n_samples)
 
     # --- assemble the observed table --------------------------------------------
     feature_cols = [f"taxon_{j + 1:02d}" for j in range(n_microbes)]
-    df = pd.DataFrame(X, columns=feature_cols)
+    if output == "compositional":
+        logits = X - X.max(1, keepdims=True)
+        prob = np.exp(logits)
+        prob /= prob.sum(1, keepdims=True)
+        table = np.stack([rng.multinomial(seq_depth, pr) for pr in prob]).astype(float)
+    elif output == "continuous":
+        table = X
+    else:
+        raise ValueError("output must be 'continuous' or 'compositional'")
+    df = pd.DataFrame(table, columns=feature_cols)
     df.insert(0, "sample_id", [f"S{i:05d}" for i in range(n_samples)])
     df["age"] = np.round(age, 1)
     df["age_group"] = [f"age_{g + 1}" for g in age_group]
@@ -254,7 +304,8 @@ def make_toy_microbiome(
         expected_degree=expected_degree, n_age_groups=n_age_groups, diets=list(diets),
         var_range=list(var_range), modulate_mean=modulate_mean, noise_std=noise_std, mechanism=mechanism,
         seed=seed, W=W.tolist(), Lambda=Lam.tolist(), hidden_log_var=log_var.tolist(),
-        hidden_means=means.tolist(),
+        hidden_means=means.tolist(), hidden_strength=hidden_strength, hidden_mechanism=hidden_mechanism,
+        edge_weight_range=list(edge_weight_range), noise_dist=noise_dist, output=output, seq_depth=seq_depth,
     )
     return ToyDataset(
         df=df, feature_cols=feature_cols, aux_cols=["age", "age_group", "diet", "sex"], hidden=H,

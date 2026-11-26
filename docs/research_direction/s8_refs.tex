@@ -1,0 +1,78 @@
+\section{Reading list}
+\label{sec:reading}
+
+The full reference list (125 entries) is in the literature report. These are the papers to read first, by axis.
+
+\paragraph{Everyone.}
+\begin{itemize}
+  \item Khemakhem, Kingma, Monti, Hyv\"arinen. Variational autoencoders and nonlinear ICA: a unifying framework.
+  AISTATS 2020. \href{https://arxiv.org/abs/1907.04809}{arXiv:1907.04809}.
+  \item Frot, Nandy, Maathuis. Robust causal structure learning with some hidden variables. JRSSB 2019.
+  \href{https://arxiv.org/abs/1708.01151}{arXiv:1708.01151}.
+  \item Wang, Blei. The blessings of multiple causes. JASA 2019. \href{https://arxiv.org/abs/1805.06826}{arXiv:1805.06826}.
+  \item D'Amour. On multi-cause causal inference with unobserved confounding: counterexamples, impossibility, and
+  alternatives. AISTATS 2019. \href{https://arxiv.org/abs/1902.10286}{arXiv:1902.10286}.
+\end{itemize}
+
+\paragraph{RQ1 (residual confounding).}
+\begin{itemize}
+  \item Zhang, Gong, Ramsey, Batmanghelich, Spirtes, Glymour. Causal discovery with linear non-Gaussian models under
+  measurement error: structural identifiability results. UAI 2018. \href{https://proceedings.mlr.press/r16/zhang18c.html}{PMLR}.
+  \item Scheines, Ramsey. Measurement error and causal discovery. UAI 2016 workshop (CEUR-WS 1792). \href{https://pmc.ncbi.nlm.nih.gov/articles/PMC5340263}{PMC5340263}.
+  \item Blom, Klimovskaia, Magliacane, Mooij. An upper bound for random measurement error in causal discovery. UAI
+  2018. \href{https://arxiv.org/abs/1810.07973}{arXiv:1810.07973}.
+  \item Liu, Sun, Qiao, Wang. Causal discovery via conditional independence testing with proxy variables.
+  ICML 2024. \href{https://arxiv.org/abs/2305.05281}{arXiv:2305.05281}.
+\end{itemize}
+
+\paragraph{RQ2 (leakage, leave-pair-out).}
+\begin{itemize}
+  \item Imai, Jiang. Comment: the challenges of multiple causes. JASA 2019. \href{https://arxiv.org/abs/1910.06991}{arXiv:1910.06991}.
+  \item Ogburn, Shpitser, Tchetgen Tchetgen. Comment on ``Blessings of multiple causes''. JASA 2019.
+  \href{https://arxiv.org/abs/1910.05438}{arXiv:1910.05438}; and Counterexamples to ``The blessings of multiple causes''
+  (2020), \href{https://arxiv.org/abs/2001.06555}{arXiv:2001.06555}.
+  \item Lemeire, Meganck, Cartella, Liu. Conservative independence-based causal structure learning in absence of
+  adjacency faithfulness. IJAR 2012. \href{https://doi.org/10.1016/j.ijar.2012.06.004}{doi}.
+  \item Shah, Peters. The hardness of conditional independence testing and the generalised covariance measure. AoS
+  2020. \href{https://arxiv.org/abs/1804.07203}{arXiv:1804.07203}.
+\end{itemize}
+
+\paragraph{RQ3 (invariance).}
+\begin{itemize}
+  \item Agrawal, Squires, Prasad, Uhler. The DeCAMFounder: non-linear causal discovery in the presence of hidden
+  variables. JRSSB 2023. \href{https://arxiv.org/abs/2102.07921}{arXiv:2102.07921}.
+  \item Kaltenpoth, Vreeken. Nonlinear causal discovery with latent confounders (NOCADILAC). ICML 2023 (no arXiv version).
+  \href{https://proceedings.mlr.press/v202/kaltenpoth23a.html}{PMLR}.
+  \item Locatello et al. Challenging common assumptions in the unsupervised learning of disentangled
+  representations. ICML 2019. \href{https://arxiv.org/abs/1811.12359}{arXiv:1811.12359}.
+  \item Grimmer, Knox, Stewart. Naive regression requires weaker assumptions than factor models to adjust for
+  multiple cause confounding. JMLR 2023. \href{https://arxiv.org/abs/2007.12702}{arXiv:2007.12702}.
+\end{itemize}
+
+\paragraph{RQ4 (diagnostics).}
+\begin{itemize}
+  \item Faller, Vankadara, Mastakouri, Locatello, Janzing. Self-compatibility: evaluating causal discovery without
+  ground truth. AISTATS 2024. \href{https://arxiv.org/abs/2307.09552}{arXiv:2307.09552}.
+  \item Eulig, Mastakouri, Bl\"obaum, Hardt, Janzing. Toward falsifying causal graphs using a permutation-based test. AAAI 2025.
+  \href{https://arxiv.org/abs/2305.09565}{arXiv:2305.09565}.
+  \item Reisach, Seiler, Weichwald. Beware of the simulated DAG! Causal discovery benchmarks may be easy to game. NeurIPS 2021. \href{https://arxiv.org/abs/2102.13647}{arXiv:2102.13647}.
+  \item Gamella, Peters, B\"uhlmann. Causal chambers as a real-world physical testbed for AI methodology. Nature MI
+  2025. \href{https://arxiv.org/abs/2404.11341}{arXiv:2404.11341}.
+\end{itemize}
+
+\section*{Glossary}
+\begin{description}[leftmargin=1.2em,itemsep=1pt]
+  \item[$X$, $d$] observed variables and their number. \textbf{$H$, $q$}: hidden confounders and their number.
+  \item[$\zhat$, $k$] learned latents (the proxy block) and their number. \textbf{$u$}: auxiliary variable.
+  \item[$\Rsq$] share of the variance of $H$ linearly explained by the whole block $\zhat$ (\code{span\_r2}).
+  \item[MCC] mean correlation between matched true and learned latents: an identifiability metric.
+  \item[Leakage] dependence of $\zhat$ on the tested pair beyond $H$ (\code{leak\_edges}).
+  \item[Pervasiveness] how many observed children each confounder has.
+  \item[Footprint] the set of observed variables a latent is adjacent to.
+  \item[Spurious / missed edge] estimated edge absent from / true edge absent from the estimate. Spurious edges between
+  pairs sharing a confounder are \code{spurious\_confounded}.
+  \item[Latent projection] the graph over $X$ implied by the full DAG once $H$ is marginalized: here the $X$-$X$ DAG
+  plus bidirected edges between confounded pairs.
+  \item[Always-conditioning] every CI test conditions on the whole block $\zhat$ (\code{pc\_always}).
+  \item[Leave-pair-out] the block used to test $(X_i,X_j)$ is computed without $X_i$ and $X_j$.
+\end{description}

@@ -1,0 +1,5 @@
+target,n,positive_rate,cv_auc,cv_balanced_acc,top_features
+skeleton F1 >= 0.7,7720,0.028,0.713,0.74,"desc_mean_abs_corr (0.74), edges_removed_vs_naive (0.11), desc_n_over_p (0.08), val_neg_elbo_per_var (0.06), uz_all_hetero (0.01)"
+beats naive PC,7720,0.394,0.522,0.521,"desc_n_over_p (0.27), desc_mean_abs_corr (0.24), uz_all_eta2_mean (0.22), desc_mean_abs_skew (0.19), desc_corr_condition_number (0.05)"
+good (train OFAT -> test random),1600,0.07,0.41,,
+beats_naive (train OFAT -> test random),1600,0.285,0.451,,

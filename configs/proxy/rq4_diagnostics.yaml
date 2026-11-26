@@ -1,0 +1,25 @@
+# RQ4 starter (ground-truth-free reliability signals): does the residual-confounding spectrum (and the
+# other diagnostics) rank-correlate with the gain over naive PC? Needs variety: many different worlds
+# on which augmentation sometimes helps and sometimes hurts. Two generator families (linear / mlp) let
+# you train on one and test on the other. ~1-2 h with 8 workers; start with --limit to look at a few.
+name: rq4_diagnostics
+data:
+  grid:
+    n_observed: [10, 30]
+    hidden_children: [2, 5, 15]
+    n_samples: [1000, 5000]
+    mechanism: [linear, mlp]
+    u_role: [A, B, D]
+  fixed: {n_hidden: 3, modulation: variance}
+  seeds: 2
+proxies:
+  - {kind: none}
+  - {kind: pca, k: [q, q+1]}
+  - {kind: ivae, k: [q, q+1]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [spectrum, copy, factorization, ux, elbo, leakage, edge_growth]

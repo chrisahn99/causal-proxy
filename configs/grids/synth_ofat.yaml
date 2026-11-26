@@ -1,0 +1,21 @@
+# Generic synthetic study (scripts/make_synthetic_study.py), OFAT family.
+# 4 u choices x 2 latent-dimension rules x 2 iVAE seeds = 16 graphs per dataset.
+name: synth_ofat
+design: factorial
+seeds: [0, 1]
+aux:
+  - none                 # plain VAE: non-identifiable control
+  - col:env              # the true environment label (modulates the hidden nodes at baseline)
+  - col:env_coarse       # environments merged into 2 groups: partly informative
+  - col:batch            # random label: uninformative control
+latent_dim:
+  - fixed:3              # = number of hidden nodes at baseline (misspecified in the n_hidden factor)
+  - elbo:1-6             # data-driven k
+ivae: [base]
+pc:
+  alpha: [0.01]
+  indep_test: [fisherz]
+  use_tiers: [true]      # latents before observed nodes (the pipeline's assumption)
+  max_k: [auto]
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true

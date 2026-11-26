@@ -1,0 +1,21 @@
+# Failure-mode study, random-design family (lighter: 4 aux x 1 k x 2 alpha x 2 seeds).
+name: failure_random
+design: factorial
+seeds: [0, 1]
+
+aux:
+  - none                     # plain VAE (non-identifiable control)
+  - all                      # every candidate (age, age_group, diet, sex)
+  - top1:hetero              # data-driven choice (resolves to age_group when u is informative)
+  - col:age_group+diet       # oracle u: exactly the segments that modulate H
+latent_dim:
+  - elbo:1-6                 # data-driven k
+ivae: [base]
+pc:
+  alpha: [0.01, 0.05]
+  indep_test: [fisherz]
+  use_tiers: [true]
+  max_k: [auto]
+
+probe: {model: {hidden_dim: 32, n_layers: 2}, training: {epochs: 80, lr: 0.005, early_stopping_patience: 15}}
+save_latents: true           # needed by the evaluation (MCC, u-z signals)

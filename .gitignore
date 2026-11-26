@@ -40,3 +40,30 @@ docs/tutorial/*.out
 docs/tutorial/*.fls
 docs/tutorial/*.fdb_latexmk
 docs/tutorial/*.synctex.gz
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out
+docs/report/*.fls
+docs/report/*.fdb_latexmk
+docs/report/*.synctex.gz
+docs/report/*.toc
+
+# Microbiome-inspired synthetic study (moved): regenerated data and run outputs
+synthetic_microbiome/data/
+synthetic_microbiome/results/
+synthetic_microbiome/docs/report/*.aux
+synthetic_microbiome/docs/report/*.log
+synthetic_microbiome/docs/report/*.out
+synthetic_microbiome/docs/report/*.fls
+synthetic_microbiome/docs/report/*.fdb_latexmk
+synthetic_microbiome/docs/report/*.synctex.gz
+synthetic_microbiome/docs/report/*.toc
+
+# Research-direction document: LaTeX build artifacts (the compiled PDF is versioned)
+docs/research_direction/*.aux
+docs/research_direction/*.log
+docs/research_direction/*.out
+docs/research_direction/*.fls
+docs/research_direction/*.fdb_latexmk
+docs/research_direction/*.synctex.gz
+docs/research_direction/*.toc

@@ -175,3 +175,14 @@ def test_sharding_partitions_runs(csv_path, tmp_path):
     full = run_grid([spec], grid, str(tmp_path / "s"), dry_run=True, verbose=False)
     ids = [set(p.run_id) for p in parts]
     assert set().union(*ids) == set(full.run_id) and sum(map(len, ids)) == len(full)
+
+
+def test_toy_new_options_and_defaults():
+    from cei_ivae.data import make_toy_microbiome
+    a = make_toy_microbiome(n_samples=200, seed=1)
+    b = make_toy_microbiome(n_samples=200, seed=1, hidden_strength=1.0, output="continuous")
+    assert np.allclose(a.df.filter(like="taxon").to_numpy(), b.df.filter(like="taxon").to_numpy())
+    c = make_toy_microbiome(n_samples=200, seed=1, output="compositional", seq_depth=1000,
+                            hidden_mechanism="nonlinear", noise_dist="laplace")
+    counts = c.df.filter(like="taxon").to_numpy()
+    assert np.allclose(counts.sum(1), 1000) and (counts >= 0).all()

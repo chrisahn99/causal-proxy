@@ -1,0 +1,80 @@
+\begin{summarybox}[The project in one page]
+\textbf{The setting.} We observe $d$ variables $X$ whose causal graph we want to learn. Some of them share
+\emph{hidden confounders} $H$: unmeasured common causes. A confounder makes its children look
+directly related, so causal-discovery algorithms such as PC draw \emph{spurious edges} between them.
+
+\medskip
+\textbf{The team's pipeline.} We learn latents $\zhat$ from $X$ with an identifiable VAE (iVAE). The iVAE uses an
+auxiliary variable $u$, such as an environment label. We then run PC on $[X,\zhat]$, hoping that
+conditioning on $\zhat$ works like conditioning on $H$, so that the spurious edges disappear. This is
+\emph{augmented} causal discovery with \emph{learned confounder proxies}.
+
+\medskip
+\textbf{The problem.} It does not work as hoped. Our own synthetic study finds the pipeline \emph{worse} than
+naive PC on most datasets, even when the latents recover $H$ well. The literature has no theory for
+this pipeline and no systematic study of it.
+
+\medskip
+\textbf{Our research question.} \emph{When does conditioning on learned confounder proxies help structure
+learning, and why does it fail otherwise?} We do not want a catalogue of failures. We want to explain them through
+two mechanisms, each with a measurable signature:
+\begin{enumerate}[label=\textbf{M\arabic*.},leftmargin=2.6em]
+  \item \textbf{Residual confounding.} $\zhat$ is an imperfect proxy of $H$. The confounding it misses is
+  detected more and more often as the sample size $N$ grows.
+  \item \textbf{Leakage.} $\zhat$ is computed \emph{from} the variables being tested. Conditioning on it
+  opens paths and deletes true edges. A \emph{leave-pair-out} encoder, which never sees the tested pair,
+  should remove this.
+\end{enumerate}
+We add a third idea: what matters for the graph is \emph{how much of $H$} the block $\zhat$ captures,
+$\Rsq$, not whether $\zhat$ is identifiable (\emph{fidelity is not usefulness}).
+
+\medskip
+\textbf{The four research questions} (one per team member, Section~\ref{sec:plan}):
+\begin{description}[leftmargin=1.2em,itemsep=1pt]
+  \item[RQ1] Does the spurious-edge rate rise with $N$ at fixed $\Rsq$? \hfill (mechanism M1)
+  \item[RQ2] Does the leave-pair-out encoder reduce missed edges? \hfill (mechanism M2)
+  \item[RQ3] Do iVAE, VAE and PCA proxies at matched $\Rsq$ give matched graphs? \hfill (invariance)
+  \item[RQ4] Does the residual-confounding spectrum rank-correlate with the gain over naive PC? \hfill (diagnostics)
+\end{description}
+
+\medskip
+\textbf{The paper we are aiming for} (Section~\ref{sec:contrib}) has five parts:
+\begin{itemize}
+  \item the two mechanisms, stated and demonstrated;
+  \item a structure-learning version of the \emph{deconfounder critique} from causal inference;
+  \item an invariance result;
+  \item a fix that follows from the mechanisms;
+  \item ground-truth-free diagnostics whose predictive power is \emph{measured}.
+\end{itemize}
+Targets: ICML, or IJCAI with lighter theory; CLeaR, UAI or TMLR as fallbacks.
+
+\medskip
+\textbf{The tools} are in the repository (\code{src/cei\_ivae/proxy/}, Section~\ref{sec:pipeline}). One YAML file
+describes a sweep, and one command runs it, in parallel and resumably. Every RQ has a starter config.
+\end{summarybox}
+
+\vspace{4pt}
+\begin{center}
+\begin{tikzpicture}
+  \node[box,fill=black!4] (q) at (0,0) {\textbf{Central question}\\ When does conditioning on\\ learned proxies $\zhat$ help?};
+  \node[box,fill=warn!8,text width=2.7cm]   (m1)   at (-5.7,-2.0) {\textbf{M1}: residual\\ confounding};
+  \node[box,fill=warn!8,text width=2.7cm]   (m2)   at (-1.9,-2.0) {\textbf{M2}: leakage\\ ($\zhat=g(X,u)$)};
+  \node[box,fill=accent!8,text width=2.7cm] (inv)  at ( 1.9,-2.0) {\textbf{Invariance}:\\ $\Rsq$, not MCC};
+  \node[box,fill=good!8,text width=2.7cm]   (diag) at ( 5.7,-2.0) {\textbf{Diagnostics}\\ without truth};
+  \node[box,text width=2.7cm] (r1) at (-5.7,-3.9) {\textbf{RQ1}\\ spurious edges vs.\ $N$};
+  \node[box,text width=2.7cm] (r2) at (-1.9,-3.9) {\textbf{RQ2}\\ leave-pair-out encoders};
+  \node[box,text width=2.7cm] (r3) at ( 1.9,-3.9) {\textbf{RQ3}\\ matched-$R^2$ proxies};
+  \node[box,text width=2.7cm] (r4) at ( 5.7,-3.9) {\textbf{RQ4}\\ predictive validity};
+  \foreach \a in {m1,m2,inv,diag} \draw[->,thick,black!50] (q.south) -- (\a.north);
+  \draw[->,thick] (m1) -- (r1); \draw[->,thick] (m2) -- (r2);
+  \draw[->,thick] (inv) -- (r3); \draw[->,thick] (diag) -- (r4);
+  \node[box,fill=black!4,text width=13.6cm] (paper) at (0,-5.9)
+    {\textbf{Paper:} mechanisms (RQ1, RQ2) $+$ deconfounder transfer $+$ invariance (RQ3) $+$ fix (RQ2)
+     $+$ diagnostics with measured validity (RQ4) $+$ real-data transfer};
+  \foreach \r in {r1,r2,r3,r4} \draw[->,thick,black!50] (\r.south) -- (\r.south |- paper.north);
+\end{tikzpicture}
+\end{center}
+
+\newpage
+\tableofcontents
+\newpage

@@ -1,0 +1,94 @@
+\section{The deconfounder critique, transferred to structure learning}
+\label{sec:deconf}
+
+Our pipeline has a close cousin in causal \emph{effect estimation}: the \textbf{deconfounder} of Wang and Blei
+(JASA 2019). Its critics already worked out, for effect estimation, why it fails. Our framing is to transfer
+that debate to \emph{structure learning}. As far as the literature review could find, \textbf{that link has not been made}
+(check again before claiming it).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  % left: deconfounder
+  \begin{scope}
+    \node[font=\small\bfseries] at (2.2,3.4) {Deconfounder (effect estimation)};
+    \node[hid] (h) at (1.8,2.4) {$H$};
+    \node[obs] (a1) at (0,1.0) {$A_1$};
+    \node[obs] (a2) at (1.2,1.0) {$A_2$};
+    \node[font=\small] (dots) at (2.4,1.0) {$\cdots$};
+    \node[obs] (am) at (3.6,1.0) {$A_m$};
+    \node[obs] (y) at (1.8,-0.6) {$Y$};
+    \foreach \x in {a1,a2,am} \draw[edge,hidc] (h) -- (\x);
+    \draw[edge] (a1) -- (y); \draw[edge] (a2) -- (y); \draw[edge] (am) -- (y);
+    \node[draw=latc!80!black,dashed,rounded corners,fit=(a1)(am),inner sep=3pt] (fa) {};
+    \node[lat,cond] (z) at (5.0,2.4) {$\hat Z$};
+    \draw[->,thick,latc!80!black] (fa.north east) -- node[right,font=\scriptsize,latc!60!black,pos=0.35]{factor model} (z);
+    \node[lbl,text width=5.6cm] at (2.2,-1.6) {learn $\hat Z$ from the \emph{many causes} $A$,\\
+      then adjust for $\hat Z$ when estimating $A\to Y$};
+  \end{scope}
+  \draw[->,very thick,black!40] (6.1,1.0) -- node[above,font=\footnotesize,black]{same move} (7.5,1.0);
+  % right: our pipeline
+  \begin{scope}[xshift=8.3cm]
+    \node[font=\small\bfseries] at (2.2,3.4) {Our pipeline (structure learning)};
+    \node[hid] (h) at (1.8,2.4) {$H$};
+    \node[obs] (x1) at (0,1.0) {$X_1$};
+    \node[obs] (x2) at (1.2,1.0) {$X_2$};
+    \node[font=\small] at (2.4,1.0) {$\cdots$};
+    \node[obs] (xd) at (3.6,1.0) {$X_d$};
+    \foreach \x in {x1,x2,xd} \draw[edge,hidc] (h) -- (\x);
+    \draw[edge] (x1) to[bend right=35] (x2);
+    \node[draw=latc!80!black,dashed,rounded corners,fit=(x1)(xd),inner sep=3pt] (fx) {};
+    \node[lat,cond] (z) at (5.0,2.4) {$\zhat$};
+    \draw[->,thick,latc!80!black] (fx.north east) -- node[right,font=\scriptsize,latc!60!black,pos=0.35]{iVAE (with $u$)} (z);
+    \node[lbl,text width=5.6cm] at (2.2,-1.6) {learn $\zhat$ from the \emph{many observed variables} $X$,\\
+      then condition on $\zhat$ in every CI test between $X$'s};
+  \end{scope}
+\end{tikzpicture}
+\caption{The deconfounder and our pipeline share one move: learn a substitute for the hidden confounder from
+the very variables whose relations you want, then condition on it.}
+\label{fig:deconf}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{P{4.2cm}LL}
+\toprule
+critique (effect estimation) & what it says & structure-learning analogue (our hypothesis) \\
+\midrule
+\textbf{Non-identification}\newline D'Amour (AISTATS 2019) &
+The effect is not identified in general from the causes alone; collect proxies instead. &
+Independence given $\zhat$ $\neq$ independence given $H$, \emph{in both directions}. Residual confounding is
+\textbf{M1}. \\
+\addlinespace
+\textbf{$\hat Z$ is a function of the causes}\newline Imai and Jiang (2019) &
+The substitute converges to a function of the observed causes, so adjusting for it partly adjusts for the
+causes themselves. &
+$\zhat=g(X,u)$ is a \emph{descendant} of the tested variables: collider opening, explaining away,
+determinism. This is \textbf{M2}. \\
+\addlinespace
+\textbf{Single-cause mediators and colliders}\newline Ogburn, Shpitser and Tchetgen Tchetgen (2019, 2020) &
+$\hat Z$ can contain mediators or colliders of single causes. Conditional independence of the causes given
+$\hat Z$ does not certify $\hat Z$. &
+\textbf{Copy latents} ($k>q$) absorb one variable and delete its edges. A good fit of the factorized prior does not
+certify the graph. \\
+\addlinespace
+\textbf{Pinpointing needs infinitely many causes}\newline Grimmer, Knox and Stewart (2023); Wang and Blei's reply (2020) &
+The substitute pins down the confounder only under ``strong infinite confounding''. &
+\textbf{Pervasiveness}: leakage per tested variable vanishes only as the number of children per confounder grows. A
+\emph{sufficient condition} for soundness is pervasive confounders plus encoders that exclude the tested pair. \\
+\addlinespace
+\textbf{What survives}\newline Adams and Hansen (JMLR 2025) &
+Substitute adjustment still targets a meaningful parameter when the latents are asymptotically recoverable. &
+A characterized regime where augmentation is sound. Finding it is the positive half of the paper. \\
+\bottomrule
+\end{tabularx}
+\caption{Mapping of the deconfounder debate onto augmented structure learning.}
+\label{tab:deconf}
+\end{table}
+
+\begin{keybox}[Why this framing matters]
+It turns ``our pipeline fails'' into a \emph{principled} statement that reviewers recognise. It predicts
+\emph{which} failures to expect (M1, M2, copy latents) and \emph{which} fix should work (leave-pair-out,
+pervasiveness). It also gives the theory part of the paper a precise target: a proposition with
+counterexamples in both directions, plus a sufficient condition.
+\end{keybox}

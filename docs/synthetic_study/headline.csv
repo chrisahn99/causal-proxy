@@ -1,0 +1,23 @@
+method,scope,proj_f1,proj_precision,proj_recall,frac_confounded_pairs_linked,mag_f1,dag_f1,proj_orient_acc,mcc,span_r2
+naive,baseline regime,0.567,0.431,0.854,0.778,0.859,0.567,0.564,,
+fci,baseline regime,0.575,0.442,0.854,0.762,0.858,0.575,,,
+pipeline (u = env),baseline regime,0.478,0.483,0.495,0.384,0.57,0.478,0.588,0.511,0.421
+pipeline (no u),baseline regime,0.443,0.467,0.435,0.344,0.523,0.443,0.49,0.473,0.402
+"pipeline (u = env, k by ELBO)",baseline regime,0.346,0.413,0.326,0.383,0.508,0.346,0.532,0.697,0.599
+oracle_xproj,baseline regime,0.555,0.45,0.754,0.651,0.783,0.555,0.55,,
+oracle_r0.95,baseline regime,0.765,0.703,0.854,0.228,0.628,0.765,0.654,,
+oracle_r0.99,baseline regime,0.906,0.975,0.854,0.0,0.493,0.906,0.699,,
+oracle_tiers,baseline regime,0.906,0.975,0.854,0.0,0.493,0.906,0.699,,
+oracle,baseline regime,0.906,0.975,0.854,0.0,0.493,0.906,0.55,,
+oracle_always,baseline regime,0.975,0.969,0.983,0.0,0.545,0.975,,,
+naive,all OFAT datasets,0.662,0.541,0.908,0.673,0.835,0.649,0.621,,
+fci,all OFAT datasets,0.666,0.547,0.908,0.664,0.832,0.653,,,
+pipeline (u = env),all OFAT datasets,0.545,0.568,0.564,0.385,0.596,0.536,0.532,0.457,0.357
+pipeline (no u),all OFAT datasets,0.555,0.586,0.555,0.343,0.573,0.547,0.543,0.423,0.344
+"pipeline (u = env, k by ELBO)",all OFAT datasets,0.459,0.566,0.425,0.304,0.495,0.452,0.57,0.565,0.48
+oracle_xproj,all OFAT datasets,0.632,0.558,0.774,0.542,0.75,0.627,0.679,,
+oracle_r0.95,all OFAT datasets,0.811,0.771,0.889,0.203,0.651,0.819,0.719,,
+oracle_r0.99,all OFAT datasets,0.89,0.918,0.884,0.042,0.571,0.905,0.754,,
+oracle_tiers,all OFAT datasets,0.897,0.932,0.884,0.03,0.564,0.913,0.757,,
+oracle,all OFAT datasets,0.897,0.932,0.884,0.03,0.564,0.913,0.638,,
+oracle_always,all OFAT datasets,0.918,0.909,0.949,0.033,0.585,0.931,,,

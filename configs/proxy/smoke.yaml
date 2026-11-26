@@ -1,0 +1,23 @@
+# Smoke test of the proxy-study pipeline: tiny worlds, every component once. ~1-2 minutes on 2 workers.
+#   python scripts/proxy_sweep.py --config configs/proxy/smoke.yaml --workers 2
+name: smoke
+data:
+  grid:
+    u_role: [A, C]
+  fixed: {n_samples: 1000, n_observed: 8, n_hidden: 2, hidden_children: 3, mechanism: linear, modulation: variance}
+  seeds: 1
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: 0.9}
+  - {kind: pca, encoder: [insample, lpo_exact]}
+  - {kind: ivae, encoder: [insample, crossfit, lpo_blocks], blocks: 3, folds: 2, preset: fast,
+     training: {epochs: 30}}
+model_seeds: 1
+discovery:
+  learner: [pc_always, pc_nodes, fci_nodes]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [false, true]
+  max_k: 2
+diagnostics: [spectrum, copy, factorization, ux, elbo, leakage, edge_growth]
