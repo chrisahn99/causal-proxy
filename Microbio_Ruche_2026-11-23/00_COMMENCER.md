@@ -19,7 +19,7 @@ cd "$MICROBIO_REPO"
 export MICROBIO_RUNS="$(dirname "$MICROBIO_REPO")/resultats_microbio_20261123"
 unzip -n "$HOME/Microbio_Ruche_2026-11-23.zip" -d "$(dirname "$MICROBIO_REPO")"
 export KIT="$(dirname "$MICROBIO_REPO")/Microbio_Ruche_2026-11-23/ruche.py"
-conda activate microbio
+source activate microbio
 python "$KIT" audit
 python "$KIT" preparer
 python "$KIT" verifier
