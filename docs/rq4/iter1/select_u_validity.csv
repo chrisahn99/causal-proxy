@@ -1,0 +1,30 @@
+signal,family,mean_auroc,n
+ux_drop,u-X,0.3835,250
+fact_abs_corr,factorization,0.41,200
+heldout_neg_elbo,ELBO,0.459,250
+g_added,graph change,0.46510416666666665,240
+g_frac_removed,graph change,0.46656378600823045,243
+stab_cca,seed stability,0.468,250
+g_rm_tri_frac,graph change,0.47794117647058826,204
+eg_slope,edge growth,0.4815,250
+eg_slope_rel,edge growth,0.4815,250
+top1_drop,spectrum,0.482,250
+eg_slope_frac,edge growth,0.4825,250
+spec_drop,spectrum,0.484,250
+spec_perm_z,spectrum,0.487,250
+g_rm_fp_frac,graph change,0.4871987951807229,166
+pr_drop,spectrum,0.494,250
+fact_reject_rate,factorization,0.4985549132947977,173
+copy_r2_max,copy,0.499,250
+pspec_top1,spectrum,0.501,250
+stab_jacc,seed stability,0.504,250
+spec_pr,spectrum,0.506,250
+copy_r2_mean,copy,0.51,250
+pred_gain,truth/model,0.514,250
+spec_ratio,spectrum,0.516,250
+spec_excess,spectrum,0.516,250
+spec_top1,spectrum,0.518,250
+spec_n_spikes,spectrum,0.558531746031746,126
+ux_reject_rate,u-X,0.6165,250
+mcc,truth/model,0.678,250
+span_r2,truth/model,0.717,250
