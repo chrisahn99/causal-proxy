@@ -1,0 +1,10 @@
+# RQ3 : U aléatoire et effets non linéaires
+
+Même graphe, innovations gaussiennes, indices d'observations (1 700 entraînement ; 300 test de l'environnement A), hyperparamètres CPU, graines d'optimisation et PC/Fisher-Z (alpha 0,01) que RQ3. Le F1 concerne les arêtes directes entre X. Les comparaisons sont appariées par monde, famille et graines d'entraînement ; l'unité de synthèse est le monde, pas la graine de réseau.
+
+1. `random_u` : Var(H)=1 partout ; mélange des étiquettes U uniquement sur les lignes d'entraînement, avec un RNG séparé, fréquences inchangées. Le bloc de test garde l'étiquette A constante pour éviter un effet de mélange à l'inférence. Les X,H bruts du test sont exactement ceux de référence, et les graphes PC sur X et oracle H sont vérifiés par rapport à la grille initiale (TP/FP/FN). VAE réentraîné sur ces données : contrôle du changement de distribution d'entraînement. La condition change deux facteurs à la fois ; une permutation de U seule sur les données hétéroscédastiques constituerait un contrôle distinct.
+2. `nonlinear_h` : U informatif inchangé ; effet de H sur X remplacé par tanh(H) standardisée par son écart-type en population dans A. Même fonction et coefficients dans tous les environnements, même graphe, liens X→X linéaires. L'oracle H brut et l'oracle g(H) contiennent la même information (g bijective sur son image) mais Fisher-Z peut réagir à cette reparamétrisation. La différence mesure la sensibilité du test à ces coordonnées, pas une différence de quantité d'information. On mesure le R² linéaire de récupération de H brut et, séparément, de g(H).
+
+Le pilote réutilise quatre mondes et trois graines par famille ; la grille complète reprend les vingt mondes et cent graines par famille pour chaque variante. Un résultat proche ne suffit pas à démontrer l'équivalence. Le bootstrap des mondes est un repère descriptif, par dimension.
+
+Fichiers inclus : une ligne par modèle/oracle avec F1, erreurs, bits des arêtes du triangle supérieur et R² ; une ligne agrégée par monde et méthode avec différence à la référence ; scripts.
