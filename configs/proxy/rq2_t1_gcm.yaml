@@ -1,0 +1,21 @@
+# RQ2 / T1 with a non-linear CI test, MLP worlds only: the leak-free (noisy-oracle) curve under GCM, to compare
+# with the learned proxies of rq2_t0_gcm.yaml (same worlds and dataset_ids; naive PC comes from that sweep).
+# Five R^2 levels and one noise draw, instead of 12 x 3 under Fisher-z, to keep the cost down.
+name: rq2_t1_gcm
+data:
+  grid:
+    n_observed: [10, 30]
+    hidden_children: [2, 5, 15]
+  fixed: {n_samples: 5000, n_hidden: 3, mechanism: mlp, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: noisy_oracle, r2: [0.5, 0.8, 0.9, 0.95, 0.99]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [gcm]
+  regressor: rff
+  max_samples: 5000
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage]

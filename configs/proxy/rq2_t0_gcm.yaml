@@ -1,0 +1,27 @@
+# RQ2 / T0 with a non-linear CI test, MLP worlds only. Same worlds (and dataset_ids) as the MLP half of
+# rq2_leave_pair_out.yaml, so every run pairs with its Fisher-z counterpart. GCM with random-Fourier-feature
+# ridge regressions (Shah & Peters 2020) on all 5000 rows, so N matches the Fisher-z runs.
+# Question: with a test that sees non-linear dependence, does the oracle recover its margin in MLP worlds, and
+# do leave-pair-out proxies get any of it? (~1 min to ~4 min per PC run.)
+name: rq2_t0_gcm
+data:
+  grid:
+    n_observed: [10, 30]
+    hidden_children: [2, 5, 15]
+  fixed: {n_samples: 5000, n_hidden: 3, mechanism: mlp, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: xproj, encoder: [insample, lpo_exact]}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact]}
+  - {kind: ivae, k: q, encoder: [insample, lpo_blocks], blocks: 5}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [gcm]
+  regressor: rff
+  max_samples: 5000
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage]

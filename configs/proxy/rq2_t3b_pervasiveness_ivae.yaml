@@ -1,0 +1,19 @@
+# RQ2 / T3b: the iVAE along the pervasiveness axis of T3 (linear worlds, 3 confounders), to check that it
+# moves on the same curve as the linear proxies. lpo_blocks trains 15 iVAEs per job (~4 min each job).
+name: rq2_t3b_pervasiveness_ivae
+data:
+  grid:
+    hidden_children: [2, 4, 8, 15, 30]
+  fixed: {n_observed: 30, n_hidden: 3, n_samples: 5000, mechanism: linear, modulation: variance, u_role: A}
+  seeds: 3
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: ivae, k: q, encoder: [insample, lpo_blocks], blocks: 5}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage]

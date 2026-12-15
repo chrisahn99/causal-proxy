@@ -1,0 +1,23 @@
+# RQ2 / T1 (sub-question 2.1): separate proxy quality from leakage.
+# Same worlds as rq2_leave_pair_out.yaml (T0). A noisy oracle is H + independent noise: it has a chosen
+# R^2(H | z) and NO dependence on X (mechanism M1 only). Interpolating its F1 / missed / spurious edges at
+# the span_r2 of xproj, pca and ivae (from T0, same dataset_id) gives what a proxy of that quality would do
+# without leakage. The gap insample -> noisy oracle is the M2 effect; lpo should close it.
+name: rq2_t1_matched_r2
+data:
+  grid:
+    n_observed: [10, 30]
+    hidden_children: [2, 5, 15]
+    mechanism: [linear, mlp]
+  fixed: {n_samples: 5000, n_hidden: 3, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: noisy_oracle, r2: [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99]}
+model_seeds: 3
+discovery:
+  learner: [pc_always, pc_nodes]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage]
