@@ -89,6 +89,28 @@ def test_blocks_keys_and_transforms(world):
     assert pm["span_r2"] > 0.99
 
 
+def test_leave_neighbourhood_out(world):
+    adj = (world.truth.D + world.truth.D.T) > 0
+    prov = build_proxy(ProxySpec(kind="xproj", encoder="lno_true"), world.X, world.U, world.H, adjacency=adj)
+    assert prov.pair_dependent
+    for i, j in [(0, 1), (2, 7), (3, 9)]:
+        key = prov.pair_key(i, j)
+        nb = set(np.flatnonzero(adj[i])) | set(np.flatnonzero(adj[j]))
+        assert {i, j} <= set(key)
+        assert nb <= set(key) or set(key) == {i, j}          # neighbourhood excluded, or the fallback
+    assert 0.0 <= prov.info["lno_fallback"] <= 1.0
+    with pytest.raises(ValueError):
+        build_proxy(ProxySpec(kind="xproj", encoder="lno_true"), world.X, world.U, world.H)
+    with pytest.raises(ValueError):
+        ProxySpec(kind="ivae", encoder="lno_est").validate()
+    # the estimated version runs end to end, and its block for (i, j) ignores X_i and X_j
+    est = build_proxy(ProxySpec(kind="pca", encoder="lno_est"), world.X, world.U, world.H)
+    res = pc_always(CITester(world.X, est), alpha=0.01)
+    assert res.adj.shape == (10, 10) and est.info["lno_mean_neighbours"] > 0
+    key = est.pair_key(1, 2)
+    assert 1 in key and 2 in key and est.get(key).shape == (len(world.X), est.k)
+
+
 def test_noisy_oracle_r2(world):
     prov = build_proxy(ProxySpec(kind="noisy_oracle", r2=0.8), world.X, world.U, world.H, seed=3)
     assert abs(proxy_metrics(world.truth, prov)["span_r2"] - 0.8) < 0.05

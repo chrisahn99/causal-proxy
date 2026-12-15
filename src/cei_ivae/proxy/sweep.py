@@ -132,7 +132,8 @@ def _job_cost(job: dict) -> float:
     base = d["n_samples"] * d["n_observed"] / 1e4
     if p["kind"] in ("vae", "ivae"):
         n_enc = {"insample": 1, "crossfit": p["folds"], "lpo_blocks": p["blocks"] * (p["blocks"] + 1) / 2,
-                 "lpo_exact": d["n_observed"] ** 2 / 2}[p["encoder"]]
+                 "lpo_exact": d["n_observed"] ** 2 / 2, "lno_true": d["n_observed"] ** 2 / 2,
+                 "lno_est": d["n_observed"] ** 2 / 2}[p["encoder"]]
         return 50 * n_enc * base
     return base
 
@@ -162,7 +163,8 @@ def run_job(job: dict, cfg: dict) -> tuple:
     ds = make_dataset(dcfg, job["data_seed"])
     spec = ProxySpec(**job["proxy"])
     t0 = time.time()
-    prov = build_proxy(spec, ds.X, ds.U, ds.H, seed=job["model_seed"])
+    prov = build_proxy(spec, ds.X, ds.U, ds.H, seed=job["model_seed"],
+                       adjacency=(ds.truth.D + ds.truth.D.T) > 0 if spec.encoder == "lno_true" else None)
     proxy_seconds = time.time() - t0
 
     base = dict(job_id=job["job_id"], dataset_id=job["dataset_id"], data_seed=job["data_seed"],
@@ -212,6 +214,9 @@ def run_job(job: dict, cfg: dict) -> tuple:
             row.update({f"learner_{k}": v for k, v in res.info.items() if k != "seconds"})
             adjs[f"{learner}|{test}|{alpha}|{int(bool(cond_u))}"] = res.adj.astype(np.int8)
         rows.append(row)
+    lno = {k: v for k, v in prov.info.items() if k.startswith("lno_")}     # leave-neighbourhood-out stats
+    for r in rows:
+        r.update(lno)
 
     if "edge_growth" in diags:
         counts = []

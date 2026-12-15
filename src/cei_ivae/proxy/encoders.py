@@ -29,6 +29,14 @@ Encoder variants (``encoder``)
                       X_i and X_j. ``blocks + blocks*(blocks-1)/2`` encoders in total.
     ``lpo_exact``     exact leave-pair-out: one encoder per pair, without X_i and X_j. Cheap for
                       linear kinds (pca, xproj); neural kinds need ``allow_expensive: true``.
+    ``lno_true``      leave-neighbourhood-out: the test of (X_i, X_j) uses an encoder trained without
+                      X_i, X_j *and their neighbours* in the true X-X skeleton (an instrument: it uses
+                      the truth). Removes the leakage that survives lpo_exact through the neighbours,
+                      which carry the tested pair's noise (RQ2, sub-question 2.5).
+    ``lno_est``       the same with the neighbours in the skeleton of naive PC on X (Fisher-z,
+                      alpha = 0.01, max_k = 3): the usable version.
+                      If excluding the neighbourhood leaves fewer than k + 2 features, both lno
+                      variants fall back to excluding the pair only (``info["lno_fallback"]``).
 
 Transforms (``transform``), applied after encoding, to test invariance claims
     ``none`` | ``rotate`` (random orthogonal mix) | ``nonlinear`` (invertible componentwise map,
@@ -49,7 +57,9 @@ from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
 
 KINDS = ("none", "oracle", "noisy_oracle", "xproj", "pca", "vae", "ivae")
-ENCODERS = ("insample", "crossfit", "lpo_blocks", "lpo_exact")
+ENCODERS = ("insample", "crossfit", "lpo_blocks", "lpo_exact", "lno_true", "lno_est")
+PAIR_ENCODERS = ("lpo_blocks", "lpo_exact", "lno_true", "lno_est")     # a different block per pair
+_PER_PAIR = ("lpo_exact", "lno_true", "lno_est")                       # one encoder per pair
 TRANSFORMS = ("none", "rotate", "nonlinear")
 NEURAL = ("vae", "ivae")
 _TRUTH_KINDS = ("oracle", "noisy_oracle", "xproj")
@@ -77,8 +87,8 @@ class ProxySpec:
         assert self.kind in KINDS, f"kind must be one of {KINDS}"
         assert self.encoder in ENCODERS, f"encoder must be one of {ENCODERS}"
         assert self.transform in TRANSFORMS, f"transform must be one of {TRANSFORMS}"
-        if self.encoder == "lpo_exact" and self.kind in NEURAL and not self.allow_expensive:
-            raise ValueError("lpo_exact with a neural encoder trains one model per pair; "
+        if self.encoder in _PER_PAIR and self.kind in NEURAL and not self.allow_expensive:
+            raise ValueError(f"{self.encoder} with a neural encoder trains one model per pair; "
                              "use lpo_blocks, or set allow_expensive: true")
 
     @property
@@ -161,10 +171,11 @@ class ProxyProvider:
     ``get(key)`` returns the (n, k) block computed without the observed variables in ``key``.
     ``pair_key(i, j)`` / ``node_key(j)`` give the key to use for the test of a pair / of the
     footprint edge latent -> X_j. For non-leave-pair-out encoders every key is ``()``.
+    ``adjacency`` (d x d, true X-X skeleton) is needed only by the ``lno_true`` encoder.
     """
 
     def __init__(self, spec: ProxySpec, X: np.ndarray, U: np.ndarray, H: Optional[np.ndarray],
-                 seed: int = 0, cache_size: int = 64):
+                 seed: int = 0, cache_size: int = 64, adjacency: Optional[np.ndarray] = None):
         spec.validate()
         self.spec, self.X, self.U, self.H, self.seed = spec, X, U, H, int(seed)
         self.n, self.d = X.shape
@@ -178,8 +189,11 @@ class ProxyProvider:
         if spec.kind in _TRUTH_KINDS and H is None:
             raise ValueError(f"proxy kind '{spec.kind}' needs the true H")
         self.encoder = spec.encoder if spec.uses_encoder else "insample"
-        self.pair_dependent = self.encoder in ("lpo_blocks", "lpo_exact")
+        self.pair_dependent = self.encoder in PAIR_ENCODERS
         self.info: Dict[str, float] = {}
+        self._nbrs: Optional[List[np.ndarray]] = None
+        if self.encoder in ("lno_true", "lno_est"):
+            self._nbrs = self._neighbourhoods(adjacency)
         self._val_losses: List[float] = []
         self._cache: "OrderedDict[Key, np.ndarray]" = OrderedDict()
         self._cache_size = cache_size
@@ -192,16 +206,46 @@ class ProxyProvider:
         if self.encoder == "lpo_blocks":          # train every block encoder up front
             for key in self.all_keys():
                 self.get(key)
-        elif self.encoder != "lpo_exact":         # one block for every pair: build it now
+        elif self.encoder not in _PER_PAIR:       # one block for every pair: build it now
             self.get(())
 
     # -- keys -------------------------------------------------------------------------------------
+    def _neighbourhoods(self, adjacency: Optional[np.ndarray]) -> List[np.ndarray]:
+        """Neighbours of each X_j in the true (lno_true) or naive-PC (lno_est) X-X skeleton."""
+        if self.encoder == "lno_true":
+            if adjacency is None:
+                raise ValueError("encoder 'lno_true' needs the true X-X adjacency (build_proxy(..., adjacency=))")
+            A = np.asarray(adjacency) != 0
+        else:
+            from .citests import CITester
+            from .learners import pc_always
+            A = pc_always(CITester(self.X, None), alpha=0.01, max_k=3, footprints=False,
+                          orient_edges=False).adj != 0
+        A = A | A.T
+        np.fill_diagonal(A, False)
+        self.info["lno_mean_neighbours"] = float(A.sum(1).mean())
+        self._lno_calls = self._lno_fallbacks = 0
+        return [np.flatnonzero(A[j]) for j in range(self.d)]
+
+    def _lno_key(self, core: Tuple[int, ...]) -> Key:
+        excl = set(core)
+        for j in core:
+            excl.update(int(v) for v in self._nbrs[j])
+        self._lno_calls += 1
+        if self.d - len(excl) < self.k + 2:       # too few features left: leave the pair out only
+            self._lno_fallbacks += 1
+            excl = set(core)
+        self.info["lno_fallback"] = self._lno_fallbacks / self._lno_calls
+        return tuple(sorted(excl))
+
     def pair_key(self, i: int, j: int) -> Key:
         if self.encoder == "lpo_exact":
             return tuple(sorted((int(i), int(j))))
         if self.encoder == "lpo_blocks":
             bl = {self._block_of[i], self._block_of[j]}
             return tuple(int(v) for v in np.flatnonzero(np.isin(self._block_of, list(bl))))
+        if self._nbrs is not None:
+            return self._lno_key((int(i), int(j)))
         return ()
 
     def node_key(self, j: int) -> Key:
@@ -209,6 +253,8 @@ class ProxyProvider:
             return (int(j),)
         if self.encoder == "lpo_blocks":
             return tuple(int(v) for v in np.flatnonzero(self._block_of == self._block_of[j]))
+        if self._nbrs is not None:
+            return self._lno_key((int(j),))
         return ()
 
     def all_keys(self) -> List[Key]:
@@ -216,8 +262,10 @@ class ProxyProvider:
             B = sorted(set(self._block_of.tolist()))
             groups = [[b] for b in B] + [list(c) for c in itertools.combinations(B, 2)]
             return [tuple(int(v) for v in np.flatnonzero(np.isin(self._block_of, g))) for g in groups]
-        if self.encoder == "lpo_exact":
-            return [(j,) for j in range(self.d)] + list(itertools.combinations(range(self.d), 2))
+        if self.encoder in _PER_PAIR:
+            keys = [self.node_key(j) for j in range(self.d)] + \
+                   [self.pair_key(i, j) for i, j in itertools.combinations(range(self.d), 2)]
+            return list(dict.fromkeys(keys))
         return [()]
 
     def metric_keys(self, max_keys: int = 10) -> List[Key]:
@@ -316,7 +364,8 @@ class ProxyProvider:
 
 
 def build_proxy(spec: ProxySpec, X: np.ndarray, U: np.ndarray, H: Optional[np.ndarray] = None,
-                seed: int = 0) -> ProxyProvider:
+                seed: int = 0, adjacency: Optional[np.ndarray] = None) -> ProxyProvider:
     """Build the proxy described by ``spec`` on data ``(X, U)``. ``H`` is needed only for the
-    truth-based kinds (``oracle``, ``noisy_oracle``, ``xproj``)."""
-    return ProxyProvider(spec, X, U, H, seed)
+    truth-based kinds (``oracle``, ``noisy_oracle``, ``xproj``), ``adjacency`` (the true X-X
+    skeleton) only for the ``lno_true`` encoder."""
+    return ProxyProvider(spec, X, U, H, seed, adjacency=adjacency)
