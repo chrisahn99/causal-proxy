@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RQ2: leakage and leave-pair-out encoders</title>
+<style>
+  @page { size: A4; margin: 2cm 2cm 2.2cm 2cm; }
+  :root { --accent: #2a78d6; --ink: #1d1d1f; --muted: #5b5b66; }
+  body { font-family: "Latin Modern Roman", "CMU Serif", Cambria, "Times New Roman", serif; font-size: 10.5pt;
+         line-height: 1.42; color: var(--ink); max-width: 17cm; margin: 0 auto; }
+  h1 { font-size: 17pt; text-align: center; margin: 0 0 4pt; line-height: 1.25; }
+  .subtitle { text-align: center; font-size: 11.5pt; margin: 0 0 2pt; }
+  .date { text-align: center; color: var(--muted); margin-bottom: 16pt; }
+  h2 { font-size: 13pt; margin: 20pt 0 6pt; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12pt 0 4pt; break-after: avoid; }
+  p { margin: 4pt 0 6pt; text-align: justify; hyphens: auto; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+  .abstract { margin: 0 1cm 14pt; font-size: 10pt; }
+  .abstract b.label { display: block; text-align: center; margin-bottom: 3pt; }
+  .keybox { border: 1.2px solid #1f5aa0; border-radius: 4px; background: #f3f7fd; margin: 10pt 0;
+            break-inside: avoid; }
+  .keybox .title { background: #1f5aa0; color: white; font-weight: bold; padding: 3pt 7pt; }
+  .keybox .body { padding: 5pt 9pt; }
+  .keybox ol, .keybox ul { margin: 2pt 0; padding-left: 16pt; }
+  .status { border: 1px dashed #b07a00; background: #fff8e6; padding: 4pt 8pt; font-size: 9.5pt; margin: 8pt 0; }
+  table { border-collapse: collapse; margin: 8pt auto; font-size: 9pt; break-inside: avoid; }
+  caption { caption-side: top; font-size: 9.5pt; text-align: left; padding-bottom: 4pt; }
+  thead th { border-top: 1.5px solid #000; border-bottom: 0.8px solid #000; padding: 3pt 6pt; text-align: center;
+             font-weight: bold; }
+  tbody td { padding: 2pt 6pt; text-align: right; }
+  tbody td.l { text-align: left; }
+  tbody tr:last-child td { border-bottom: 1.5px solid #000; }
+  tr.sep td { border-top: 0.5px solid #999; }
+  td.best { font-weight: bold; }
+  .defs td { text-align: left; vertical-align: top; }
+  ol, ul { margin: 4pt 0 6pt; padding-left: 20pt; }
+  li { margin: 2pt 0; }
+  .toc { columns: 2; font-size: 10pt; margin: 6pt 0 12pt; }
+  .toc ol { margin: 0; }
+  .todo { color: var(--muted); font-style: italic; }
+  figure { margin: 10pt auto; text-align: center; break-inside: avoid; }
+  figure img { width: 15cm; }
+  figcaption { font-size: 9.5pt; text-align: left; margin-top: 4pt; }
+  .conclusion { border-left: 3px solid var(--accent); padding: 2pt 0 2pt 9pt; margin: 8pt 0; }
+  td.nw, table.nw1 td:first-child { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<h1>Does leakage explain the failure of learned-proxy causal discovery, and does leave-pair-out fix it?</h1>
+<p class="subtitle">Research question 2 of the research direction, CEI 2026</p>
+<p class="date">Marcos, December 2026 · branch <code>experiments/rq2</code></p>
+
+<div class="status">This report covers the skeleton recovered by PC (tests T0–T6 and the rerun with a non-linear
+CI test). Orientations are not analysed here.</div>
+
+<div class="keybox"><div class="title">Main findings</div><div class="body"><ol>
+  <li><b>Leakage (M2) is real and large.</b> A proxy computed from all of <i>X</i> makes PC worse than ignoring
+  the confounders: F1 0.28–0.51 against 0.63 for naive PC (T0). At equal proxy quality, a proxy without leakage
+  does not lose (T1), so the loss is leakage. Cross-fitting the rows does not help, because the leak goes through
+  the columns.</li>
+  <li><b>Leave-pair-out removes it.</b> Dropping the two tested columns from the encoder cuts the leakage by a
+  factor of 4–5 and puts the learned proxies within 0.04–0.07 of F1 of a leak-free proxy of the same quality (T1).
+  Dropping the neighbours too removes most of what is left, for a further +0.015 (T4).</li>
+  <li><b>But without leakage, the pipeline only reaches naive PC.</b> The remaining failure is residual
+  confounding (M1): the part of <i>H</i> the proxy misses still links the confounder's children. A proxy needs
+  R²(<i>H</i> | <i>ẑ</i>) ≳ 0.9 at <i>N</i> = 5 000 to help much (T1, Section 9), more as <i>N</i> grows (T2),
+  and about 0.99 for the residual to be undetectable in the population (T5). The encoders here reach 0.3–0.66.</li>
+  <li><b>Leave-pair-out beats naive PC only where <i>H</i> is recoverable from the other columns:</b> one
+  confounder acting on a third or more of the variables (+0.04 to +0.26, linear worlds, T3), small samples (+0.05 at
+  <i>N</i> = 1 000, T2), and the B01 benchmark (R²(<i>H</i> | <i>X</i>) = 0.95) once the CI test is non-linear
+  (+0.05, against +0.06 for the oracle, Section 9).</li>
+  <li><b>In non-linear data the CI test matters as much as the proxy.</b> With Fisher-z even the true <i>H</i>
+  barely helps (F1 0.73 in MLP worlds, nothing on the benchmarks). With the non-linear GCM test it does (0.92;
+  +0.05–0.06 on the benchmarks). Leakage, and what leave-pair-out does about it, is the same under both tests.</li>
+</ol></div></div>
+
+<div class="toc"><ol>
+  <li>Setup shared by all tests</li>
+  <li>T0: leave-pair-out vs in-sample and cross-fitted encoders</li>
+  <li>T1: learned proxy vs leak-free noisy oracle</li>
+  <li>T2: block count K × sample size N</li>
+  <li>T3 / T3b: pervasiveness of the confounders</li>
+  <li>T4: leave-neighbourhood-out</li>
+  <li>T5: population partial correlations</li>
+  <li>T6: masked benchmarks B01 / G01</li>
+  <li>T0, T1 and T6 again with a non-linear CI test (GCM)</li>
+  <li>Conclusions</li>
+</ol></div>
+
+<!-- ================================================================== -->
+<h2>1&nbsp;&nbsp;Setup shared by all tests</h2>
+
+<p><b>Pipeline.</b> PC on the augmented data [<i>X</i>, <i>ẑ</i>], where <i>ẑ</i> is a proxy for the hidden
+confounders <i>H</i>. The target is the latent projection of the true DAG onto <i>X</i>. Fisher-z test,
+α = 0.01, conditioning sets of size at most 3. Section 9 repeats T0, T1 and T6 with a non-linear test (GCM).</p>
+
+<p><b>Two failure mechanisms</b> (research direction, Section 2):</p>
+<ul>
+  <li><b>M1, residual confounding.</b> <i>ẑ</i> explains only part of <i>H</i>. The dependence left between two
+  children of the same confounder is detected once <i>N</i> is large enough, and the pair stays linked.</li>
+  <li><b>M2, leakage.</b> <i>ẑ</i> = <i>g</i>(<i>X</i>) is computed from the very variables being tested.
+  Conditioning on it partly conditions on their own noise: true edges are explained away (missed edges), and
+  non-adjacent pairs are linked through the proxy acting as a collider (spurious edges between pairs that share
+  no confounder).</li>
+</ul>
+
+<table class="defs">
+<caption><b>Table 1.</b> Proxies.</caption>
+<thead><tr><th>Proxy</th><th>What it is</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><code>none</code></td><td>no proxy: naive PC on <i>X</i></td><td>baseline</td></tr>
+<tr><td><code>oracle</code></td><td>the true <i>H</i></td><td>upper bound</td></tr>
+<tr><td><code>noisy_oracle</code></td><td><i>H</i> + independent noise, with R²(<i>H</i> | <i>ẑ</i>) set by hand</td><td>M1 only, no leakage</td></tr>
+<tr><td><code>xproj</code></td><td>best linear function of <i>X</i> for <i>H</i> (fitted using <i>H</i>)</td><td>perfect linear encoder: M1 + M2 without encoder error</td></tr>
+<tr><td><code>pca</code></td><td>top-<i>q</i> principal components of <i>X</i></td><td>usable linear encoder</td></tr>
+<tr><td><code>ivae</code></td><td>iVAE latent with <i>k</i> = <i>q</i></td><td>encoder of the original pipeline</td></tr>
+</tbody></table>
+
+<table class="defs">
+<caption><b>Table 2.</b> Encoders: which data compute <i>ẑ</i> for the test of a pair (<i>a</i>, <i>b</i>).</caption>
+<thead><tr><th>Encoder</th><th>Data used to compute <i>ẑ</i></th></tr></thead>
+<tbody>
+<tr><td><code>insample</code></td><td>all of <i>X</i></td></tr>
+<tr><td><code>crossfit</code></td><td>all columns of <i>X</i>, rows split into folds (out-of-fold predictions)</td></tr>
+<tr><td><code>lpo_exact</code></td><td><i>X</i> without columns <i>a</i> and <i>b</i> (one encoder per pair)</td></tr>
+<tr><td><code>lpo_blocks</code> (<i>K</i>)</td><td>columns split into <i>K</i> blocks; <i>X</i> without the block(s) holding <i>a</i> and <i>b</i> (few encoders)</td></tr>
+<tr><td><code>lno_true</code> / <code>lno_est</code></td><td><i>X</i> without <i>a</i>, <i>b</i> and their neighbours in the true / naive-PC skeleton (Section 6)</td></tr>
+</tbody></table>
+
+<p><b>Learners.</b> <code>pc_always</code> conditions on the proxy block in every test. It is the only learner that
+accepts a pair-specific proxy, so it is the main one here. <code>pc_nodes</code> treats the proxy columns as
+ordinary nodes, so it can only be used with an in-sample proxy.</p>
+
+<p><b>Metrics</b>, against the latent projection: skeleton F1 (<code>proj_f1</code>); missed edges
+(<code>proj_fn</code>); spurious edges between pairs that share a hidden confounder (<code>spurious_confounded</code>,
+from M1 and M2) and between pairs that do not (<code>spurious_other</code>, M2 only); fraction of confounded
+non-adjacent pairs left linked; <code>span_r2</code> = R²(<i>H</i> | <i>ẑ</i>); <code>leak_edges</code>, how
+much of the tested variables' own noise the proxy carries.</p>
+
+<p><b>Worlds.</b> Generic synthetic SCMs (<code>cei_ivae.synthetic</code>). Unless stated otherwise: <i>q</i> = 3
+hidden confounders, each with <code>hidden_children</code> children, Gaussian noise, and an auxiliary variable
+<i>u</i> that modulates the variance of the confounders. Each variable is
+<i>x<sub>j</sub></i> = √(1−ν) <i>f<sub>j</sub></i>(parents) / <i>s<sub>j</sub></i> + √ν <i>ε<sub>j</sub></i>, with
+noise share ν = 0.5, where the parents include both hidden and observed ones. The mechanism <i>f<sub>j</sub></i>
+is either <b>linear</b> or <b>MLP</b> (a random one-hidden-layer tanh network of all parents), so in MLP worlds
+both <i>H</i> → <i>X</i> and <i>X</i> → <i>X</i> are non-linear. T0–T4 use both, half of the worlds each. T3b and
+T5 are linear only. The benchmarks of T6 are non-linear (SynTReN gene-regulation kinetics for B01,
+Gaussian-process mechanisms for G01). Two limits apply to the non-linear worlds. The Fisher-z test only sees
+linear dependence, so even the oracle loses there (T0: F1 0.98 linear vs 0.73 MLP); Section 9 lifts this limit
+with the GCM test. And xproj and PCA are linear encoders. Every table is produced by
+<code>python scripts/rq2_analysis.py</code>, which writes to <code>results/proxy/rq2_analysis/</code>.</p>
+
+<!-- ================================================================== -->
+<h2>2&nbsp;&nbsp;T0: leave-pair-out vs in-sample and cross-fitted encoders</h2>
+
+<p><b>Question.</b> If <i>ẑ</i> is computed without the two variables being tested, do the losses caused by
+leakage disappear? And is splitting the rows (cross-fitting, the usual fix in double machine learning) enough?</p>
+
+<p><b>Design</b> (<code>configs/proxy/rq2_leave_pair_out.yaml</code>, 950 runs). 50 worlds:
+<i>d</i> ∈ {10, 30} observed variables, <code>hidden_children</code> ∈ {2, 5, 15} (combinations with more children
+than observed variables dropped), linear and MLP mechanisms, 5 seeds, <i>N</i> = 5000, <i>q</i> = 3. Proxies
+<code>xproj</code>, <code>pca</code> and <code>ivae</code>, each with encoders <code>insample</code>,
+<code>crossfit</code> and leave-pair-out. The linear proxies use <code>lpo_exact</code>. The iVAE uses
+<code>lpo_blocks</code> with 5 blocks, because training one iVAE per pair is too expensive. <code>none</code> and
+<code>oracle</code> are the references.</p>
+
+<table>
+<caption><b>Table 3.</b> T0, <code>pc_always</code>, mean over the 50 worlds
+(<code>t0_summary.csv</code>). Missed = missed edges; spurious edges are counts per world. The
+<code>crossfit</code> rows are left out: they match <code>insample</code> to within 0.01 of F1 (item 2).</caption>
+<thead><tr><th>Proxy</th><th>Encoder</th><th>F1</th><th>Missed</th><th>Spurious<br>confounded</th>
+<th>Spurious<br>other</th><th>Confounded<br>pairs linked</th><th>span R²</th><th>Leak</th></tr></thead>
+<tbody>
+<tr><td class="l">none</td><td class="l">–</td><td class="best">0.633</td><td>2.50</td><td>25.3</td><td>1.4</td><td>0.73</td><td>–</td><td>–</td></tr>
+<tr><td class="l">oracle</td><td class="l">–</td><td class="best">0.857</td><td>1.22</td><td>6.1</td><td>1.5</td><td>0.18</td><td>1.00</td><td>0</td></tr>
+<tr class="sep"><td class="l">xproj</td><td class="l">insample</td><td>0.512</td><td>3.00</td><td>26.7</td><td>7.2</td><td>0.74</td><td>0.62</td><td>0.048</td></tr>
+<tr><td class="l">xproj</td><td class="l">lpo_exact</td><td>0.602</td><td>1.32</td><td>27.5</td><td>5.0</td><td>0.74</td><td>0.60</td><td>0.012</td></tr>
+<tr class="sep"><td class="l">pca</td><td class="l">insample</td><td>0.281</td><td>8.68</td><td>23.4</td><td>38.3</td><td>0.53</td><td>0.40</td><td>0.148</td></tr>
+<tr><td class="l">pca</td><td class="l">lpo_exact</td><td>0.601</td><td>1.56</td><td>27.3</td><td>4.9</td><td>0.74</td><td>0.40</td><td>0.039</td></tr>
+<tr class="sep"><td class="l">ivae</td><td class="l">insample</td><td>0.410</td><td>5.18</td><td>22.6</td><td>21.7</td><td>0.57</td><td>0.39</td><td>0.156</td></tr>
+<tr><td class="l">ivae</td><td class="l">lpo_blocks</td><td>0.613</td><td>1.40</td><td>27.9</td><td>3.7</td><td>0.76</td><td>0.37</td><td>0.033</td></tr>
+</tbody></table>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>Leave-pair-out removes the damage done by leakage.</b> The leak drops by a factor of 4–5. Missed edges
+  fall to the oracle's level (1.3–1.6 vs 1.2). Spurious edges between pairs that share no confounder, which only
+  leakage can create, drop from 38 to 5 for PCA and from 22 to 4 for the iVAE. F1 rises by +0.09 (xproj),
+  +0.32 (PCA) and +0.20 (iVAE).</li>
+  <li><b>Cross-fitting does nothing.</b> Its F1 is 0.517 (xproj), 0.280 (PCA) and 0.402 (iVAE), against 0.512,
+  0.281 and 0.410 in-sample, with the same leakage (0.048, 0.147, 0.150). The leak does not go through the rows but through the columns: the proxy
+  contains <i>X<sub>a</sub></i> and <i>X<sub>b</sub></i> themselves, out-of-fold as much as in-sample.</li>
+  <li><b>Leave-pair-out only brings the pipeline back to naive PC, not above it</b> (F1 0.60–0.61 vs 0.633).
+  Confounded pairs stay linked at the naive rate (0.74, vs 0.18 for the oracle). The proxies explain only
+  37–60% of <i>H</i> (span R²), so residual confounding (M1) is untouched.</li>
+  <li><b>Leakage predicts the outcome better than fidelity.</b> Across runs, the gain over naive PC correlates
+  more strongly with <code>leak_edges</code> (Spearman −0.73) than with <code>span_r2</code> (+0.47).</li>
+  <li><b>The learner matters too.</b> In-sample, <code>pc_nodes</code> beats <code>pc_always</code> (F1 0.625 vs
+  0.512 for xproj, 0.554 vs 0.281 for PCA, 0.589 vs 0.410 for the iVAE): it does not condition on <i>ẑ</i> in
+  every test, so it suffers less from leakage. It still does not beat naive PC, and it cannot use a pair-specific
+  proxy.</li>
+  <li><b>Where it helps and where it hurts.</b> By number of children per confounder, leave-pair-out is below
+  naive PC with 2 children (F1 0.79–0.82 vs 0.86) and 5 children (0.55–0.56 vs 0.57), and slightly above it with
+  15 (0.32 vs 0.30). It beats naive PC in only 26% (xproj), 36% (PCA) and 38% (iVAE) of the worlds.</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of T0.</b> Leakage (M2) is real and large, and dropping the tested columns
+from the encoder removes almost all of it. Row-wise cross-fitting is no substitute. Once M2 is gone, the pipeline
+sits at the level of naive PC, and what separates it from the oracle is residual confounding (M1). T1 tests this
+reading directly. With the non-linear GCM test (Section 9), the MLP worlds give the same picture: leave-pair-out
+still ends at naive PC, while the oracle's margin becomes much larger.</div>
+
+<!-- ================================================================== -->
+<h2>3&nbsp;&nbsp;T1: learned proxy vs leak-free noisy oracle at the same R²</h2>
+
+<p><b>Question.</b> T0 changes two things at once when it compares a learned proxy with the oracle: the proxy is
+less faithful to <i>H</i> (M1) and it is a function of <i>X</i> (M2). T1 separates the two. For each learned
+proxy, what would a proxy of <i>the same quality but without any leakage</i> achieve? The difference between
+the learned proxy and that reference is the cost of leakage alone.</p>
+
+<p><b>Design</b> (<code>configs/proxy/rq2_t1_matched_r2.yaml</code>, 1 850 jobs). The same 50 worlds as T0
+(same seeds, so the same datasets). The reference is the <b>noisy oracle</b>
+<i>ẑ<sub>k</sub></i> = <i>H<sub>k</sub></i> + noise, with the noise independent of everything and scaled so
+that R²(<i>H<sub>k</sub></i> | <i>ẑ<sub>k</sub></i>) equals a chosen value. It never looks at <i>X</i>, so it has
+residual confounding but no leakage (M1 only). We ran it at 12 quality levels, R² ∈ {0.05, 0.1, 0.2, …, 0.9,
+0.95, 0.99}, 3 noise draws each. In every world, this gives a curve "F1 of a leak-free proxy as a function of its
+quality". For each learned proxy of T0, we read that curve at the proxy's own span R² (linear interpolation, same
+world) and compare.</p>
+
+<figure>
+<img src="fig_t1_matched_r2.png" alt="F1 against proxy quality: noisy-oracle curve, naive PC line, and learned proxies before and after leave-pair-out">
+<figcaption><b>Figure 1.</b> Skeleton F1 against proxy quality (span R²), mean over the 50 worlds,
+<code>pc_always</code>. Grey curve: leak-free proxy (noisy oracle). Dashed line: naive PC. Hollow points: learned
+proxies in-sample. Filled points: the same proxies with leave-pair-out. In-sample proxies sit far below the
+leak-free curve at the same quality. Leave-pair-out lifts them almost onto it, and the curve itself is close to
+naive PC until R² ≈ 0.8.</figcaption>
+</figure>
+
+<table>
+<caption><b>Table 4.</b> T1, each learned proxy against the leak-free reference read at its own span R²
+(<code>t1_matched.csv</code>, <code>t1_leak_vs_gap.csv</code>). Gap = proxy − reference.
+Last column: share of worlds where |gap F1| ≤ 0.05.</caption>
+<thead><tr><th>Proxy</th><th>Encoder</th><th>span R²</th><th>F1</th><th>F1 leak-free</th><th>Gap F1</th>
+<th>Spurious other<br>(proxy / ref.)</th><th>Spearman<br>leak vs gap</th><th>|gap| ≤ 0.05</th></tr></thead>
+<tbody>
+<tr><td class="l">xproj</td><td class="l">insample</td><td>0.62</td><td>0.512</td><td>0.673</td><td>−0.161</td><td>7.2 / 1.4</td><td>−0.44</td><td>12%</td></tr>
+<tr><td class="l">xproj</td><td class="l">lpo_exact</td><td>0.60</td><td>0.602</td><td>0.671</td><td>−0.069</td><td>5.0 / 1.4</td><td>+0.08</td><td>42%</td></tr>
+<tr class="sep"><td class="l">pca</td><td class="l">insample</td><td>0.40</td><td>0.281</td><td>0.658</td><td>−0.377</td><td>38.3 / 1.4</td><td>−0.50</td><td>0%</td></tr>
+<tr><td class="l">pca</td><td class="l">lpo_exact</td><td>0.40</td><td>0.601</td><td>0.657</td><td>−0.056</td><td>4.9 / 1.4</td><td>+0.05</td><td>56%</td></tr>
+<tr class="sep"><td class="l">ivae</td><td class="l">insample</td><td>0.39</td><td>0.410</td><td>0.660</td><td>−0.250</td><td>21.7 / 1.4</td><td>−0.40</td><td>4%</td></tr>
+<tr><td class="l">ivae</td><td class="l">lpo_blocks</td><td>0.37</td><td>0.613</td><td>0.655</td><td>−0.042</td><td>3.7 / 1.4</td><td>+0.10</td><td>56%</td></tr>
+</tbody></table>
+
+<table>
+<caption><b>Table 5.</b> The leak-free curve alone (noisy oracle, mean over the 50 worlds,
+<code>t1_noisy_curve.csv</code>). Naive PC on the same worlds: F1 0.633, confounded pairs linked 0.73.</caption>
+<thead><tr><th>R²(<i>H</i> | <i>ẑ</i>)</th><th>0.05</th><th>0.3</th><th>0.5</th><th>0.7</th><th>0.8</th><th>0.9</th>
+<th>0.95</th><th>0.99</th></tr></thead>
+<tbody>
+<tr><td class="l">F1</td><td>0.636</td><td>0.642</td><td>0.652</td><td>0.663</td><td>0.681</td><td>0.724</td><td>0.792</td><td>0.850</td></tr>
+<tr><td class="l">Confounded pairs linked</td><td>0.73</td><td>0.74</td><td>0.72</td><td>0.69</td><td>0.61</td><td>0.50</td><td>0.31</td><td>0.19</td></tr>
+<tr><td class="l">Spurious, confounded</td><td>25.4</td><td>25.9</td><td>25.7</td><td>24.5</td><td>21.8</td><td>15.9</td><td>10.1</td><td>6.4</td></tr>
+</tbody></table>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>In-sample, almost all of the loss is leakage.</b> At the same quality, a leak-free proxy would score
+  0.66–0.67. The in-sample proxies score 0.28–0.51, so leakage costs 0.16 (xproj), 0.25 (iVAE) and 0.38 (PCA)
+  of F1. Within each in-sample proxy, the worlds with more leakage have a larger gap (Spearman −0.40 to −0.50).</li>
+  <li><b>Leave-pair-out closes most of the gap.</b> The remaining gap is 0.04–0.07, and it no longer tracks the
+  measured leakage (Spearman +0.05 to +0.10). In about half of the worlds it is within ±0.05. Missed edges are
+  even slightly below the reference (1.3–1.6 vs 1.6–1.7). What remains is mostly spurious edges between pairs
+  that share no confounder (3.7–5.0 vs 1.4): leakage that leave-pair-out does not remove, for instance through
+  the neighbours of the pair, which carry part of its noise (tested in T4). T3 (Section 5, item 4) suggests
+  that the reference may also be somewhat optimistic, so part of this remaining gap may not be leakage.</li>
+  <li><b>Even without leakage, these proxies would barely beat naive PC.</b> The leak-free curve is almost flat
+  up to R² ≈ 0.7 (F1 0.636 → 0.663, naive 0.633), and confounded pairs stay linked at the naive rate (0.69–0.74).
+  It only rises above R² ≈ 0.8, and a gain of +0.1 needs R² ≈ 0.93. The learned proxies have R² 0.37–0.62, where
+  the leak-free reference is only +0.02 to +0.04 above naive PC. That is the ceiling of any fix to leakage for
+  these proxies, and leave-pair-out gets to within 0.04–0.07 of it.</li>
+  <li><b>Why the curve is flat: residual confounding is detectable at N = 5000.</b> When a proxy explains
+  80% of <i>H</i>, the remaining 20% still creates a dependence between two children of the same confounder that
+  Fisher-z detects with 5000 samples. Section 7 (T5) computes these residual correlations exactly. The same
+  shape appears with the GCM test in the MLP worlds (Section 9, Table 18), so it is not an artefact of Fisher-z.</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of T1.</b> The reading of T0 holds. In-sample, the learned proxies lose to
+naive PC because of leakage (M2): at equal quality, a leak-free proxy does not lose. Leave-pair-out removes most
+of that loss, and what is left of it is small (0.04–0.07 of F1). But removing leakage cannot do more than reach
+the leak-free curve, and at the quality these encoders reach (R² ≤ 0.62), that curve sits at naive PC. To beat
+naive PC, a proxy needs R²(<i>H</i> | <i>ẑ</i>) above roughly 0.8–0.9 at N = 5000. The bottleneck is residual
+confounding (M1).</div>
+
+<!-- ================================================================== -->
+<h2>4&nbsp;&nbsp;T2: block count K × sample size N</h2>
+
+<p><b>Question.</b> Leave-pair-out has a price: the encoder sees fewer columns, so the proxy captures less of
+<i>H</i>. Residual confounding (M1) should get worse as <i>N</i> grows, because the test detects ever smaller
+residual dependences. T2 asks two things. How does the gain over naive PC change with <i>N</i>? And how many
+columns should be held out: is a coarse split into <i>K</i> blocks (few encoders, more columns dropped) better or
+worse than the exact version (one encoder per pair, two columns dropped)?</p>
+
+<p><b>Design</b> (<code>configs/proxy/rq2_t2_tradeoff.yaml</code>, 1 530 runs). <i>d</i> = 30,
+<i>q</i> = 3, <code>hidden_children</code> ∈ {2, 5, 15}, <i>N</i> ∈ {1 000, 5 000, 20 000}, linear and MLP,
+5 seeds (90 worlds). Proxies: <code>none</code>, <code>oracle</code>, the noisy oracle at R² 0.5, 0.8 and 0.95
+(leak-free references), and <code>xproj</code> and <code>pca</code> in-sample, with <code>lpo_exact</code>, and
+with <code>lpo_blocks</code> for <i>K</i> ∈ {2, 3, 5, 10}.</p>
+
+<p><b>How <code>lpo_blocks</code> works, and a caveat for small K.</b> The 30 columns are split at random into
+<i>K</i> blocks. To test a pair, the encoder drops the block of each variable: one block if both are in the same
+block, two otherwise. With <i>K</i> = 2, the 52% of pairs that fall in different blocks drop <i>both</i> blocks,
+that is, every column. Their proxy is then empty (PCA) or constant (xproj), and those pairs are tested exactly as
+in naive PC. The other 48% get a proxy built from 15 columns. <i>K</i> = 2 is therefore a mixture of naive PC
+and a weak proxy, not a milder leave-pair-out. With <i>K</i> = 3, pairs in different blocks (69%) keep 10 of
+30 columns. With <i>K</i> = 5 and 10 they keep 18 and 24. The <code>span_r2</code> reported for
+<code>lpo_blocks</code> is computed on single-block proxies, so it overstates the quality of the proxy that
+pairs in different blocks actually get.</p>
+
+<figure>
+<img src="fig_t2_gain_vs_n.png" alt="F1 gain over naive PC against sample size for the oracle, leak-free proxies and leave-pair-out proxies">
+<figcaption><b>Figure 2.</b> F1 gain over naive PC against <i>N</i>, mean over children, mechanisms and seeds
+(<code>t2_gain_proj_f1.csv</code>). Grey: oracle and leak-free proxies (noisy oracle) at R² 0.95, 0.8 and 0.5.
+Colour: learned proxies. Every proxy gains less as <i>N</i> grows, except the oracle. The leave-pair-out proxies
+go from a small gain at <i>N</i> = 1 000 to a loss at <i>N</i> ≥ 5 000.</figcaption>
+</figure>
+
+<table>
+<caption><b>Table 6.</b> F1 gain over naive PC by encoder and <i>N</i>, and span R² (mean over <i>N</i>)
+(<code>t2_gain_proj_f1.csv</code>, <code>t2_span_r2.csv</code>). Naive PC F1: 0.651, 0.610 and 0.592 at
+<i>N</i> = 1 000, 5 000 and 20 000.</caption>
+<thead><tr><th rowspan="2">Encoder</th><th colspan="4">xproj</th><th colspan="4">PCA</th></tr>
+<tr><th>1 000</th><th>5 000</th><th>20 000</th><th>span R²</th><th>1 000</th><th>5 000</th><th>20 000</th><th>span R²</th></tr></thead>
+<tbody>
+<tr><td class="l">insample</td><td>−0.082</td><td>−0.091</td><td>−0.095</td><td>0.67</td><td>−0.387</td><td>−0.386</td><td>−0.374</td><td>0.42</td></tr>
+<tr class="sep"><td class="l">lpo_blocks K = 2 *</td><td>+0.012</td><td>−0.011</td><td>−0.025</td><td>0.51</td><td>+0.003</td><td>−0.010</td><td>−0.021</td><td>0.33</td></tr>
+<tr><td class="l">lpo_blocks K = 3</td><td>+0.010</td><td>−0.018</td><td>−0.046</td><td>0.58</td><td>−0.002</td><td>−0.022</td><td>−0.043</td><td>0.37</td></tr>
+<tr><td class="l">lpo_blocks K = 5</td><td>+0.027</td><td>−0.020</td><td>−0.054</td><td>0.62</td><td>+0.014</td><td>−0.010</td><td>−0.037</td><td>0.40</td></tr>
+<tr><td class="l">lpo_blocks K = 10</td><td>+0.042</td><td>−0.016</td><td>−0.058</td><td>0.65</td><td>+0.017</td><td>−0.018</td><td>−0.045</td><td>0.41</td></tr>
+<tr><td class="l">lpo_exact</td><td>+0.047</td><td>−0.017</td><td>−0.063</td><td>0.66</td><td>+0.021</td><td>−0.015</td><td>−0.041</td><td>0.41</td></tr>
+<tr class="sep"><td class="l" colspan="9">Leak-free references: oracle +0.222 / +0.219 / +0.199; noisy oracle R² 0.95: +0.205 / +0.147 / +0.064;
+R² 0.8: +0.109 / +0.036 / +0.011; R² 0.5: +0.032 / +0.012 / +0.003.</td></tr>
+</tbody></table>
+<p style="font-size:9pt">* About half of the pairs are tested without any proxy (see the caveat above).</p>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>The gain of every imperfect proxy shrinks as N grows; only the oracle keeps it.</b> The oracle gains
+  +0.22 → +0.20 from <i>N</i> = 1 000 to 20 000. A leak-free proxy with R² 0.95 goes from +0.20 to +0.06, with
+  R² 0.8 from +0.11 to +0.01. This is M1 as predicted: with more data, the test detects the small dependence left
+  by the part of <i>H</i> that the proxy misses, and confounded pairs get linked again.</li>
+  <li><b>Leave-pair-out only pays at small N.</b> At <i>N</i> = 1 000, <code>lpo_exact</code> gains +0.047 (xproj)
+  and +0.021 (PCA). From <i>N</i> = 5 000 on, every leave-pair-out variant loses to naive PC, by up to 0.06 at
+  <i>N</i> = 20 000. The in-sample versions lose at every <i>N</i>.</li>
+  <li><b>At large N, the leave-pair-out proxies do worse than a leak-free proxy of the same quality.</b> xproj
+  with <code>lpo_exact</code> has R² 0.66, between the R² 0.5 and 0.8 noisy oracles, yet at <i>N</i> = 20 000 it
+  loses 0.063 where those gain +0.003 and +0.011. Some leakage is left, and it shows once <i>N</i> is large. This
+  is consistent with the residual spurious edges of T1 and is the target of T4.</li>
+  <li><b>Fewer blocks look better at large N, but for a trivial reason.</b> At <i>N</i> = 20 000, <i>K</i> = 2 is
+  the least bad variant (−0.02 vs −0.04 to −0.06). This is the caveat above: half of its pairs are tested like
+  naive PC, which is the best option at that <i>N</i>. Among the non-degenerate variants (<i>K</i> ≥ 3 and exact),
+  more columns (larger <i>K</i>) means a better proxy and a better F1 at <i>N</i> = 1 000, with little
+  difference at larger <i>N</i>. The exact version is the best at <i>N</i> = 1 000 for both proxies.</li>
+  <li><b>An unexplained effect.</b> At <i>N</i> = 20 000, conditioning on a proxy links
+  <i>more</i> confounded pairs than naive PC does: 56.5 spurious confounded edges per world for xproj
+  <code>lpo_exact</code> and 48.7 for the leak-free R² 0.5 proxy, against 44.5 for naive PC. Since the noisy oracle
+  shows it too, it is not leakage. We have not found the mechanism.</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of T2.</b> Sample size works against every imperfect proxy: the larger
+<i>N</i>, the smaller the residual dependence the test can see, so the higher the proxy quality needed to beat
+naive PC. With the proxies we have, leave-pair-out gives a small gain at <i>N</i> = 1 000 and a loss from
+<i>N</i> = 5 000 on. The choice of <i>K</i> is secondary: the exact version is as good as any block split, and the
+apparent advantage of <i>K</i> = 2 at large <i>N</i> comes from testing half of the pairs without a proxy.
+The iVAE was not run in T2 (about 10 h for the full design).</div>
+
+<!-- ================================================================== -->
+<h2>5&nbsp;&nbsp;T3 / T3b: pervasiveness of the confounders</h2>
+
+<p><b>Question.</b> A confounder that acts on many variables leaves a strong signature in <i>X</i>, so it is
+easier to recover, even without the two tested columns. It also spreads its weight over many variables, so a
+proxy built from <i>X</i> leaks less of each one. At the same time, the more children a confounder has, the more
+confounded pairs there are and the worse naive PC does. T3 asks from how many children per confounder
+leave-pair-out starts to beat naive PC, and how close it gets to the oracle there.</p>
+
+<p><b>Design.</b> T3 (<code>configs/proxy/rq2_t3_pervasiveness.yaml</code>, 1 260 runs): <i>d</i> = 30,
+<i>N</i> = 5 000, 1 or 3 hidden confounders, <code>hidden_children</code> ∈ {2, 3, 4, 6, 8, 11, 15, 20, 30}
+(30 = every observed variable), linear and MLP, 5 seeds. Proxies: <code>none</code>, <code>oracle</code>, the
+leak-free noisy oracle at R² 0.9, and <code>xproj</code> and <code>pca</code> in-sample and with
+<code>lpo_exact</code>. T3b (<code>rq2_t3b_pervasiveness_ivae.yaml</code>, 60 runs) adds the iVAE in-sample and
+with <code>lpo_blocks</code> (<i>K</i> = 5) on a subset: linear, 3 confounders, children ∈ {2, 4, 8, 15, 30},
+3 seeds.</p>
+
+<figure>
+<img src="fig_t3_pervasiveness.png" alt="F1 gain over naive PC against children per confounder, for one and three hidden confounders">
+<figcaption><b>Figure 3.</b> F1 gain over naive PC against the number of children per confounder, linear worlds,
+mean over seeds. Left: 1 hidden confounder. Right: 3 hidden confounders, with the iVAE of T3b. The oracle's
+margin grows with pervasiveness, because naive PC gets worse. With 1 confounder, the linear proxies beat naive
+PC from about 11 children on. With 3, every learned proxy stays within ±0.08 of naive PC at all levels.</figcaption>
+</figure>
+
+<table>
+<caption><b>Table 7.</b> T3, linear worlds: F1 gain over naive PC and span R² (in brackets) at selected
+pervasiveness levels. Naive PC F1 in the first row.</caption>
+<thead><tr><th rowspan="2"></th><th colspan="5">1 hidden confounder: children</th><th colspan="5">3 hidden confounders: children</th></tr>
+<tr><th>2</th><th>6</th><th>11</th><th>15</th><th>30</th><th>2</th><th>6</th><th>11</th><th>15</th><th>30</th></tr></thead>
+<tbody>
+<tr><td class="l">naive PC (F1)</td><td>0.968</td><td>0.802</td><td>0.569</td><td>0.371</td><td>0.164</td><td>0.926</td><td>0.610</td><td>0.401</td><td>0.310</td><td>0.231</td></tr>
+<tr class="sep"><td class="l">oracle</td><td>+0.02</td><td>+0.18</td><td>+0.41</td><td>+0.60</td><td>+0.81</td><td>+0.06</td><td>+0.38</td><td>+0.57</td><td>+0.67</td><td>+0.73</td></tr>
+<tr><td class="l">leak-free, R² 0.9</td><td>0.00</td><td>+0.06</td><td>+0.19</td><td>+0.18</td><td>+0.13</td><td>+0.02</td><td>+0.13</td><td>+0.18</td><td>+0.19</td><td>+0.18</td></tr>
+<tr class="sep"><td class="l">xproj in-sample</td><td>−0.06 (.62)</td><td>−0.02 (.81)</td><td>+0.07 (.90)</td><td>+0.11 (.92)</td><td>+0.28 (.96)</td><td>−0.22 (.59)</td><td>−0.04 (.80)</td><td>−0.01 (.84)</td><td>+0.02 (.87)</td><td>+0.05 (.89)</td></tr>
+<tr><td class="l">xproj leave-pair-out</td><td>−0.02 (.61)</td><td>−0.02 (.81)</td><td>+0.12 (.89)</td><td>+0.15 (.92)</td><td>+0.26 (.96)</td><td>−0.04 (.58)</td><td>−0.03 (.79)</td><td>0.00 (.84)</td><td>+0.03 (.86)</td><td>+0.02 (.89)</td></tr>
+<tr><td class="l">PCA in-sample</td><td>−0.38 (.01)</td><td>−0.32 (.50)</td><td>−0.12 (.72)</td><td>+0.09 (.88)</td><td>+0.28 (.93)</td><td>−0.67 (.13)</td><td>−0.38 (.62)</td><td>−0.16 (.75)</td><td>−0.08 (.81)</td><td>−0.01 (.87)</td></tr>
+<tr><td class="l">PCA leave-pair-out</td><td>−0.02 (.01)</td><td>−0.01 (.49)</td><td>+0.04 (.72)</td><td>+0.13 (.87)</td><td>+0.21 (.93)</td><td>−0.04 (.13)</td><td>−0.04 (.61)</td><td>0.00 (.74)</td><td>+0.02 (.81)</td><td>+0.02 (.86)</td></tr>
+<tr class="sep"><td class="l">iVAE in-sample (T3b)</td><td colspan="5" class="l">not run</td><td>−0.40 (.07)</td><td>−0.20 (.63)*</td><td>–</td><td>−0.08 (.83)</td><td>+0.02 (.88)</td></tr>
+<tr><td class="l">iVAE leave-pair-out (T3b)</td><td colspan="5" class="l">not run</td><td>−0.01 (.10)</td><td>−0.04 (.54)*</td><td>–</td><td>0.00 (.80)</td><td>+0.02 (.85)</td></tr>
+</tbody></table>
+<p style="font-size:9pt">* T3b uses 8 children instead of 6, and 3 seeds instead of 5.</p>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>Pervasiveness makes the proxies better and the leakage smaller.</b> From 2 to 30 children, the span R²
+  of PCA goes from 0.01 to 0.93 (1 confounder) and that of the iVAE from 0.10 to 0.85. The leakage of the
+  in-sample proxies drops by a factor of 10 (PCA 0.28 → 0.03). At 30 children, in-sample and leave-pair-out give
+  about the same F1: there is little left to remove.</li>
+  <li><b>With one confounder, leave-pair-out beats naive PC from about 11 children on</b> (a third of the
+  variables), by +0.12 to +0.26 for xproj and +0.04 to +0.21 for PCA in linear worlds. Below 8 children it is at
+  or slightly below naive PC. In MLP worlds the same pattern is weaker (at most +0.10, at 20–30 children).</li>
+  <li><b>With three confounders, no learned proxy really beats naive PC</b>: at most +0.03 for leave-pair-out
+  (xproj, PCA and iVAE alike), even at 30 children, where the proxies explain 85–89% of <i>H</i>. The oracle gains
+  +0.73 there, so the potential is large. The iVAE follows the same curve as the linear proxies.</li>
+  <li><b>The leak-free proxy does better than a learned one of the same quality.</b> With three confounders and
+  30 children, xproj with leave-pair-out explains 89% of <i>H</i>, the same as the noisy oracle (90%), and its
+  measured leakage is almost zero (0.001). Yet it leaves 38% of the confounded pairs linked against 18%, and gains
+  +0.02 against +0.18. Uneven recovery across confounders does not explain this (the worst one is still at 0.88).
+  Our likely explanation, not yet tested: the noisy oracle's error is independent of <i>X</i>, so the
+  observed variables in the conditioning set still bring extra information about <i>H</i> on top of it. A proxy
+  learned from <i>X</i> has already used all that information, so the conditioning set adds nothing. If this is
+  right, the noisy oracle of T1 is an optimistic reference, and part of the gap left after leave-pair-out there
+  is not leakage. That would make the M1 bottleneck even stronger than T1 suggests.</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of T3.</b> Pervasiveness is the condition under which learned proxies
+help: the confounder must reach a large share of the variables (about a third or more here) so that it can be
+recovered from the other columns. Then leakage is small, and leave-pair-out adds little over in-sample. With one
+such confounder, the gain over naive PC is real (+0.04 to +0.26, linear). With three, it vanishes, even at the
+same proxy quality. And at equal R², a proxy learned from <i>X</i> is worth less than an independent-noise proxy,
+which suggests that R²(<i>H</i> | <i>ẑ</i>) alone overstates how useful a learned proxy is.</div>
+
+<!-- ================================================================== -->
+<h2>6&nbsp;&nbsp;T4: leave-neighbourhood-out</h2>
+
+<p><b>Question.</b> After leave-pair-out, T0 and T1 still show more spurious edges between unconfounded pairs than
+a leak-free proxy produces (about 5 vs 1.4 per world), and T2 shows the loss growing with <i>N</i>. Some leakage
+is left. A natural route: the neighbours of the tested variables. If <i>c</i> is a child of <i>a</i>, then
+<i>X<sub>c</sub></i> contains part of the noise of <i>X<sub>a</sub></i>, and a proxy built from <i>X<sub>c</sub></i>
+carries that noise back into the test. In the worst case <i>c</i> is a common child of <i>a</i> and <i>b</i>:
+conditioning on a function of a collider opens the path <i>a</i> → <i>c</i> ← <i>b</i> and links the pair. T4
+asks whether also dropping the neighbours of <i>a</i> and <i>b</i> from the encoder removes this residual
+leakage, and what it costs.</p>
+
+<p><b>Design</b> (<code>configs/proxy/rq2_t4_neighbourhood.yaml</code>, 900 runs). <i>d</i> = 30, <i>q</i> = 3,
+<i>N</i> = 5 000, <code>hidden_children</code> ∈ {2, 5, 15}, <b>graph density</b> (expected degree of the
+<i>X</i>–<i>X</i> DAG) ∈ {1, 2, 3}, linear and MLP, 5 seeds (90 worlds). Density matters because denser graphs
+mean more neighbours, hence more of this leakage. Proxies <code>xproj</code> and <code>pca</code>, each with four
+encoders: <code>insample</code>, <code>lpo_exact</code>, and two new leave-neighbourhood-out encoders, which drop
+<i>a</i>, <i>b</i> and all their neighbours:</p>
+<ul>
+  <li><code>lno_true</code>: neighbours in the <b>true</b> skeleton. Not usable in practice: it is an instrument
+  that tells how much the idea could give. About 1.8 neighbours per variable on average.</li>
+  <li><code>lno_est</code>: neighbours in the skeleton found by <b>naive PC</b> (α = 0.01) on the same data. Usable.
+  Naive PC also links the children of the same confounder, so it finds more neighbours (4.3 per variable on
+  average), and some of them are exactly the columns that carry information on <i>H</i>.</li>
+</ul>
+<p>If fewer than <i>q</i> + 2 columns would remain, the encoder falls back to leave-pair-out (this never happened
+here). The code is in <code>cei_ivae.proxy.encoders</code> and is covered by
+<code>tests/test_proxy.py::test_leave_neighbourhood_out</code>.</p>
+
+<table>
+<caption><b>Table 8.</b> T4, mean over the 90 worlds (<code>t4_summary.csv</code>). Naive PC: F1 0.592, 3.5
+missed edges, 38.8 spurious confounded, 1.9 spurious other. Oracle: F1 0.819.</caption>
+<thead><tr><th>Proxy</th><th>Encoder</th><th>F1</th><th>Gain vs<br>naive</th><th>Missed</th><th>Spurious<br>confounded</th>
+<th>Spurious<br>other</th><th>span R²</th><th>Leak</th></tr></thead>
+<tbody>
+<tr><td class="l">xproj</td><td class="l">insample</td><td>0.507</td><td>−0.085</td><td>3.16</td><td>41.0</td><td>8.8</td><td>0.66</td><td>0.019</td></tr>
+<tr><td class="l">xproj</td><td class="l">lpo_exact</td><td>0.578</td><td>−0.014</td><td>1.74</td><td>42.0</td><td>6.3</td><td>0.66</td><td>0.006</td></tr>
+<tr><td class="l">xproj</td><td class="l">lno_true</td><td class="best">0.597</td><td>+0.005</td><td>1.80</td><td>42.7</td><td>2.7</td><td>0.64</td><td>0.002</td></tr>
+<tr><td class="l">xproj</td><td class="l">lno_est</td><td>0.586</td><td>−0.006</td><td>2.49</td><td>46.8</td><td>2.3</td><td>0.59</td><td>0.003</td></tr>
+<tr class="sep"><td class="l">pca</td><td class="l">insample</td><td>0.227</td><td>−0.365</td><td>11.49</td><td>36.7</td><td>55.8</td><td>0.42</td><td>0.115</td></tr>
+<tr><td class="l">pca</td><td class="l">lpo_exact</td><td>0.582</td><td>−0.009</td><td>1.87</td><td>42.2</td><td>5.8</td><td>0.42</td><td>0.036</td></tr>
+<tr><td class="l">pca</td><td class="l">lno_true</td><td class="best">0.596</td><td>+0.005</td><td>1.98</td><td>43.9</td><td>2.8</td><td>0.41</td><td>0.010</td></tr>
+<tr><td class="l">pca</td><td class="l">lno_est</td><td>0.588</td><td>−0.004</td><td>2.78</td><td>46.1</td><td>2.0</td><td>0.36</td><td>0.010</td></tr>
+</tbody></table>
+
+<table>
+<caption><b>Table 9.</b> Paired comparison with <code>lpo_exact</code> in the same world (<code>t4_paired.csv</code>).
+Share = share of worlds where the difference is positive; p = Wilcoxon signed-rank test.</caption>
+<thead><tr><th>Proxy</th><th>Encoder</th><th>ΔF1</th><th>Share ΔF1 &gt; 0</th><th>p</th><th>Δ missed</th><th>Δ spurious confounded</th></tr></thead>
+<tbody>
+<tr><td class="l">xproj</td><td class="l">lno_true</td><td>+0.019</td><td>76%</td><td>&lt; 0.001</td><td>+0.06</td><td>+0.7</td></tr>
+<tr><td class="l">xproj</td><td class="l">lno_est</td><td>+0.008</td><td>58%</td><td>0.048</td><td>+0.74</td><td>+4.8</td></tr>
+<tr class="sep"><td class="l">pca</td><td class="l">lno_true</td><td>+0.014</td><td>61%</td><td>&lt; 0.001</td><td>+0.11</td><td>+1.6</td></tr>
+<tr><td class="l">pca</td><td class="l">lno_est</td><td>+0.006</td><td>56%</td><td>0.072</td><td>+0.91</td><td>+3.8</td></tr>
+</tbody></table>
+
+<table>
+<caption><b>Table 10.</b> F1 by graph density and children per confounder, xproj (<code>t4_f1_degree_children.csv</code>).</caption>
+<thead><tr><th rowspan="2">Encoder</th><th colspan="3">degree 1: children</th><th colspan="3">degree 2: children</th><th colspan="3">degree 3: children</th></tr>
+<tr><th>2</th><th>5</th><th>15</th><th>2</th><th>5</th><th>15</th><th>2</th><th>5</th><th>15</th></tr></thead>
+<tbody>
+<tr><td class="l">naive PC</td><td>0.834</td><td>0.453</td><td>0.148</td><td>0.880</td><td>0.647</td><td>0.301</td><td>0.905</td><td>0.737</td><td>0.418</td></tr>
+<tr><td class="l">oracle</td><td>0.888</td><td>0.736</td><td>0.589</td><td>0.915</td><td>0.833</td><td>0.736</td><td>0.929</td><td>0.904</td><td>0.839</td></tr>
+<tr class="sep"><td class="l">lpo_exact</td><td>0.778</td><td>0.405</td><td>0.143</td><td>0.843</td><td>0.612</td><td>0.322</td><td>0.883</td><td>0.720</td><td>0.495</td></tr>
+<tr><td class="l">lno_true</td><td>0.827</td><td>0.436</td><td>0.149</td><td>0.871</td><td>0.632</td><td>0.321</td><td>0.904</td><td>0.743</td><td>0.491</td></tr>
+<tr><td class="l">lno_est</td><td>0.832</td><td>0.447</td><td>0.134</td><td>0.872</td><td>0.637</td><td>0.289</td><td>0.903</td><td>0.741</td><td>0.416</td></tr>
+</tbody></table>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>The residual leakage does go through the neighbours.</b> Dropping them cuts the measured leakage by a
+  further factor of 2–4 (PCA 0.036 → 0.010) and brings the spurious edges between unconfounded pairs from about
+  6 down to 2–3, close to naive PC (1.9). The leakage of leave-pair-out grows with graph density (PCA 0.022,
+  0.040, 0.046 for degree 1, 2, 3), as expected if it travels along edges. After leave-neighbourhood-out it is
+  0.004–0.015 at every density.</li>
+  <li><b>With the true neighbours, the gain is significant but small.</b> <code>lno_true</code> improves on
+  <code>lpo_exact</code> by +0.019 (xproj) and +0.014 (PCA) of F1, in 76% and 61% of the worlds
+  (p &lt; 0.001). That is just enough to reach naive PC (+0.005). The improvement is largest where leave-pair-out
+  lost most: few children per confounder (2), where <code>lno_true</code> recovers naive PC's F1 at every density.</li>
+  <li><b>With the estimated neighbours, part of the gain is lost.</b> <code>lno_est</code> improves on
+  <code>lpo_exact</code> by only +0.006 to +0.008 (p = 0.05–0.07), and it stays just below naive PC. Its proxy is
+  weaker (span R² 0.59 vs 0.64 for xproj), because naive PC's skeleton links the children of the same confounder,
+  so the encoder also drops columns that carry <i>H</i>. As a result it leaves more confounded pairs linked (+4.8)
+  and misses more true edges (+0.7). The cost is clearest with many children and a dense graph (degree 3,
+  15 children: 0.416 vs 0.495 for leave-pair-out).</li>
+  <li><b>Graph density helps the proxies relative to naive PC.</b> In the densest, most pervasive setting
+  (degree 3, 15 children), leave-pair-out and <code>lno_true</code> beat naive PC by +0.07–0.08. Elsewhere they are
+  at or below it.</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of T4.</b> The leakage that survives leave-pair-out does travel through the
+neighbours of the tested pair, and dropping them removes most of it. But this is a second-order correction:
+with the true graph it is worth about +0.015 of F1, enough to reach naive PC and no more. With the graph estimated
+by naive PC, which is all one has in practice, about half of that is lost, because the estimated neighbourhood also
+contains the confounder's other children. Leakage can be pushed close to zero, and the pipeline still stops at
+naive PC: what remains is residual confounding (M1).</div>
+
+<!-- ================================================================== -->
+<h2>7&nbsp;&nbsp;T5: population partial correlations</h2>
+
+<p><b>Question.</b> T0–T4 are simulations: every number mixes the effect we want with sampling noise, finite
+<i>N</i> and the search of PC. T5 removes all three. In a linear-Gaussian world every covariance can be computed
+exactly, so we can compute exactly the partial correlation that a CI test would estimate, with <i>H</i> or with a
+proxy in the conditioning set. That tells which residual dependences exist at all, how large they are, and from
+which <i>N</i> on a test would detect them. It also lets us check the conjecture of the research direction
+(Section 5.5).</p>
+
+<p><b>Design</b> (<code>scripts/rq2_t5_population.py</code>, no sampling).</p>
+<ul>
+  <li><b>Worlds.</b> <i>H</i> ~ N(0, <i>I</i><sub>3</sub>); <i>X</i> = <i>WX</i> + <i>LH</i> + <i>e</i>, with
+  <i>W</i> a random DAG (expected degree 2, weights ±[0.3, 0.8]), each confounder acting on <i>c</i> children
+  (loadings ±[0.5, 1.2]) and unit-variance noise. <i>d</i> = 30 with <i>c</i> ∈ {2, 3, 5, 8, 12, 20, 30}, and
+  <i>d</i> = 60 with <i>c</i> ∈ {2, 5, 12, 30, 60}, 10 random worlds per cell (120 worlds, about 119 000 pairs
+  per proxy). Every variable, every proxy and the noisy oracle's noise are linear maps of the same independent
+  Gaussian vector, so all covariances are exact.</li>
+  <li><b>Tests.</b> For every pair (<i>a</i>, <i>b</i>) with <i>a</i> before <i>b</i> in causal order, we take the
+  separating set the true graph gives, <i>S</i> = parents of <i>b</i> except <i>a</i>, and compute
+  ρ(<i>X<sub>a</sub></i>, <i>X<sub>b</sub></i> | <i>X<sub>S</sub></i>, <i>H</i>) and
+  ρ(<i>X<sub>a</sub></i>, <i>X<sub>b</sub></i> | <i>X<sub>S</sub></i>, <i>ẑ</i>). For a non-adjacent pair the first
+  is exactly 0, and the second is the residual that will become a spurious edge. For a true edge, the ratio of the
+  two measures how much of the edge the proxy explains away.</li>
+  <li><b>Detection.</b> Fisher-z at α = 0.01 detects a partial correlation ρ once
+  <i>N</i> &gt; <i>N</i>* = (<i>z</i><sub>α/2</sub> / atanh|ρ|)² + |<i>S</i>| + <i>k</i> + 3. So a residual
+  |ρ| ≈ 0.08 is detected from <i>N</i> ≈ 1 000, 0.036 from 5 000 and 0.018 from 20 000.</li>
+  <li><b>Proxies.</b> Oracle; noisy oracle (leak-free) at R² 0.8, 0.95, 0.99; xproj (= E[<i>H</i> | <i>X</i>], the
+  best linear encoder) in-sample, leave-pair-out and leave-neighbourhood-out (true neighbours); PCA in-sample and
+  leave-pair-out.</li>
+</ul>
+<p><b>Limits.</b> Linear-Gaussian only. One separating set per pair, while PC tries many, and the detection
+threshold is the usual first-order approximation. T5 therefore says which dependences exist and roughly when they
+become visible, not exactly what PC will output.</p>
+
+<figure>
+<img src="fig_t5_residual.png" alt="Median residual partial correlation in confounded pairs against the number of children, with detection thresholds">
+<figcaption><b>Figure 4.</b> Median |partial correlation| left between two children of the same confounder,
+given their separating set and the proxy, computed exactly (<i>d</i> = 30). Dotted horizontal lines: the value
+Fisher-z (α = 0.01) starts to detect at <i>N</i> = 1 000, 5 000 and 20 000. Every curve above a line means that most
+confounded pairs become spurious edges at that <i>N</i>. A leak-free proxy at R² 0.8 stays above the
+<i>N</i> = 1 000 line at every pervasiveness level. The learned proxies only drop below the <i>N</i> = 5 000 line with
+20 or more children, and none reaches the <i>N</i> = 20 000 line.</figcaption>
+</figure>
+
+<table>
+<caption><b>Table 11.</b> T5, <i>d</i> = 30: share of confounded non-adjacent pairs whose residual is detected
+(i.e. would become a spurious edge) at <i>N</i> = 1 000 / 5 000 / 20 000, and span R² (<code>summary.csv</code>).
+The oracle gives 0 everywhere.</caption>
+<thead><tr><th>Proxy</th><th colspan="2">2 children</th><th colspan="2">5 children</th><th colspan="2">12 children</th><th colspan="2">30 children</th></tr>
+<tr><th></th><th>detected</th><th>R²</th><th>detected</th><th>R²</th><th>detected</th><th>R²</th><th>detected</th><th>R²</th></tr></thead>
+<tbody>
+<tr><td class="l">leak-free R² 0.8</td><td>.59 / 1.0 / 1.0</td><td>.80</td><td>.76 / .99 / 1.0</td><td>.80</td><td>.65 / .89 / .94</td><td>.80</td><td>.66 / .86 / .93</td><td>.80</td></tr>
+<tr><td class="l">leak-free R² 0.95</td><td>0 / .21 / .86</td><td>.95</td><td>0 / .34 / .88</td><td>.95</td><td>.01 / .34 / .78</td><td>.95</td><td>.17 / .55 / .80</td><td>.95</td></tr>
+<tr><td class="l">leak-free R² 0.99</td><td>0 / 0 / 0</td><td>.99</td><td>0 / 0 / 0</td><td>.99</td><td>0 / 0 / .01</td><td>.99</td><td>0 / 0 / .18</td><td>.99</td></tr>
+<tr class="sep"><td class="l">xproj in-sample</td><td>1.0 / 1.0 / 1.0</td><td>.57</td><td>.97 / 1.0 / 1.0</td><td>.78</td><td>.50 / .85 / .93</td><td>.89</td><td>.22 / .59 / .80</td><td>.96</td></tr>
+<tr><td class="l">xproj leave-pair-out</td><td>.83 / .97 / 1.0</td><td>.55</td><td>.66 / .90 / .97</td><td>.77</td><td>.23 / .64 / .83</td><td>.88</td><td>.08 / .42 / .70</td><td>.95</td></tr>
+<tr><td class="l">xproj leave-nbhd-out</td><td>1.0 / 1.0 / 1.0</td><td>.49</td><td>.92 / 1.0 / 1.0</td><td>.74</td><td>.41 / .83 / .93</td><td>.87</td><td>.19 / .56 / .79</td><td>.94</td></tr>
+<tr class="sep"><td class="l">PCA in-sample</td><td>.72 / .90 / 1.0</td><td>.15</td><td>.64 / .84 / .94</td><td>.51</td><td>.50 / .76 / .87</td><td>.79</td><td>.34 / .67 / .83</td><td>.93</td></tr>
+<tr><td class="l">PCA leave-pair-out</td><td>.97 / 1.0 / 1.0</td><td>.15</td><td>.92 / .97 / .98</td><td>.49</td><td>.58 / .83 / .92</td><td>.78</td><td>.29 / .63 / .81</td><td>.92</td></tr>
+</tbody></table>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>Residual confounding is a population effect, not a finite-sample one.</b> A proxy that explains 80% of
+  <i>H</i> without any leakage leaves a partial correlation of about 0.10 between two children of the same
+  confounder, at every pervasiveness level. That is enough for Fisher-z to detect it from <i>N</i> ≈ 1 000. At
+  R² 0.95 the residual is about 0.03: invisible at <i>N</i> = 1 000, detected in 21–55% of the confounded pairs at
+  5 000 and in 78–88% at 20 000. Only R² 0.99 stays essentially clean up to 20 000. This is exactly the pattern of
+  the leak-free curves in T1 (flat until about 0.8) and T2 (the gain shrinks as <i>N</i> grows).</li>
+  <li><b>The best linear encoder needs very pervasive confounders.</b> xproj with leave-pair-out leaves a median
+  residual of 0.24 with 2 children, 0.11 with 5, 0.05 with 12 and 0.03 with 30. At <i>N</i> = 5 000, the share of
+  confounded pairs that become spurious edges goes from 97% (2 children) to 42% (30 children). With <i>d</i> = 60
+  and 60 children it falls to 13% at <i>N</i> = 5 000, but rises again to 44% at 20 000.</li>
+  <li><b>Leakage also inflates the residual of confounded pairs, and leave-pair-out removes that part.</b> In-sample
+  xproj leaves a median residual of 0.58 with 2 children, against 0.24 with leave-pair-out. The in-sample proxy
+  contains <i>X<sub>a</sub></i> and <i>X<sub>b</sub></i>, so conditioning on it creates a dependence of its own.</li>
+  <li><b>Leave-neighbourhood-out is worse than leave-pair-out for confounded pairs</b> (median 0.30 vs 0.24 with
+  2 children). Dropping the neighbours also drops information about <i>H</i> (span R² 0.49 vs 0.55), and here that
+  matters more than the leakage removed. This is the population counterpart of the trade-off seen in T4.</li>
+  <li><b>Explaining-away of true edges is a PCA in-sample effect.</b> In-sample PCA keeps only 50–80% of the
+  partial correlation of true edges (<i>d</i> = 30), so weak edges get missed. With leave-pair-out it keeps 95–98%,
+  and xproj keeps ≥ 97% with any encoder. Collider-type residuals between unconfounded pairs tell the same story:
+  at <i>N</i> = 5 000, in-sample PCA would add a spurious edge to 40–61% of them, leave-pair-out PCA to 10–31%.</li>
+  <li><b>The conjecture of Section 5.5 holds as a bound, but a loose one.</b> The conjecture is
+  |ρ(·|<i>ẑ</i>) − ρ(·|<i>H</i>)| = O(√ε + δ<sub>ab</sub>), with ε = 1 − R²(<i>ẑ</i> | <i>H</i>) and δ<sub>ab</sub> the
+  leakage of the pair. Over all pairs and learned proxies, the ratio |Δρ| / (√ε + δ<sub>ab</sub>) never exceeds
+  1.54 (median 0.016, 99th percentile 0.49). So a bound with a constant of about 1.5 holds in these worlds. But
+  the bound does not rank pairs: over all pairs, the rank correlation between |Δρ| and the bound is negative
+  (Spearman −0.36), because ε is the same for every pair of a world while the deviation is concentrated in the
+  confounded pairs. Restricted to confounded pairs, it becomes positive (+0.34 to +0.50).</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of T5.</b> The exact computation confirms the reading of the simulations
+and shows that it does not depend on PC's search or on sampling noise. The residual dependence left by an imperfect
+proxy exists in the population, and Fisher-z detects it at the sample sizes we use unless the proxy explains about
+99% of <i>H</i>. Learned encoders reach that only for confounders that act on nearly all variables, and not
+even then at <i>N</i> = 20 000. Leakage adds to the residual and leave-pair-out removes that part, but the rest is
+residual confounding (M1). The conjectured bound holds with a constant of about 1.5, but it is too loose to predict
+which pairs become spurious.</div>
+
+<!-- ================================================================== -->
+<h2>8&nbsp;&nbsp;T6: masked benchmarks B01 / G01</h2>
+
+<p><b>Question.</b> Do the findings carry over from our generator to benchmark data with a known graph, which
+someone else simulated with non-linear mechanisms?</p>
+
+<p><b>Design</b> (<code>scripts/rq2_t6_benchmarks.py</code>, 189 datasets). The root-masked datasets of the earlier
+benchmark batch (<code>data/processed/benchmarks/</code>, branch <code>experiments/marcos</code>): one or two root
+nodes of the true DAG are removed and play the role of <i>H</i>. The target is the latent projection over the
+remaining variables, as everywhere else.</p>
+<ul>
+  <li><b>B01</b> (SynTReN, simulated gene regulation): 10 graphs, 20 nodes, <i>N</i> = 500. 28 datasets with one
+  root masked and 26 with two. <i>H</i> is almost fully recoverable from <i>X</i>: R²(<i>H</i> | <i>X</i>) = 0.95
+  (linear). The roots of these graphs are strongly correlated with each other (maximum |corr| between roots
+  0.95–0.97), so the masked root is close to a linear copy of an observed one.</li>
+  <li><b>G01</b> (GraN-DAG, Erdős–Rényi graphs with Gaussian-process mechanisms): 50 graphs, 10 nodes,
+  <i>N</i> = 1 000. 85 datasets with one root masked and 50 with two. <i>X</i> carries little of <i>H</i>:
+  R²(<i>H</i> | <i>X</i>) = 0.35–0.38.</li>
+</ul>
+<p>These data have no auxiliary variable, so only the linear proxies are run: <code>none</code>,
+<code>oracle</code>, the leak-free noisy oracle at R² 0.9, and <code>xproj</code> and <code>pca</code> with
+<code>insample</code>, <code>lpo_exact</code>, <code>lno_true</code> and <code>lno_est</code>. <code>pc_always</code>,
+Fisher-z, α = 0.01. The prediction before running was that B01 would be a leakage regime (M2), where leave-pair-out
+gives the edges back, and G01 a residual-confounding regime (M1), where it cannot help.</p>
+
+<table>
+<caption><b>Table 12.</b> T6, mean per benchmark (<code>t6_summary.csv</code>).</caption>
+<thead><tr><th rowspan="2">Proxy</th><th colspan="4">B01 (54 datasets)</th><th colspan="4">G01 (135 datasets)</th></tr>
+<tr><th>F1</th><th>Missed</th><th>Spurious other</th><th>Leak</th><th>F1</th><th>Missed</th><th>Spurious other</th><th>Leak</th></tr></thead>
+<tbody>
+<tr><td class="l">naive PC</td><td>0.294</td><td>8.5</td><td>14.9</td><td>–</td><td>0.629</td><td>2.7</td><td>1.3</td><td>–</td></tr>
+<tr><td class="l">oracle</td><td>0.302</td><td>8.5</td><td>15.1</td><td>0</td><td>0.632</td><td>2.7</td><td>1.4</td><td>0</td></tr>
+<tr><td class="l">leak-free, R² 0.9</td><td>0.308</td><td>8.1</td><td>15.5</td><td>0</td><td>0.629</td><td>2.7</td><td>1.3</td><td>0</td></tr>
+<tr class="sep"><td class="l">xproj in-sample</td><td>0.253</td><td>9.7</td><td>16.4</td><td>0.008</td><td>0.523</td><td>2.7</td><td>3.9</td><td>0.145</td></tr>
+<tr><td class="l">xproj leave-pair-out</td><td>0.293</td><td>8.6</td><td>14.9</td><td>0.006</td><td>0.625</td><td>2.6</td><td>1.6</td><td>0.051</td></tr>
+<tr><td class="l">xproj lno_true</td><td>0.298</td><td>8.4</td><td>15.2</td><td>0.010</td><td>0.625</td><td>2.7</td><td>1.4</td><td>0.036</td></tr>
+<tr><td class="l">xproj lno_est</td><td>0.297</td><td>8.4</td><td>15.5</td><td>0.008</td><td>0.630</td><td>2.7</td><td>1.4</td><td>0.025</td></tr>
+<tr class="sep"><td class="l">PCA in-sample</td><td>0.216</td><td>10.3</td><td>18.7</td><td>0.265</td><td>0.406</td><td>3.3</td><td>7.0</td><td>0.424</td></tr>
+<tr><td class="l">PCA leave-pair-out</td><td>0.294</td><td>8.6</td><td>14.9</td><td>0.242</td><td>0.631</td><td>2.5</td><td>1.5</td><td>0.119</td></tr>
+<tr><td class="l">PCA lno_true</td><td>0.313</td><td>8.0</td><td>15.0</td><td>0.151</td><td>0.623</td><td>2.7</td><td>1.5</td><td>0.059</td></tr>
+<tr><td class="l">PCA lno_est</td><td>0.304</td><td>7.8</td><td>16.8</td><td>0.179</td><td>0.626</td><td>2.7</td><td>1.5</td><td>0.045</td></tr>
+</tbody></table>
+
+<table>
+<caption><b>Table 13.</b> T6, paired differences in F1 on the same dataset (<code>t6_paired.csv</code>). Wins /
+losses: share of datasets where the difference is positive / negative (the rest are ties).</caption>
+<thead><tr><th rowspan="2">Comparison</th><th colspan="3">B01</th><th colspan="3">G01</th></tr>
+<tr><th>ΔF1</th><th>wins</th><th>losses</th><th>ΔF1</th><th>wins</th><th>losses</th></tr></thead>
+<tbody>
+<tr><td class="l">oracle − naive</td><td>+0.008</td><td>52%</td><td>35%</td><td>+0.002</td><td>28%</td><td>21%</td></tr>
+<tr class="sep"><td class="l">xproj in-sample − naive</td><td>−0.041</td><td>31%</td><td>65%</td><td>−0.107</td><td>19%</td><td>70%</td></tr>
+<tr><td class="l">PCA in-sample − naive</td><td>−0.078</td><td>19%</td><td>80%</td><td>−0.223</td><td>14%</td><td>85%</td></tr>
+<tr class="sep"><td class="l">xproj: leave-pair-out − in-sample</td><td>+0.040</td><td>72%</td><td>24%</td><td>+0.102</td><td>71%</td><td>19%</td></tr>
+<tr><td class="l">PCA: leave-pair-out − in-sample</td><td>+0.078</td><td>76%</td><td>22%</td><td>+0.225</td><td>87%</td><td>13%</td></tr>
+<tr class="sep"><td class="l">xproj leave-pair-out − naive</td><td>−0.001</td><td>57%</td><td>41%</td><td>−0.005</td><td>21%</td><td>29%</td></tr>
+<tr><td class="l">PCA leave-pair-out − naive</td><td>0.000</td><td>48%</td><td>48%</td><td>+0.002</td><td>20%</td><td>30%</td></tr>
+<tr><td class="l">PCA lno_true − naive</td><td>+0.019</td><td>65%</td><td>30%</td><td>−0.007</td><td>10%</td><td>24%</td></tr>
+<tr><td class="l">PCA lno_est − naive</td><td>+0.010</td><td>61%</td><td>32%</td><td>−0.004</td><td>13%</td><td>20%</td></tr>
+</tbody></table>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>There is nothing to gain on either benchmark, not even for the oracle.</b> Conditioning on the true
+  masked root improves F1 by only +0.008 on B01 and +0.002 on G01. On B01, the masked root is nearly a copy of
+  another, observed root, so knowing it adds little. Also, PC with Fisher-z does poorly on these non-linear data
+  anyway (F1 0.29, about 15 spurious edges even with the oracle). On G01, the mechanisms are non-linear
+  (Gaussian processes) and Fisher-z is a linear test: conditioning on <i>H</i> removes only the linear part of
+  its effect, so confounded pairs stay linked even given the true <i>H</i>. The earlier batch shows that the
+  oracle does help on these same datasets with the non-linear test RCIT (see the conclusion below). With
+  Fisher-z, the benchmarks therefore cannot show a gain from a proxy. They can only show a loss.</li>
+  <li><b>The in-sample proxies cause that loss, as in the synthetic worlds.</b> In-sample PCA loses 0.08 (B01)
+  and 0.22 (G01) of F1, and xproj 0.04 and 0.11. The symptoms are the same: more missed edges and more spurious
+  edges between unconfounded pairs (PCA on G01: 7.0 vs 1.3).</li>
+  <li><b>Leave-pair-out removes the loss.</b> It improves on in-sample in 71–87% of the datasets
+  (+0.04 to +0.23) and brings both proxies back to naive PC (ΔF1 between −0.005 and +0.002).</li>
+  <li><b>On B01, leakage survives leave-pair-out for PCA, and dropping the neighbours removes more of it.</b>
+  PCA's leakage only falls from 0.265 to 0.242 with leave-pair-out. Because the variables are highly correlated,
+  the other columns still carry the noise of the tested pair. With the true neighbours removed it drops to 0.151, and
+  F1 rises slightly above naive PC (+0.019, better on 65% of the datasets). With the estimated neighbours, the
+  gain is +0.010.</li>
+  <li><b>With Fisher-z, the prediction holds only in part.</b> Leave-pair-out does give the edges back on B01, but
+  only to the level of naive PC, and the same happens on G01. With Fisher-z the two benchmarks do not separate M1
+  from M2. <i>Revised in Section 9:</i> with the non-linear GCM test they do. On B01 leave-pair-out then beats naive
+  PC by +0.05 (oracle +0.06), and on G01 it stays at naive PC, as predicted.</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of T6.</b> On real benchmark graphs with non-linear mechanisms, the part of
+the story about leakage carries over: in-sample proxies hurt, and leave-pair-out (and, on B01, leave-neighbourhood-out)
+removes the harm. The part about gains cannot be tested on these data with Fisher-z, because even the true <i>H</i>
+does not improve on naive PC there. This is a limit of the test as much as of the data. In the earlier benchmark
+batch (<code>experiments/marcos</code>, <code>docs/benchmarks_marcos/STATUS.md</code>), the same root-masked G01
+datasets gave the oracle a real gain with the non-linear test <b>RCIT</b> (confounded pairs linked 0.62 → 0.03,
+F1 0.81 → 0.85), but not with Fisher-z (0.59 → 0.47, F1 0.64 → 0.65). On <b>derived G01</b> data (same DAGs and
+hidden roots, redrawn with linear mechanisms, 2 000 rows and a 10-level environment), the oracle gained with both
+tests (F1 0.88 → 0.97, confounded pairs linked 0.84 → 0.01), while in-sample xproj stayed below naive PC (0.86).
+Section 9 repeats T6 with a non-linear test (it confirms the RCIT result and shows a gain for leave-pair-out
+on B01).</div>
+
+<!-- ================================================================== -->
+<h2>9&nbsp;&nbsp;T0, T1 and T6 again with a non-linear CI test (GCM)</h2>
+
+<p><b>Question.</b> Fisher-z only sees linear dependence. In the MLP worlds even the true <i>H</i> leaves most
+confounded pairs linked (T0), and on the benchmarks the oracle gains nothing (T6). Is the remaining failure of the
+learned proxies due to the proxy, or to a test that cannot see the non-linear dependence?</p>
+
+<p><b>Design.</b> The proxy framework does not have RCIT (only the older pipeline does). It has the
+<b>generalised covariance measure</b> (GCM, Shah &amp; Peters 2020), with random-Fourier-feature ridge regressions
+(<code>ci_test: gcm</code>, <code>regressor: rff</code>), which is from the same family as RCIT. Everything else is
+unchanged: <code>pc_always</code>, α = 0.01, max_k = 3, all rows (<code>max_samples</code> 5 000), so every run pairs
+with its Fisher-z counterpart on the same data.</p>
+<ul>
+  <li><b>T6-GCM</b> (<code>rq2_t6_benchmarks.py --ci-test gcm</code>): the same 189 benchmark datasets and proxies
+  as T6. This is also the validation of GCM: with RCIT, the oracle removed almost all confounded links on
+  root-masked G01.</li>
+  <li><b>T0-GCM</b> (<code>configs/proxy/rq2_t0_gcm.yaml</code>): the 25 MLP worlds of T0 (<i>d</i> ∈ {10, 30},
+  2, 5 or 15 children per confounder, <i>N</i> = 5 000, 5 seeds), with naive PC, the oracle, and xproj, PCA and the
+  iVAE, each in-sample and leave-pair-out (<code>lpo_blocks</code>, <i>K</i> = 5, for the iVAE). Crossfit is left out.</li>
+  <li><b>T1-GCM</b> (<code>configs/proxy/rq2_t1_gcm.yaml</code>): the leak-free curve on the same worlds, with
+  five R² levels (0.5, 0.8, 0.9, 0.95, 0.99) and one noise draw, instead of twelve levels and three draws.</li>
+</ul>
+<p>Cost: 1.6 h (T6), 19.4 h (T0) and 3.9 h (T1) on 7 cores. Almost all of it comes from the <i>d</i> = 30 worlds
+with 15 children per confounder: there the graph is dense, and one PC run takes 2–5 h against 2–5 min elsewhere.
+<code>lno_est</code> still estimates the neighbourhood with a Fisher-z naive PC.</p>
+
+<h3>T6 with GCM: the validation, and a first gain on benchmark data</h3>
+
+<table>
+<caption><b>Table 14.</b> T6, Fisher-z against GCM on the same datasets: skeleton F1 and the share of confounded
+pairs left linked (<code>t6g_vs_fisherz.csv</code>).</caption>
+<thead><tr><th rowspan="2">Proxy</th><th colspan="4">B01 (54 datasets)</th><th colspan="4">G01 (135 datasets)</th></tr>
+<tr><th>F1 FZ</th><th>F1 GCM</th><th>linked FZ</th><th>linked GCM</th><th>F1 FZ</th><th>F1 GCM</th><th>linked FZ</th><th>linked GCM</th></tr></thead>
+<tbody>
+<tr><td class="l">naive PC</td><td>0.294</td><td>0.337</td><td>0.44</td><td>0.32</td><td>0.629</td><td>0.638</td><td>0.56</td><td>0.51</td></tr>
+<tr><td class="l">oracle</td><td>0.302</td><td><b>0.397</b></td><td>0.31</td><td><b>0.12</b></td><td>0.632</td><td><b>0.689</b></td><td>0.53</td><td><b>0.03</b></td></tr>
+<tr><td class="l">leak-free, R² 0.9</td><td>0.308</td><td>0.354</td><td>0.39</td><td>0.28</td><td>0.629</td><td>0.658</td><td>0.52</td><td>0.32</td></tr>
+<tr class="sep"><td class="l">xproj in-sample</td><td>0.253</td><td>0.320</td><td>0.27</td><td>0.21</td><td>0.523</td><td>0.520</td><td>0.79</td><td>0.77</td></tr>
+<tr><td class="l">xproj leave-pair-out</td><td>0.293</td><td><b>0.386</b></td><td>0.42</td><td>0.29</td><td>0.625</td><td>0.635</td><td>0.59</td><td>0.53</td></tr>
+<tr class="sep"><td class="l">PCA in-sample</td><td>0.216</td><td>0.245</td><td>0.35</td><td>0.27</td><td>0.406</td><td>0.392</td><td>0.56</td><td>0.52</td></tr>
+<tr><td class="l">PCA leave-pair-out</td><td>0.294</td><td><b>0.381</b></td><td>0.46</td><td>0.33</td><td>0.631</td><td>0.649</td><td>0.62</td><td>0.57</td></tr>
+<tr><td class="l">PCA lno_true</td><td>0.313</td><td>0.385</td><td>0.46</td><td>0.32</td><td>0.623</td><td>0.639</td><td>0.61</td><td>0.56</td></tr>
+</tbody></table>
+
+<table>
+<caption><b>Table 15.</b> T6-GCM, paired differences in F1 against naive PC (GCM) on the same dataset
+(<code>t6g_paired.csv</code>).</caption>
+<thead><tr><th rowspan="2">Comparison</th><th colspan="3">B01</th><th colspan="3">G01</th></tr>
+<tr><th>ΔF1</th><th>wins</th><th>losses</th><th>ΔF1</th><th>wins</th><th>losses</th></tr></thead>
+<tbody>
+<tr><td class="l">oracle − naive</td><td>+0.060</td><td>74%</td><td>24%</td><td>+0.051</td><td>56%</td><td>24%</td></tr>
+<tr><td class="l">leak-free R² 0.9 − naive</td><td>+0.017</td><td>57%</td><td>41%</td><td>+0.020</td><td>44%</td><td>21%</td></tr>
+<tr class="sep"><td class="l">xproj in-sample − naive</td><td>−0.017</td><td>44%</td><td>54%</td><td>−0.119</td><td>16%</td><td>79%</td></tr>
+<tr><td class="l">PCA in-sample − naive</td><td>−0.092</td><td>15%</td><td>85%</td><td>−0.246</td><td>10%</td><td>90%</td></tr>
+<tr class="sep"><td class="l">xproj leave-pair-out − naive</td><td>+0.049</td><td>70%</td><td>30%</td><td>−0.003</td><td>19%</td><td>32%</td></tr>
+<tr><td class="l">PCA leave-pair-out − naive</td><td>+0.044</td><td>67%</td><td>30%</td><td>+0.011</td><td>25%</td><td>24%</td></tr>
+<tr><td class="l">PCA lno_true − naive</td><td>+0.048</td><td>70%</td><td>30%</td><td>+0.001</td><td>14%</td><td>19%</td></tr>
+</tbody></table>
+
+<h3>T0 and T1 with GCM: the MLP worlds</h3>
+
+<table class="nw1">
+<caption><b>Table 16.</b> T0, the 25 MLP worlds, Fisher-z against GCM (<code>gcm_t0_vs_fisherz.csv</code>,
+<code>gcm_t0_paired.csv</code>). ΔF1 and wins/losses: paired with naive PC under GCM.</caption>
+<thead><tr><th rowspan="2">Proxy</th><th rowspan="2">span R²</th><th colspan="2">F1</th><th colspan="2">confounded linked</th><th colspan="2">spurious other</th><th rowspan="2">ΔF1 GCM</th><th rowspan="2">wins / losses</th></tr>
+<tr><th>FZ</th><th>GCM</th><th>FZ</th><th>GCM</th><th>FZ</th><th>GCM</th></tr></thead>
+<tbody>
+<tr><td class="l">naive PC</td><td>–</td><td>0.603</td><td>0.633</td><td>0.70</td><td>0.68</td><td>2.4</td><td>0.4</td><td>–</td><td>–</td></tr>
+<tr><td class="l">oracle</td><td>1</td><td>0.733</td><td><b>0.923</b></td><td>0.36</td><td><b>0.04</b></td><td>2.5</td><td>0.4</td><td><b>+0.290</b></td><td>100% / 0%</td></tr>
+<tr class="sep"><td class="l">xproj in-sample</td><td>0.55</td><td>0.489</td><td>0.493</td><td>0.71</td><td>0.69</td><td>9.5</td><td>8.0</td><td>−0.140</td><td>12% / 84%</td></tr>
+<tr><td class="l">xproj leave-pair-out</td><td>0.53</td><td>0.591</td><td>0.614</td><td>0.69</td><td>0.65</td><td>4.6</td><td>2.7</td><td>−0.019</td><td>36% / 56%</td></tr>
+<tr class="sep"><td class="l">PCA in-sample</td><td>0.34</td><td>0.289</td><td>0.292</td><td>0.53</td><td>0.52</td><td>37.1</td><td>36.5</td><td>−0.341</td><td>0% / 100%</td></tr>
+<tr><td class="l">PCA leave-pair-out</td><td>0.33</td><td>0.583</td><td>0.620</td><td>0.68</td><td>0.67</td><td>5.2</td><td>2.6</td><td>−0.013</td><td>36% / 56%</td></tr>
+<tr class="sep"><td class="l">iVAE in-sample</td><td>0.32</td><td>0.420</td><td>0.421</td><td>0.54</td><td>0.53</td><td>18.5</td><td>17.4</td><td>−0.212</td><td>12% / 88%</td></tr>
+<tr><td class="l">iVAE <code>lpo_blocks</code></td><td>0.31</td><td>0.594</td><td>0.622</td><td>0.69</td><td>0.70</td><td>4.2</td><td>2.2</td><td>−0.010</td><td>40% / 52%</td></tr>
+</tbody></table>
+
+<table>
+<caption><b>Table 17.</b> F1 gain over naive PC (GCM) by children per confounder, MLP worlds
+(<code>gcm_t0_gain_children.csv</code>).</caption>
+<thead><tr><th>Proxy</th><th>2 children</th><th>5 children</th><th>15 children</th></tr></thead>
+<tbody>
+<tr><td class="l">oracle</td><td>+0.079</td><td>+0.349</td><td>+0.592</td></tr>
+<tr><td class="l">xproj leave-pair-out</td><td>−0.064</td><td>+0.003</td><td>+0.027</td></tr>
+<tr><td class="l">PCA leave-pair-out</td><td>−0.047</td><td>+0.004</td><td>+0.018</td></tr>
+<tr><td class="l">iVAE <code>lpo_blocks</code></td><td>−0.038</td><td>0.000</td><td>+0.023</td></tr>
+</tbody></table>
+
+<figure>
+<img src="fig_gcm_mlp.png" alt="Skeleton F1 against span R2 in the MLP worlds, Fisher-z and GCM">
+<figcaption><b>Figure 5.</b> MLP worlds of T0/T1: skeleton F1 against proxy quality. Grey: Fisher-z; black: GCM.
+Solid lines: the leak-free proxy (noisy oracle, ending at the oracle, R² = 1); dashed: naive PC. Points: the learned
+proxies under GCM, in-sample (open) and leave-pair-out (filled).</figcaption>
+</figure>
+
+<table>
+<caption><b>Table 18.</b> The leak-free curve on the MLP worlds, Fisher-z against GCM
+(<code>gcm_t1_vs_fisherz.csv</code>, <code>gcm_t1_curve.csv</code>). Naive PC: 0.603 (Fisher-z), 0.633 (GCM).</caption>
+<thead><tr><th>R² of the proxy</th><th>0.5</th><th>0.8</th><th>0.9</th><th>0.95</th><th>0.99</th><th>1 (oracle)</th></tr></thead>
+<tbody>
+<tr><td class="l">F1, Fisher-z</td><td>0.625</td><td>0.651</td><td>0.675</td><td>0.701</td><td>0.722</td><td>0.733</td></tr>
+<tr><td class="l">F1, GCM</td><td>0.655</td><td>0.692</td><td>0.745</td><td>0.815</td><td>0.912</td><td>0.923</td></tr>
+<tr><td class="l">gain over naive, GCM</td><td>+0.022</td><td>+0.059</td><td>+0.112</td><td>+0.182</td><td>+0.279</td><td>+0.290</td></tr>
+<tr><td class="l">confounded linked, GCM</td><td>0.67</td><td>0.57</td><td>0.40</td><td>0.21</td><td>0.06</td><td>0.04</td></tr>
+</tbody></table>
+
+<h3>What we see</h3>
+<ol>
+  <li><b>GCM passes the validation.</b> On root-masked G01 the oracle now leaves 3% of the confounded pairs linked
+  (53% with Fisher-z), as RCIT did in the earlier batch (0.62 → 0.03). It gains +0.051 of F1 on G01 and +0.060 on
+  B01, where it gained nothing with Fisher-z. RCIT does not need to be added to the shared code.</li>
+  <li><b>In the MLP worlds, the test was the oracle's bottleneck.</b> With GCM the oracle reaches F1 0.923 (0.733
+  with Fisher-z) and leaves 4% of the confounded pairs linked (36%), approaching its F1 of 0.98 in the linear worlds.
+  Its gain over naive PC grows with the children per confounder, up to +0.59 at 15 children. The leak-free curve
+  becomes much steeper, but only at the top: +0.02 at R² 0.5, +0.06 at 0.8, +0.11 at 0.9, +0.28 at 0.99. So the
+  flat-then-steep shape of T1 is not an artefact of Fisher-z: a proxy needs R² ≳ 0.9 before it helps much.</li>
+  <li><b>The learned proxies do not get that gain in the MLP worlds.</b> With leave-pair-out, all three end within
+  0.02 of naive PC (ΔF1 −0.010 to −0.019, losing slightly more often than winning), as with Fisher-z. The reason is
+  their quality: the linear encoders recover only span R² 0.31–0.55 of <i>H</i> here, which is where the leak-free
+  curve is itself barely above naive PC. They sit about 0.04–0.05 below that curve at the same span R²
+  (<code>gcm_t1_matched.csv</code>; for span R² below 0.5 the curve is read at 0.5, so this gap is an upper bound). With
+  15 children they gain a little (+0.02 to +0.03), again in line with T3.</li>
+  <li><b>Leakage does not depend on the test.</b> The in-sample proxies lose as much under GCM as under Fisher-z
+  (PCA 0.29, iVAE 0.42, xproj 0.49), with the same leakage and the same spurious edges between unconfounded pairs.
+  Leakage comes from the proxy containing the tested pair's own noise, which any CI test detects.</li>
+  <li><b>On B01, leave-pair-out now clearly beats naive PC.</b> xproj with leave-pair-out gains +0.049 (better on
+  70% of the datasets), PCA +0.044 and PCA <code>lno_true</code> +0.048, against +0.060 for the oracle: most of the
+  oracle's gain. With Fisher-z the same encoders were at naive PC. This is the first benchmark result where a learned
+  proxy beats naive PC, and it happens where <i>H</i> is recoverable from <i>X</i> (R² 0.95). The gain does not come
+  mainly from deconfounding (confounded pairs linked 0.32 → 0.29 for xproj, against 0.12 for the oracle), but from
+  fewer missed edges and fewer spurious edges between unconfounded pairs, where xproj matches the oracle.</li>
+  <li><b>On G01, where <i>X</i> carries little of <i>H</i> (R² 0.37), they stay at naive PC</b> (ΔF1 −0.003 and
+  +0.011), as predicted for a residual-confounding regime (M1).</li>
+</ol>
+
+<div class="conclusion"><b>Conclusion of the GCM rerun.</b> The non-linear test removes the second bottleneck: in
+non-linear data the true <i>H</i> now deconfounds almost every pair (F1 0.92 in the MLP worlds, +0.05–0.06 on the
+benchmarks). Leakage is unchanged, and leave-pair-out still removes it. What the learned proxies gain then depends on
+how much of <i>H</i> they recover. On B01 (R² 0.95) leave-pair-out takes most of the oracle's gain. In the MLP worlds
+and on G01, the linear encoders recover R² 0.3–0.55, where even a leak-free proxy is barely above naive PC. Residual
+confounding (M1), not leakage and not the test, is what remains. In the MLP worlds a linear encoder may also leave
+recoverable information about <i>H</i> unused.</div>
+
+<!-- ================================================================== -->
+<h2>10&nbsp;&nbsp;Conclusions</h2>
+<p>These conclusions are about the skeleton (T0–T6 and Section 9).</p>
+
+<h3>Answer to RQ2</h3>
+<p>RQ2 asks two things: does leakage explain the failure of learned-proxy causal discovery, and does leave-pair-out
+fix it?</p>
+<ol>
+  <li><b>Leakage explains why in-sample proxies do worse than no proxy at all.</b> In-sample, conditioning on
+  <i>ẑ</i> = <i>g</i>(<i>X</i>) costs 0.12 (xproj) to 0.35 (PCA) of F1 against naive PC (T0). A proxy of the same
+  quality but without leakage would not lose (T1: the gap is 0.16–0.38 and grows with the measured leakage). The
+  symptoms are the ones M2 predicts: missed edges, from true edges being explained away, and spurious edges between
+  pairs that share no confounder, from the proxy acting as a collider. The same pattern appears on two benchmarks
+  that someone else simulated (T6), and under a non-linear test (Section 9). Cross-fitting the rows does nothing,
+  because the leak goes through the columns.</li>
+  <li><b>Leave-pair-out fixes the leakage.</b> It cuts the measured leakage by 4–5×, brings missed edges down to
+  the oracle's level, and leaves the learned proxies 0.04–0.07 of F1 below a leak-free proxy of the same quality
+  (T1). The little that survives travels through the neighbours of the pair. Dropping them as well removes most of
+  it (T4), but it is only worth +0.015 with the true neighbours and about half of that with the estimated ones. The
+  block version (<code>lpo_blocks</code>), the only one affordable for the iVAE, gives up a little at small
+  <i>N</i> (xproj +0.027 with <i>K</i> = 5 vs +0.047 exact at <i>N</i> = 1 000) and is otherwise close to the exact
+  one (T2).</li>
+  <li><b>Leakage does not explain why the pipeline stays far from the oracle.</b> Without leakage it reaches naive
+  PC, not the oracle (T0: 0.60–0.61 vs 0.63 naive and 0.86 oracle). The gap is residual confounding (M1). It is a
+  population effect: a leak-free proxy with R² 0.8 leaves a partial correlation of about 0.10 between two children
+  of the same confounder, which Fisher-z detects from <i>N</i> ≈ 1 000 (T5). A proxy needs R² ≳ 0.9 at
+  <i>N</i> = 5 000 to gain much (T1, Section 9), and the threshold rises with <i>N</i> (T2). Our encoders recover
+  R² 0.3–0.66 in the standard worlds.</li>
+</ol>
+<p>In short: <b>yes</b> to "does leakage explain the failure <i>relative to naive PC</i>" and to "does
+leave-pair-out fix it", <b>no</b> to "is leakage what stops learned proxies from approaching the oracle". The
+deciding quantity is how much of <i>H</i> can be recovered from the other columns, relative to the sample size.</p>
+
+<h3>When leave-pair-out beats naive PC</h3>
+<table>
+<caption><b>Table 19.</b> Settings where leave-pair-out gains over naive PC, across all tests.</caption>
+<thead><tr><th>Setting</th><th>Test</th><th>Gain in F1</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td class="l">One confounder acting on ≥ 11 of 30 variables, linear</td><td class="l nw">T3</td><td class="nw">+0.04 to +0.26</td><td class="l">recoverable (span R² 0.72–0.96)</td></tr>
+<tr><td class="l">Small samples (<i>N</i> = 1 000)</td><td class="l nw">T2</td><td class="nw">+0.02 to +0.05</td><td class="l">the residual is not yet detectable</td></tr>
+<tr><td class="l">Dense graph, many children (degree 3, 15 children)</td><td class="l nw">T4</td><td class="nw">+0.07 to +0.08</td><td class="l">naive PC is poor; <i>H</i> is recoverable</td></tr>
+<tr><td class="l">B01 benchmark with the GCM test</td><td class="l nw">Section 9</td><td class="nw">+0.04 to +0.05</td><td class="l">R²(<i>H</i> | <i>X</i>) = 0.95</td></tr>
+<tr class="sep"><td class="l">Three confounders, any pervasiveness</td><td class="l nw">T3, T3b</td><td class="nw">≤ +0.03</td><td class="l">even at span R² 0.85–0.89</td></tr>
+<tr><td class="l"><i>N</i> ≥ 5 000, standard worlds</td><td class="l nw">T0, T2</td><td class="nw">−0.06 to 0</td><td class="l">M1 detected</td></tr>
+<tr><td class="l">G01 benchmark, either test</td><td class="l nw">T6, Section 9</td><td class="nw">≈ 0</td><td class="l">R²(<i>H</i> | <i>X</i>) = 0.37</td></tr>
+</tbody></table>
+<p>The iVAE behaves like the linear proxies everywhere it was run (T0, T1, T3b, Section 9). Its proxy is no better
+than PCA's (span R² 0.31–0.39), and with leave-pair-out it ends at the same place.</p>
+
+<h3>What this means for the pipeline</h3>
+<ul>
+  <li><b>Never condition on an in-sample proxy with <code>pc_always</code>.</b> Use leave-pair-out (or
+  <code>lpo_blocks</code> with <i>K</i> ≥ 5 for expensive encoders). It is the difference between losing 0.1–0.35 of
+  F1 and losing nothing. Cross-fitting is not an alternative. (<i>K</i> = 2 is degenerate: half of the pairs get no
+  proxy.)</li>
+  <li><b>Leave-pair-out is a safety measure, not a source of gains.</b> It makes a learned proxy roughly harmless.
+  Gains then depend on recoverability, which the data, not the encoder fix, decide. Leave-neighbourhood-out with an
+  estimated skeleton adds too little to be worth its cost.</li>
+  <li><b>Match the CI test to the mechanisms.</b> In non-linear data, Fisher-z hides most of what even the true
+  <i>H</i> can do (oracle F1 0.73 vs 0.92 with GCM in the MLP worlds). The price is compute: GCM is 100–1 000×
+  slower, and a dense 30-variable world can take hours per PC run.</li>
+  <li><b>R²(<i>H</i> | <i>ẑ</i>) is necessary but not sufficient.</b> At equal span R², a proxy learned from
+  <i>X</i> leaves more confounded pairs linked than a noisy oracle (T3, item 4). A good encoder must recover
+  <i>H</i> almost entirely (R² ≳ 0.9–0.99, depending on <i>N</i>), which only very pervasive confounders allow with
+  linear encoders.</li>
+</ul>
+
+<h3>Limits of these conclusions</h3>
+<ul>
+  <li>Only the skeleton is analysed; orientations and the edges from the proxy to <i>X</i> are not.</li>
+  <li>The encoders are linear (xproj, PCA) or an iVAE whose proxy is no better than PCA. A non-linear encoder might
+  move the MLP worlds into the recoverable regime; none was tested.</li>
+  <li>The non-linear test was run on T0, T1 and T6 only, with 5 seeds and one noise draw for T1. T2–T4 are
+  Fisher-z only; their MLP halves may understate what a proxy can do.</li>
+  <li>The leak-free reference (noisy oracle) may be optimistic (T3, item 4), so the share of the remaining gap
+  attributed to leakage in T1 is an upper bound.</li>
+  <li>Synthetic worlds with <i>q</i> ≤ 3 confounders and two benchmarks with root masking. Masking a root of a
+  known DAG is a narrow model of hidden confounding.</li>
+</ul>
+
+</body>
+</html>
