@@ -1,0 +1,14 @@
+{
+  "skeletons": 480,
+  "different": 0,
+  "worlds": 48,
+  "member": 0,
+  "rotation": 1,
+  "methods": [
+    "X",
+    "H",
+    "iVAE",
+    "iVAE_rot",
+    "nodes_full"
+  ]
+}

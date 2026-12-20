@@ -1,0 +1,5 @@
+# Tested with CPython 3.12.16 on CPU. Use the CPU build of PyTorch if available.
+numpy==2.2.6
+scipy==1.18.1
+torch==2.8.0
+PyYAML==6.0.4

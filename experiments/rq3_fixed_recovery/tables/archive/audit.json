@@ -1,0 +1,8 @@
+{
+  "graphs": 27360,
+  "stability": 6720,
+  "checks": 2400,
+  "moment_error": 4.9264296346033615e-15,
+  "max_r2_error": 4.884981308350689e-15,
+  "max_error_32_historical_contrasts": 1.1102230246251565e-16
+}

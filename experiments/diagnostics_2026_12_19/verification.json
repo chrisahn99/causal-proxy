@@ -1,0 +1,11 @@
+{
+  "reference_graphs": 18,
+  "verified_ppca_masks": 135,
+  "check": "OK",
+  "interaction": 0.052638262966653145,
+  "historical_cells": 24,
+  "max_historical_error": 1.6653345369377348e-16,
+  "block_partitions": 360,
+  "block_means": 245,
+  "block_masks": 15
+}

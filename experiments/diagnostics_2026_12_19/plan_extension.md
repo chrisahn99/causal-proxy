@@ -1,0 +1,9 @@
+# Réplication sur deux topologies nouvelles
+
+Plan interne écrit après exploration ER, avant le calcul des résultats ci-dessous. Il ne constitue pas un préenregistrement externe. L'extension utilise uniquement des simulations neuves. Elle ne lit aucune archive de confirmation RQ3.
+
+- 30 variables, q = 3, 5 ou 12 enfants directs par facteur. 30 graphes par combinaison, familles hub et layered, graines 8200 à 8229 et sous-flux séparés par famille et nombre d'enfants. Exactement 30 arcs tirés dans l'ordre topologique, pondération de RQ3, amplitudes de T5. Bruits gaussiens indépendants. 5000 observations d'entraînement et 5000 de test distinctes.
+- PPCA réestimée par paire sur les 28 colonnes restantes. Aucun usage de H, de U ou de la structure vraie pour estimer les paramètres, sauf q connu. PC-stable, profondeur 3, alpha nominal 0,01, squelette entre X. Comparer PC sur X, LPO et LPO + V.
+- Principal par monde, Δ = F1(LPO + V) − F1(LPO). Hypothèse issue du pilote, Δ moyen positif à 5 et négatif à 12. Contraste principal d'interaction, moyenne des deux familles à 5 moins moyenne des deux familles à 12, attendu positif. Intervalles descriptifs à 95 %, 5000 bootstraps stratifiés par famille et c. Vérifier les deux signes et publier séparément les quatre cellules même si l'une contredit l'attente. Une interaction positive seule ne valide pas l'inversion.
+- Secondaires, écarts de faux positifs avec et sans parent caché direct commun, faux négatifs et gain contre PC naïf. Les catégories de paires ne permettent pas d'identifier le mécanisme causal de chaque faute.
+- Pas de sélection de graine, pas d'ajustement à la lecture des résultats. Les conclusions sont restreintes au générateur, au masque strict, au modèle et à la convention de test. Aucune conclusion directe sur l'iVAE neuronal.
