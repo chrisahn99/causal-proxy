@@ -201,6 +201,7 @@ class ProxyProvider:
         if self.encoder in ("lno_true", "lno_est"):
             self._nbrs = self._neighbourhoods(adjacency)
         self._val_losses: List[float] = []
+        self._models: Dict = {}                   # neural encoders by key, for the posterior variance
         self._cache: "OrderedDict[Key, np.ndarray]" = OrderedDict()
         self._cache_size = cache_size
         rng = np.random.default_rng([self.seed, 101])
@@ -375,6 +376,15 @@ class ProxyProvider:
             M = W.T @ W + s2 * np.eye(k)
             Minv = np.linalg.inv(M)
             return Xs @ W @ Minv, s2 * Minv, "posterior"
+        if s.kind in NEURAL and self.encoder in ("insample", "lpo_blocks", "lpo_exact") and key in self._models:
+            import torch
+            model = self._models[key]
+            Uk = self.U if s.kind == "ivae" else np.zeros((self.n, 0), np.float32)
+            with torch.no_grad():
+                mean, var = model.encoder_params(torch.tensor(Xk, dtype=torch.float32),
+                                                 torch.tensor(np.asarray(Uk, np.float32)))
+            # mean over rows of the (diagonal) posterior covariance: E[Cov(H | x, u)]
+            return mean.numpy(), np.diag(var.numpy().mean(0)), "posterior"
         if s.kind == "fa":
             fa = _fa_fit(Xk, self.k, self.seed)
             W, psi = fa.components_.T, fa.noise_variance_
@@ -406,6 +416,7 @@ class ProxyProvider:
         res = train_ivae(Xtr, Utr if ivae else np.zeros((len(Xtr), 0), np.float32), mc, tc)
         self._val_losses.append(res.best_val_loss)
         model = res.model
+        self._models[tag] = model
         return lambda X, U: encode_latents(model, X, U if ivae else np.zeros((len(X), 0), np.float32))
 
     def _transform(self, Z: np.ndarray) -> np.ndarray:

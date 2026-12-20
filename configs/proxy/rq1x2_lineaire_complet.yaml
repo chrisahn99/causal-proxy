@@ -1,0 +1,29 @@
+# RQ1 x RQ2, balayage complet lineaire (cadre commun de Chris, 18 decembre 2026) :
+# Figure 2 (paires confondues reliees en fonction de N) et ligne "LPO + correction" de la table 1.
+# Monde commun : d = 30, q = 3, u a 10 niveaux agissant sur H (role A, variance), graphe ER, bruit 0,5.
+# Degre 2 = coeur du cadre commun ; degre 0 = controle ou la correction est exacte en theorie.
+# Les trois tailles N partagent le meme graphe pour une graine donnee (lignes tirees independamment).
+name: rq1x2_lineaire_complet
+data:
+  grid:
+    hidden_children: [4, 10, 18]
+    n_samples: [1000, 5000, 20000]
+    expected_degree: [0.0, 2.0]
+  fixed: {n_observed: 30, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A, noise_frac: 0.5}
+  seeds: 20
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: [0.5, 0.8, 0.9, 0.95, 0.99]}
+  - {kind: xproj, encoder: [insample, lpo_exact]}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact]}
+  - {kind: fa, k: q, encoder: [insample, lpo_exact]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, naive, posterior]
+  max_k: 3
+diagnostics: [leakage]
