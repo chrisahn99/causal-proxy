@@ -18,6 +18,12 @@ graph over the observed variables X only (package convention: ``adj[i, j] = 1, a
 
 With ``kind: none`` the proxy block is empty, so ``pc_always`` and ``pc_nodes`` are naive PC on X
 and ``fci_nodes`` is FCI on X.
+
+**u as context (common ground, Section 3.7).** ``nodes_learner(..., context=U_ctx)`` makes every CI test of
+the causal-learn learners condition on the one-hot u as well, through the registered CI test
+:class:`ContextCIT` (``"cg_context"``), which also lets them use GCM. ``context_node=u`` instead adds u as
+one categorical *node* in tier 0 (JCI-FCI). Results keep their output type: ``fci_nodes`` returns its PAG
+endpoint marks over X (``marks``), so that :mod:`cei_ivae.proxy.scoring` can score ``<->`` as no edge.
 """
 
 from __future__ import annotations
@@ -43,6 +49,96 @@ class LearnerResult:
     footprints: Dict[int, List[int]] = field(default_factory=dict)   # j -> latent columns adjacent to X_j
     oriented: bool = True                              # False: only the skeleton is meaningful
     info: dict = field(default_factory=dict)
+    output: str = "cpdag"                              # cpdag | pag | camuv (scoring rule, see scoring.py)
+    marks: Optional[np.ndarray] = None                 # pag: causal-learn endpoint matrix over X
+
+
+# ----------------------------------------------------------------------------
+# a causal-learn CI test that always conditions on a context block (u) and can be GCM
+# ----------------------------------------------------------------------------
+def _anova_f_p(y: np.ndarray, labels: np.ndarray) -> float:
+    from scipy.stats import f_oneway
+    groups = [y[labels == lv] for lv in np.unique(labels)]
+    groups = [g for g in groups if len(g) > 1]
+    if len(groups) < 2:
+        return 1.0
+    p = f_oneway(*groups).pvalue
+    return 1.0 if not np.isfinite(p) else float(p)
+
+
+def _make_context_cit():
+    try:
+        from causallearn.utils.cit import CIT_Base, register_ci_test
+    except ImportError:            # causal-learn < 0.1.4: no custom CI tests
+        return None
+
+    class ContextCIT(CIT_Base):
+        """CI test for causal-learn learners: ``X ⫫ Y | data[:, S], ctx`` with ``method`` fisherz / gcm / kci.
+
+        ``context_node`` (an index into ``data`` and the integer labels ``u_labels``): that column is u as a
+        categorical node. In a conditioning set it enters as its dummies; when it is tested, the test is
+        an F-test of the other variable on the dummies given the rest (fisherz), or, for nonlinear tests,
+        a Bonferroni pair of ANOVA F-tests on the (RFF) residual and on its square, so that a u that
+        modulates variances only is not invisible."""
+
+        def __init__(self, data, ctx=None, ci_method="fisherz", regressor="rff", seed=0, context_node=None,
+                     u_labels=None, kci_width="empirical", **kwargs):
+            super().__init__(data, **kwargs)
+            self.check_cache_method_consistent("cg_context", f"{ci_method}|{regressor}|{seed}|{context_node}")
+            self.ctx = np.zeros((len(data), 0)) if ctx is None else np.asarray(ctx, float)
+            self.meth, self.regressor, self.seed, self.kci_width = ci_method, regressor, seed, kci_width
+            self.cnode = context_node
+            self.labels = None if u_labels is None else np.asarray(u_labels)
+            if self.labels is not None:
+                lv = np.unique(self.labels)
+                self.dummies = (self.labels[:, None] == lv[None, 1:]).astype(float)
+
+        def _W(self, S):
+            """(continuous conditioning columns, linear context columns: dummies of u and ctx)."""
+            W = self.data[:, [v for v in S if v != self.cnode]]
+            C = [self.ctx]
+            if self.cnode is not None and self.cnode in S:
+                C.append(self.dummies)
+            return W, np.column_stack(C)
+
+        def __call__(self, X, Y, condition_set=None):
+            Xs, Ys, S, key = self.get_formatted_XYZ_and_cachekey(X, Y, condition_set)
+            if key in self.pvalue_cache:
+                return self.pvalue_cache[key]
+            from .citests import _NONPAR, residualize
+            a, b = Xs[0], Ys[0]
+            W, C = self._W(S)
+            if self.cnode is not None and self.cnode in (a, b):
+                y = self.data[:, b if a == self.cnode else a]
+                if self.meth == "fisherz":
+                    from scipy.stats import f as fdist
+                    r0 = residualize(y, W, "linear", ctx=C)
+                    r1 = residualize(y, W, "linear", ctx=np.column_stack([C, self.dummies]))
+                    q, n = self.dummies.shape[1], len(y)
+                    dof = max(n - W.shape[1] - C.shape[1] - q - 1, 1)
+                    F = ((r0 @ r0 - r1 @ r1) / q) / max(r1 @ r1 / dof, 1e-300)
+                    p = float(1 - fdist.cdf(F, q, dof))
+                else:
+                    r = residualize(y, W, self.regressor, seed=self.seed, ctx=C)
+                    p = min(1.0, 2 * min(_anova_f_p(r, self.labels), _anova_f_p(r ** 2, self.labels)))
+            elif self.meth == "fisherz":
+                from scipy.stats import norm
+                ra = residualize(self.data[:, a], W, "linear", ctx=C)
+                rb = residualize(self.data[:, b], W, "linear", ctx=C)
+                r = float(np.clip(ra @ rb / np.sqrt(max((ra @ ra) * (rb @ rb), 1e-300)), -0.9999999, 0.9999999))
+                dof = max(len(ra) - W.shape[1] - C.shape[1] - 3, 1)
+                p = float(2 * (1 - norm.cdf(abs(np.sqrt(dof) * np.arctanh(r)))))
+            else:
+                p = float(_NONPAR[self.meth](self.data[:, a], self.data[:, b], W, regressor=self.regressor,
+                                             seed=self.seed, kci_width=self.kci_width, ctx=C))
+            self.pvalue_cache[key] = p
+            return p
+
+    register_ci_test("cg_context", ContextCIT)
+    return ContextCIT
+
+
+ContextCIT = _make_context_cit()
 
 
 # ----------------------------------------------------------------------------
@@ -164,29 +260,71 @@ def _bk(zn, xn):
     return bk
 
 
+def _tier_bk(tiers):
+    from causallearn.graph.GraphNode import GraphNode
+    from causallearn.utils.PCUtils.BackgroundKnowledge import BackgroundKnowledge
+    bk = BackgroundKnowledge()
+    for t, tier in enumerate(tiers):
+        for name in tier:
+            bk.add_node_to_tier(GraphNode(name), t)
+    return bk
+
+
 def nodes_learner(name: str, X: np.ndarray, Z: np.ndarray, ci_test: str = "fisherz", alpha: float = 0.01,
-                  max_k: Optional[int] = 3, use_tiers: bool = True) -> LearnerResult:
-    """``pc_nodes`` | ``fci_nodes`` | ``ges_nodes`` on the matrix [Z, X]."""
+                  max_k: Optional[int] = 3, use_tiers: bool = True, context: Optional[np.ndarray] = None,
+                  context_node: Optional[np.ndarray] = None, regressor: str = "rff",
+                  seed: int = 0, kci_width: str = "empirical") -> LearnerResult:
+    """``pc_nodes`` | ``fci_nodes`` | ``ges_nodes`` on the matrix [Z, X] (and u, see the module docstring).
+
+    ``context``: (n, e) block every CI test conditions on (one-hot u without its first level).
+    ``context_node``: (n,) integer labels of u, added as one categorical node in tier 0 (JCI)."""
     from ..causal.pc import causallearn_to_adj, run_pc
     t0 = time.time()
     k, d = Z.shape[1], X.shape[1]
     zn, xn = _names(k, d)
     data = np.column_stack([Z, X]) if k else X
     names = zn + xn
-    info: dict = {}
+    info: dict = {"latents_as_nodes": bool(k)}
     oriented = True
+    custom = ((context is not None and context.shape[1] > 0) or context_node is not None or ci_test == "gcm"
+              or (ci_test == "kci" and kci_width != "empirical"))
+    off = 0                                           # columns before Z in `data`
+    tiers = [zn, xn] if (use_tiers and k) else None
+    kw = {}
+    if context_node is not None:
+        data = np.column_stack([np.asarray(context_node, float), data])
+        names = ["u"] + names
+        off = 1
+        tiers = [["u"]] + (tiers if tiers else [zn + xn])   # JCI: u exogenous, nothing points into it
+    if custom:
+        if ContextCIT is None:
+            raise ImportError("u as context needs causal-learn >= 0.1.4 (register_ci_test)")
+        kw = dict(ctx=context, ci_method=ci_test, regressor=regressor, seed=seed, kci_width=kci_width,
+                  context_node=0 if context_node is not None else None, u_labels=context_node)
+    test_name = "cg_context" if custom else ci_test
     if name == "pc_nodes":
-        g = run_pc(data, names, alpha=alpha, indep_test=ci_test, tiers=[zn, xn] if (use_tiers and k) else None,
-                   max_k=max_k)
-        full = g.adj
+        if custom:
+            from causallearn.search.ConstraintBased.PC import pc
+            cg = pc(np.asarray(data, float), alpha=alpha, indep_test=test_name, stable=True,
+                    background_knowledge=_tier_bk(tiers) if tiers else None, node_names=list(names),
+                    show_progress=False, verbose=False, **({"max_k": max_k} if max_k is not None else {}), **kw)
+            full = causallearn_to_adj(cg.G.graph)
+            E = cg.G.graph
+        else:
+            g = run_pc(data, names, alpha=alpha, indep_test=ci_test, tiers=tiers, max_k=max_k)
+            full = g.adj
+            E = g.raw.G.graph
+        xx = E[off + k:, off + k:]
+        info["n_bidirected"] = int(((xx == 1) & (xx.T == 1)).sum() // 2)   # PC orientation conflicts
     elif name == "fci_nodes":
         from causallearn.search.ConstraintBased.FCI import fci
         with contextlib.redirect_stdout(io.StringIO()):
-            G, _ = fci(data, ci_test, float(alpha), depth=-1 if max_k is None else int(max_k), verbose=False,
-                       show_progress=False, node_names=names, background_knowledge=_bk(zn, xn) if (use_tiers and k) else None)
+            G, _ = fci(data, test_name, float(alpha), depth=-1 if max_k is None else int(max_k), verbose=False,
+                       show_progress=False, node_names=names,
+                       background_knowledge=_tier_bk(tiers) if tiers else None, **kw)
         E = G.graph
         full = ((E != 0) | (E.T != 0)).astype(int)
-        xx = E[k:, k:]
+        xx = E[off + k:, off + k:]
         info["n_bidirected"] = int(((xx == 1) & (xx.T == 1)).sum() // 2)
         oriented = False
     elif name == "ges_nodes":
@@ -196,7 +334,14 @@ def nodes_learner(name: str, X: np.ndarray, Z: np.ndarray, ci_test: str = "fishe
         full = causallearn_to_adj(rec["G"].graph)
     else:
         raise ValueError(name)
-    adj = full[k:, k:]
-    fp = {j: [l for l in range(k) if full[l, k + j] or full[k + j, l]] for j in range(d)} if k else {}
+    adj = full[off + k:, off + k:]
+    fp = {j: [l for l in range(k) if full[off + l, off + k + j] or full[off + k + j, off + l]]
+          for j in range(d)} if k else {}
     info["seconds"] = round(time.time() - t0, 3)
+    if name == "fci_nodes":      # oriented=False keeps the legacy proj_* columns as they were
+        return LearnerResult(adj=adj, footprints=fp, oriented=False, info=info, output="pag",
+                             marks=E[off + k:, off + k:].copy())
+    if name == "pc_nodes":       # marks kept so that the common-ground scoring drops <-> conflicts
+        return LearnerResult(adj=adj, footprints=fp, oriented=oriented, info=info,
+                             marks=E[off + k:, off + k:].copy())
     return LearnerResult(adj=adj, footprints=fp, oriented=oriented, info=info)

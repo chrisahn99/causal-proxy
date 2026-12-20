@@ -41,7 +41,10 @@ Encoder variants (``encoder``)
 
 Transforms (``transform``), applied after encoding, to test invariance claims
     ``none`` | ``rotate`` (random orthogonal mix) | ``nonlinear`` (invertible componentwise map,
-    then a random invertible mix).
+    then a random invertible mix) | ``shear`` (RQ3's primary: z_1 += s (z_0^2 - 1), an invertible
+    non-affine map, s = ``strength``, 0.5 by default) | ``monotone`` (RQ3: z_0 += s z_0^3).
+    ``shear`` and ``monotone`` are ported from ``RQ3_Ruche_2026-12-11/skeleton.py:views``; like every
+    transform they act on the block standardised over all rows, and per pair for leave-pair-out encoders.
 
 The latent dimension ``k`` is an int or a string relative to the true number of confounders q:
 ``"q"``, ``"q-1"``, ``"q+2"``...
@@ -61,7 +64,7 @@ KINDS = ("none", "oracle", "noisy_oracle", "xproj", "pca", "fa", "vae", "ivae")
 ENCODERS = ("insample", "crossfit", "lpo_blocks", "lpo_exact", "lno_true", "lno_est")
 PAIR_ENCODERS = ("lpo_blocks", "lpo_exact", "lno_true", "lno_est")     # a different block per pair
 _PER_PAIR = ("lpo_exact", "lno_true", "lno_est")                       # one encoder per pair
-TRANSFORMS = ("none", "rotate", "nonlinear")
+TRANSFORMS = ("none", "rotate", "nonlinear", "shear", "monotone")
 NEURAL = ("vae", "ivae")
 _TRUTH_KINDS = ("oracle", "noisy_oracle", "xproj")
 
@@ -83,6 +86,14 @@ class ProxySpec:
     model: dict = field(default_factory=dict)      # vae / ivae: IVAEConfig overrides
     training: dict = field(default_factory=dict)   # vae / ivae: TrainConfig overrides
     allow_expensive: bool = False
+    strength: float = 0.5            # shear / monotone transforms only
+
+    # fields added after the first sweeps: left out of job ids while at their default (old ids unchanged)
+    _LATE_DEFAULTS = {"strength": 0.5}
+
+    def id_dict(self) -> dict:
+        return {k: v for k, v in asdict(self).items()
+                if not (k in self._LATE_DEFAULTS and v == self._LATE_DEFAULTS[k])}
 
     def validate(self) -> None:
         assert self.kind in KINDS, f"kind must be one of {KINDS}"
@@ -112,7 +123,8 @@ class ProxySpec:
         if self.uses_encoder:
             parts.append(self.encoder)
         if self.transform != "none":
-            parts.append(self.transform)
+            parts.append(self.transform if self.transform not in ("shear", "monotone") or self.strength == 0.5
+                         else f"{self.transform}={self.strength}")
         return "|".join(parts)
 
     def to_dict(self) -> dict:
@@ -426,6 +438,16 @@ class ProxyProvider:
         Zs = (Z - Z.mean(0)) / (Z.std(0) + 1e-12)
         if t == "rotate":
             return Zs @ self._Q
+        if t == "shear":
+            if Zs.shape[1] < 2:
+                raise ValueError("the shear transform needs k >= 2")
+            Zs = Zs.copy()
+            Zs[:, 1] += self.spec.strength * (Zs[:, 0] ** 2 - 1)
+            return Zs
+        if t == "monotone":
+            Zs = Zs.copy()
+            Zs[:, 0] += self.spec.strength * Zs[:, 0] ** 3
+            return Zs
         g = np.sign(Zs) * np.abs(Zs) ** 1.5 + 0.5 * np.tanh(Zs)    # strictly increasing
         return g @ self._M
 

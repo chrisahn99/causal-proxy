@@ -1,0 +1,28 @@
+# Pilot 1, GCM stability (Section 7.3): the RQ3 KCI shear pilot (40 worlds: 20 ER + 20 tiered, d = 10, N = 300,
+# c = 4) rebuilt on the common generator, with GCM next to Fisher-z and KCI. Decision: if GCM's Jaccard under shear is
+# within ~0.1 of KCI's, GCM is the single nonlinear test; otherwise KCI is the RQ3 test at smaller N.
+# Differences from RQ3's own pilot (RQ3 audit): RQ3 used its own generator (unit noise, 4 environments seen by the
+# encoder on training rows only, constant u in the PC data, in-sample encoder applied to test rows, R^2 ~ 0.37).
+# Here u has 10 levels, is given to the learner, and N = 1000 (the common ground leaves out N < 1000); the in-sample
+# iVAE reproduces RQ3's leaky regime, the LPO iVAE the common-ground one.
+name: cg_pilot_gcm_stability
+common_ground: true
+data:
+  grid: {graph: [er, tiered]}
+  fixed: {n_samples: 1000, n_observed: 10, n_hidden: 3, hidden_children: 4, expected_degree: 2.0, mechanism: linear,
+          noise_frac: 0.5, n_envs: 10, modulation: variance, u_role: A}
+  seeds: 20
+proxies:
+  - {kind: oracle, transform: [none, shear]}
+  - {kind: pca, k: q, encoder: insample, transform: [none, shear]}
+  - {kind: ivae, k: q, encoder: [insample, lpo_blocks], blocks: 5, transform: [none, shear]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz, gcm, kci]
+  kci_width: median
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  max_k: 3
+diagnostics: []

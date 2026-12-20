@@ -66,11 +66,17 @@ class ProxyDataConfig:
     env_strength: str = "medium"  # none | weak | medium | strong
     modulation: str = "variance"  # variance | mean | both
     u_role: str = "A"
+    n_eval: Optional[int] = None  # nested sample sizes: use the first n_eval of the n_samples rows
+
+    # fields added after the first sweeps: left out of dataset ids while at their default, so that the ids
+    # (and hence resumable job ids) of older configs do not change
+    _LATE_DEFAULTS = {"n_eval": None}
 
     def validate(self) -> None:
         assert self.u_role in U_ROLES, f"u_role must be one of {U_ROLES}"
         assert self.modulation in MODULATIONS, f"modulation must be one of {MODULATIONS}"
         assert self.hidden_children <= self.n_observed, "hidden_children > n_observed"
+        assert self.n_eval is None or 0 < self.n_eval <= self.n_samples, "n_eval must be in (0, n_samples]"
 
     def is_valid(self) -> bool:
         try:
@@ -81,6 +87,15 @@ class ProxyDataConfig:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    def id_dict(self) -> dict:
+        """``to_dict`` without the late fields left at their default (see ``_LATE_DEFAULTS``)."""
+        return {k: v for k, v in asdict(self).items()
+                if not (k in self._LATE_DEFAULTS and v == self._LATE_DEFAULTS[k])}
+
+    @property
+    def n_used(self) -> int:
+        return self.n_samples if self.n_eval is None else int(self.n_eval)
 
     def scm_config(self) -> SCMConfig:
         return SCMConfig(
@@ -121,9 +136,10 @@ class ProxyDataset:
 
 def dataset_id(config: ProxyDataConfig, seed: int) -> str:
     c = config
-    tag = (f"d{c.n_observed}_q{c.n_hidden}_c{c.hidden_children}_n{c.n_samples}_{c.mechanism}_"
+    nest = "" if c.n_eval is None else f"_e{c.n_eval}"
+    tag = (f"d{c.n_observed}_q{c.n_hidden}_c{c.hidden_children}_n{c.n_samples}{nest}_{c.mechanism}_"
            f"{c.modulation}_u{c.u_role}_s{seed}")
-    h = hashlib.sha1(json.dumps({**c.to_dict(), "seed": seed}, sort_keys=True).encode()).hexdigest()[:6]
+    h = hashlib.sha1(json.dumps({**c.id_dict(), "seed": seed}, sort_keys=True).encode()).hexdigest()[:6]
     return f"{tag}_{h}"
 
 
@@ -136,10 +152,35 @@ def _std(v: np.ndarray) -> np.ndarray:
     return (v - v.mean()) / (v.std() + 1e-12)
 
 
+def world_id(config: ProxyDataConfig, seed: int) -> str:
+    """Id of the *world* (graph, parameters and the full ``n_samples`` draw), shared by its nested prefixes.
+    It is the dataset id of the config with ``n_eval`` unset."""
+    return dataset_id(replace(config, n_eval=None), seed)
+
+
+def _prefix(ds: SyntheticDataset, n: int) -> SyntheticDataset:
+    """The first ``n`` rows of a draw, re-standardised (the same world, a smaller sample)."""
+    if n >= len(ds.df):
+        return ds
+    df = ds.df.iloc[:n].reset_index(drop=True).copy()
+    obs = ds.observed_names
+    df[obs] = (df[obs] - df[obs].mean()) / df[obs].std(ddof=0).replace(0, 1)
+    H = ds.H[:n]
+    H = (H - H.mean(0)) / np.where(H.std(0) > 1e-12, H.std(0), 1.0)
+    return replace(ds, df=df, H=H, env=ds.env[:n])
+
+
 def make_dataset(config: ProxyDataConfig, seed: int = 0) -> ProxyDataset:
-    """Generate one world. Deterministic given ``(config, seed)``."""
+    """Generate one world. Deterministic given ``(config, seed)``.
+
+    **Nested sample sizes.** The SCM draws its parameters after the sample of u, so two configs that differ
+    only in ``n_samples`` share the graph but *not* the loadings or the environment variances. To score one
+    world at several N, set ``n_samples`` to the largest N and ``n_eval`` to the N used: every ``n_eval``
+    then sees the first ``n_eval`` rows of the same draw (re-standardised), and the worlds are identical."""
     config.validate()
     ds = generate(config.scm_config(), seed)
+    if config.n_eval is not None:
+        ds = _prefix(ds, int(config.n_eval))
     X = ds.df[ds.observed_names].to_numpy(dtype=float)
     rng = np.random.default_rng([seed, 7919])
     role = config.u_role
@@ -172,7 +213,7 @@ def expand_data_grid(grid: dict, fixed: Optional[dict] = None, seeds=(0,)) -> Li
     keys = list(grid)
     out = []
     for values in itertools.product(*[grid[k] if isinstance(grid[k], list) else [grid[k]] for k in keys]):
-        cfg = replace(ProxyDataConfig(), **fixed, **dict(zip(keys, values)))
+        cfg = replace(ProxyDataConfig(), **{**fixed, **dict(zip(keys, values))})   # grid values override fixed
         if not cfg.is_valid():
             continue
         out += [(cfg, int(s)) for s in seeds]

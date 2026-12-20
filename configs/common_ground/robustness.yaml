@@ -1,0 +1,29 @@
+# Robustness block (Section 5.2): one factor at a time around the centre cell (c = 10, N = 5000, both mechanisms,
+# 10 seeds), cheap proxies only. The k factor is in robustness_k.yaml (it is a proxy knob).
+# u role B (u also acts on X: must be conditioned on) and D (u acts on X only) are controls.
+name: cg_robustness
+common_ground: true
+data:
+  fixed: {n_samples: 5000, n_observed: 30, n_hidden: 3, hidden_children: 10, expected_degree: 2.0, graph: er,
+          noise_frac: 0.5, n_envs: 10, modulation: variance, u_role: A}
+  seeds: 10
+  blocks:
+    - {grid: {mechanism: [linear, mlp], graph: [tiered, hub, modular]}}     # RQ3's families (weights from design.py)
+    - {grid: {mechanism: [linear, mlp], expected_degree: [1.0, 3.0]}}
+    - {grid: {mechanism: [linear, mlp], u_role: [B, D]}}
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: [0.5, 0.8, 0.9, 0.95, 0.99]}
+  - {kind: pca, k: q, encoder: lpo_exact}
+  - {kind: ivae, k: q, encoder: lpo_blocks, blocks: 5}
+model_seeds: 3
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz, gcm]
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, posterior]
+  max_k: 3
+diagnostics: [leakage]

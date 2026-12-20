@@ -11,6 +11,11 @@ metrics       ground-truth scores (missed / spurious edges, footprints, R^2(H|แบ
 diagnostics   ground-truth-free signals (residual spectrum, copy latents, factorization, u-X, ELBO)
 sweep         YAML sweeps, resumable and parallel (scripts/proxy_sweep.py)
 analysis      gain over naive, matched comparisons, predictive validity, plots
+scoring       common-ground scores: skeleton by output type (CPDAG / PAG / CAM-UV), pair classes T/C/O/O_u,
+              orientation (AHP/AHR, CPDAG SHD), confounded set, Jaccard stability, R^2-sortability
+baselines     no-proxy comparators: FCI, JCI-FCI, GES, LRpS+GES/PC, CAM-UV, R^2-SortnRegress
+transfer      loader for the masked real-graph benchmarks (cei_ivae.benchmarks)
+common_analysis  world-level aggregation, paired bootstrap, Delta_ref, Tables 1-2 (docs/COMMON_GROUND.md)
 """
 
 from .citests import CITester

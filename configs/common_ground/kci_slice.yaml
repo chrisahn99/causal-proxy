@@ -1,0 +1,25 @@
+# KCI slice (Section 6.3): 10 seeds per cell, N = 1000 (the first 1000 rows of the core worlds, seeds 0-9),
+# none / oracle / iVAE-LPO, native and shear. Confirms the RQ3 stability result (KCI vs Fisher-z vs GCM) in the
+# common-ground regime. KCI kernel widths: median heuristic, as in RQ3's runs (RQ3_Ruche_2026-12-11/skeleton.py).
+# Time one job before sizing the cluster request: this is the most uncertain cost of the plan.
+name: cg_kci_slice
+common_ground: true
+data:
+  grid: {mechanism: [linear, mlp], hidden_children: [4, 10, 18], n_eval: [1000]}
+  fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, noise_frac: 0.5, n_envs: 10,
+          modulation: variance, u_role: A}
+  seeds: 10
+proxies:
+  - {kind: none}
+  - {kind: oracle, transform: [none, shear]}
+  - {kind: ivae, k: q, encoder: lpo_blocks, blocks: 5, transform: [none, shear]}
+model_seeds: 3
+discovery:
+  learner: [pc_always]
+  ci_test: [kci, gcm, fisherz]
+  kci_width: median
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  max_k: 3
+diagnostics: [leakage]

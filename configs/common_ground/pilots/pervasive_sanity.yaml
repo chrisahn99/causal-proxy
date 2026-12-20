@@ -1,0 +1,23 @@
+# Pilot 3, pervasive cell (Section 7.3): linear, c = 18, N = 5000. Do LRpS + GES and PCA removal + PC (pca insample,
+# pc_always) approach the oracle? If not, the generator, not the baselines, is the problem.
+name: cg_pilot_pervasive
+common_ground: true
+data:
+  grid: {n_eval: [5000]}
+  fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, hidden_children: 18, expected_degree: 2.0, mechanism: linear,
+          noise_frac: 0.5, n_envs: 10, modulation: variance, u_role: A}
+  seeds: 10
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: pca, k: q, encoder: insample}
+  - {kind: fa, k: q, encoder: insample}
+model_seeds: 1
+discovery:
+  learner: [pc_always, lrps_ges, lrps_pc, ges]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, posterior]
+  max_k: 3
+diagnostics: []

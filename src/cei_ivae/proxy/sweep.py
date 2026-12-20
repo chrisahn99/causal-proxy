@@ -1,7 +1,8 @@
 """
 YAML-driven sweeps of the proxy study: worlds x proxies x model seeds x learners.
 
-A sweep config has five sections (see ``configs/proxy/*.yaml`` and ``docs/PROXY_STUDY.md``)::
+A sweep config has five sections (see ``configs/proxy/*.yaml``, ``configs/common_ground/*.yaml`` and
+``docs/PROXY_STUDY.md``; the common-ground additions are described in ``docs/COMMON_GROUND.md``)::
 
     name: my_sweep
     data:                         # synthetic worlds: cartesian product of `grid`, on top of `fixed`
@@ -44,16 +45,49 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from . import scoring
+from .baselines import BASELINES, LRPS_DEFAULTS, run_baseline
 from .citests import CITester
 from .diagnostics import DIAGNOSTICS
 from .encoders import ProxySpec, build_proxy
-from .generator import ProxyDataConfig, dataset_id, expand_data_grid, make_dataset
+from .generator import ProxyDataConfig, dataset_id, expand_data_grid, make_dataset, world_id
 from .learners import NODE_LEARNERS, nodes_learner, pc_always
 from .metrics import footprint_metrics, leakage, proxy_metrics, x_graph_metrics
 
 DEFAULT_DISCOVERY = dict(learner=["pc_always"], ci_test=["fisherz"], alpha=[0.01], condition_on_u=[False],
-                         correction=["none"], max_k=3, max_samples=1000, regressor="rff", timeout=None, use_tiers=True)
+                         correction=["none"], max_k=3, max_samples=1000, regressor="rff", timeout=None, use_tiers=True,
+                         kci_width="empirical", lrps_alpha=LRPS_DEFAULTS["alpha"], lrps_beta=LRPS_DEFAULTS["beta"],
+                         confounded_set_loo=False, skip=[])
 NONPAR_TESTS = ("gcm", "kci")
+SCORE_BASED = ("ges", "lrps_ges", "r2sort")       # no CI test: run once per (world, alpha-free)
+
+
+def _skip(rules: List[dict], ctx: dict) -> bool:
+    """True if a ``discovery.skip`` rule matches the run context. A rule is a dict of conditions, all of which
+    must hold: ``key: value`` or ``key: [values]`` (equality / membership), ``n_gt: N`` / ``n_le: N`` (on the
+    number of rows used), and ``unless: [rule, ...]`` (exemptions). Keys: learner, ci_test, kind, encoder,
+    transform, correction, condition_on_u, mechanism.
+    Example (Section 6.3: GCM at N <= 5000, and at 20000 only for none / oracle / LPO rows)::
+
+        skip: [{ci_test: gcm, n_gt: 5000, unless: [{kind: [none, oracle]}, {encoder: [lpo_exact, lpo_blocks]}]}]
+    """
+    def holds(rule):
+        for k, v in rule.items():
+            if k == "unless":
+                continue
+            if k == "n_gt":
+                if not ctx["n"] > v:
+                    return False
+            elif k == "n_le":
+                if not ctx["n"] <= v:
+                    return False
+            elif isinstance(v, list):
+                if ctx.get(k) not in v:
+                    return False
+            elif ctx.get(k) != v:
+                return False
+        return True
+    return any(holds(r) and not any(holds(e) for e in r.get("unless", [])) for r in rules or [])
 
 
 # ----------------------------------------------------------------------------
@@ -85,7 +119,10 @@ def load_config(path_or_dict) -> dict:
     data.setdefault("seeds", 1)
     cfg["data"] = data
     known = {f.name for f in fields(ProxyDataConfig)}
-    bad = (set(data["grid"]) | set(data["fixed"])) - known
+    used = set(data["grid"]) | set(data["fixed"])
+    for blk in data.get("blocks") or []:
+        used |= set(blk.get("grid", {})) | set(blk.get("fixed", {}))
+    bad = used - known
     if bad:
         raise ValueError(f"unknown data fields {sorted(bad)}; known: {sorted(known)}")
     return cfg
@@ -104,7 +141,7 @@ def expand_proxies(entries: List[dict]) -> List[ProxySpec]:
             if not spec.uses_encoder:
                 spec = replace(spec, encoder="insample")
             spec.validate()
-            key = json.dumps(spec.to_dict(), sort_keys=True, default=str)
+            key = json.dumps(spec.id_dict(), sort_keys=True, default=str)
             if key not in seen:
                 seen.add(key)
                 out.append(spec)
@@ -113,14 +150,32 @@ def expand_proxies(entries: List[dict]) -> List[ProxySpec]:
 
 def expand_jobs(cfg: dict) -> List[dict]:
     data = cfg["data"]
-    worlds = expand_data_grid(data["grid"], data["fixed"], _seeds(data["seeds"]))
     proxies = expand_proxies(cfg["proxies"])
     mseeds = _seeds(cfg["model_seeds"])
     jobs = []
+    if data.get("benchmarks"):                    # transfer sets (Section 5.3): one job per masked dataset
+        from .transfer import benchmark_files
+        b = data["benchmarks"]
+        for ypath, spec in itertools.product(benchmark_files(b.get("root", "data/processed/benchmarks"),
+                                                             b["sets"]), proxies):
+            for ms in (mseeds if spec.stochastic else mseeds[:1]):
+                h = hashlib.sha1(json.dumps({**spec.id_dict(), "model_seed": ms}, sort_keys=True,
+                                            default=str).encode()).hexdigest()[:10]
+                jobs.append(dict(job_id=f"{ypath.stem}__{spec.kind}_{h}", dataset_id=ypath.stem,
+                                 benchmark_path=str(ypath), data={}, data_seed=0, proxy=spec.to_dict(),
+                                 model_seed=ms))
+        return jobs
+    worlds = []
+    for blk in data.get("blocks") or [data]:      # several data blocks (e.g. one-factor-at-a-time robustness)
+        fixed = {**data.get("fixed", {}), **blk.get("fixed", {})} if blk is not data else data["fixed"]
+        worlds += expand_data_grid(blk.get("grid", {}), fixed, _seeds(blk.get("seeds", data.get("seeds", 1))))
+    worlds = list(dict.fromkeys((w, s) for w, s in [(json.dumps(c.to_dict(), sort_keys=True), s)
+                                                    for c, s in worlds]))
+    worlds = [(ProxyDataConfig(**json.loads(c)), s) for c, s in worlds]
     for (dcfg, dseed), spec in itertools.product(worlds, proxies):
         for ms in (mseeds if spec.stochastic else mseeds[:1]):
             did = dataset_id(dcfg, dseed)
-            h = hashlib.sha1(json.dumps({**spec.to_dict(), "model_seed": ms}, sort_keys=True,
+            h = hashlib.sha1(json.dumps({**spec.id_dict(), "model_seed": ms}, sort_keys=True,
                                         default=str).encode()).hexdigest()[:10]
             jobs.append(dict(job_id=f"{did}__{spec.kind}_{h}", dataset_id=did, data=dcfg.to_dict(), data_seed=dseed,
                              proxy=spec.to_dict(), model_seed=ms))
@@ -129,7 +184,9 @@ def expand_jobs(cfg: dict) -> List[dict]:
 
 def _job_cost(job: dict) -> float:
     p, d = job["proxy"], job["data"]
-    base = d["n_samples"] * d["n_observed"] / 1e4
+    if not d:                                       # benchmark job: small datasets
+        return 1.0
+    base = (d.get("n_eval") or d["n_samples"]) * d["n_observed"] / 1e4
     if p["kind"] in ("vae", "ivae"):
         n_enc = {"insample": 1, "crossfit": p["folds"], "lpo_blocks": p["blocks"] * (p["blocks"] + 1) / 2,
                  "lpo_exact": d["n_observed"] ** 2 / 2, "lno_true": d["n_observed"] ** 2 / 2,
@@ -142,12 +199,20 @@ def _job_cost(job: dict) -> float:
 # one job
 # ----------------------------------------------------------------------------
 def _compatible(learner: str, ci_test: str, cond_u: bool, provider) -> bool:
+    if learner in BASELINES:                       # no proxy: run on the kind "none" job only
+        if provider.spec.kind != "none":
+            return False
+        if learner == "jci_fci":
+            return cond_u                          # u is a node of the model: no "without u" variant
+        if learner == "lrps_pc":
+            return ci_test == "fisherz"
+        return True
     if learner in NODE_LEARNERS:
-        if provider.pair_dependent or cond_u:
+        if provider.pair_dependent:
             return False
         if learner == "ges_nodes":
-            return True
-        return ci_test in ("fisherz", "kci")
+            return not cond_u                      # GES on [ẑ, X] has no u-context variant
+        return True                                # u context and GCM go through ContextCIT
     return True
 
 
@@ -159,8 +224,14 @@ def _capped(fn, seconds):
 def run_job(job: dict, cfg: dict) -> tuple:
     """Run one job; returns (rows, adjacency dict)."""
     disc, diags = cfg["discovery"], cfg["diagnostics"]
-    dcfg = ProxyDataConfig(**job["data"])
-    ds = make_dataset(dcfg, job["data_seed"])
+    if job.get("benchmark_path"):
+        from .transfer import load_masked
+        ds = load_masked(job["benchmark_path"])
+        dcfg = ds.config
+        job = dict(job, data=dcfg.to_dict())
+    else:
+        dcfg = ProxyDataConfig(**job["data"])
+        ds = make_dataset(dcfg, job["data_seed"])
     spec = ProxySpec(**job["proxy"])
     t0 = time.time()
     prov = build_proxy(spec, ds.X, ds.U, ds.H, seed=job["model_seed"],
@@ -175,6 +246,10 @@ def run_job(job: dict, cfg: dict) -> tuple:
                 r2_target=spec.r2 if spec.kind == "noisy_oracle" else np.nan,
                 preset=spec.preset if spec.kind in ("vae", "ivae") else "",
                 model_seed=job["model_seed"], proxy_seconds=round(proxy_seconds, 2))
+    base.update(world_id=(ds.descriptors["source_graph"] if job.get("benchmark_path")
+                          else world_id(dcfg, job["data_seed"])), n_used=len(ds.X))
+    if "sortability" in diags or cfg.get("common_ground"):
+        base["desc_r2_sortability"] = scoring.r2_sortability(ds.X, ds.truth.D)
     base.update(proxy_metrics(ds.truth, prov))
     if "leakage" in diags:
         base.update(leakage(ds.truth, ds.X, prov, seed=job["model_seed"]))
@@ -182,40 +257,67 @@ def run_job(job: dict, cfg: dict) -> tuple:
         if name in DIAGNOSTICS:
             base.update(DIAGNOSTICS[name](ds.X, ds.U, ds.u, prov))
 
-    U_ctx = ds.U[:, 1:] if ds.U.shape[1] > 1 else ds.U
+    U_ctx = ds.U[:, 1:]                            # one-hot u without its first level (empty if u has one level)
     rows, adjs = [], {}
-    ges_done = False
+    done_once = set()
+    true_cpdag = scoring.dag_to_cpdag(ds.truth.D)
     for learner, test, alpha, cond_u, corr in itertools.product(disc["learner"], disc["ci_test"], disc["alpha"],
                                                                disc["condition_on_u"], disc["correction"]):
         if not _compatible(learner, test, cond_u, prov):
             continue
-        if corr != "none" and (learner != "pc_always" or test != "fisherz" or prov.posterior(()) is None
-                               and not prov.pair_dependent):
+        if corr != "none" and (learner != "pc_always" or test != "fisherz" or spec.transform != "none"
+                               or prov.posterior(()) is None and not prov.pair_dependent):
+            continue                               # the correction is defined for native linear blocks only
+        if _skip(disc["skip"], dict(learner=learner, ci_test=test, kind=spec.kind, encoder=prov.encoder,
+                                    transform=spec.transform, correction=corr, condition_on_u=bool(cond_u),
+                                    mechanism=dcfg.mechanism, n=len(ds.X))):
             continue
-        if learner == "ges_nodes":
-            if ges_done:
+        if learner == "ges_nodes" or learner in SCORE_BASED:
+            once = (learner, bool(cond_u))
+            if once in done_once:
                 continue
-            ges_done, test, alpha = True, "bic", np.nan
+            done_once.add(once)
+            test, alpha = "bic", np.nan
         max_samples = disc["max_samples"] if test in NONPAR_TESTS else None
+        rows_idx = np.arange(len(ds.X))
+        if max_samples and len(rows_idx) > max_samples:
+            rows_idx = np.sort(np.random.default_rng(0).choice(len(rows_idx), max_samples, replace=False))
+        ctx = U_ctx[rows_idx] if cond_u else None
         t1 = time.time()
+        tester = None
         if learner == "pc_always":
             tester = CITester(ds.X, prov, method=test, extra=U_ctx if cond_u else None, max_samples=max_samples,
-                              seed=job["model_seed"], regressor=disc["regressor"], correction=corr)
+                              seed=job["model_seed"], regressor=disc["regressor"], correction=corr,
+                              kci_width=disc["kci_width"])
             res = _capped(lambda: pc_always(tester, alpha=alpha, max_k=disc["max_k"]), disc["timeout"])
+        elif learner in BASELINES:
+            res = _capped(lambda: run_baseline(learner, ds.X[rows_idx], ctx=ctx, u=ds.u[rows_idx],
+                                               ci_test=test, alpha=alpha, max_k=disc["max_k"],
+                                               regressor=disc["regressor"], seed=job["model_seed"],
+                                               lrps_alpha=disc["lrps_alpha"], lrps_beta=disc["lrps_beta"]),
+                          disc["timeout"])
         else:
-            rows_idx = np.arange(len(ds.X))
-            if max_samples and len(rows_idx) > max_samples:
-                rows_idx = np.sort(np.random.default_rng(0).choice(len(rows_idx), max_samples, replace=False))
             Z = prov.get(())
             res = _capped(lambda: nodes_learner(learner, ds.X[rows_idx], Z[rows_idx], ci_test=test, alpha=alpha,
-                                                max_k=disc["max_k"], use_tiers=disc["use_tiers"]), disc["timeout"])
+                                                max_k=disc["max_k"], use_tiers=disc["use_tiers"], context=ctx,
+                                                regressor=disc["regressor"], seed=job["model_seed"],
+                                                kci_width=disc["kci_width"]), disc["timeout"])
         row = dict(base, learner=learner, ci_test=test, alpha=alpha, condition_on_u=bool(cond_u), correction=corr,
-                   seconds=round(time.time() - t1, 2), timeout=res is None)
+                   seconds=round(time.time() - t1, 2), timeout=res is None,
+                   n_test_rows=len(rows_idx) if learner != "pc_always" else tester.n)
         if res is not None:
             row.update(x_graph_metrics(ds.truth, res))
             row.update(footprint_metrics(ds.truth, prov, res))
-            row.update({f"learner_{k}": v for k, v in res.info.items() if k != "seconds"})
-            adjs[f"{learner}|{test}|{alpha}|{int(bool(cond_u))}|{corr}"] = res.adj.astype(np.int8)
+            row.update(scoring.score(ds.truth, res, provider=prov, tester=tester,
+                                     loo_cset=disc["confounded_set_loo"], alpha=alpha if alpha == alpha else 0.01,
+                                     true_cpdag=true_cpdag))
+            row["output"] = res.output
+            row.update({f"learner_{k}": v for k, v in res.info.items()
+                        if k not in ("seconds", "confounded_pairs") and np.isscalar(v)})
+            key = f"{learner}|{test}|{alpha}|{int(bool(cond_u))}|{corr}"
+            adjs[key] = res.adj.astype(np.int8)
+            if res.marks is not None:
+                adjs[key + "|marks"] = np.asarray(res.marks).astype(np.int8)
         rows.append(row)
     lno = {k: v for k, v in prov.info.items() if k.startswith("lno_")}     # leave-neighbourhood-out stats
     for r in rows:

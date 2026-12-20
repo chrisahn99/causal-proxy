@@ -78,12 +78,27 @@ def footprint_metrics(truth: Truth, provider, res: LearnerResult) -> Dict[str, f
     return dict(fp_precision=prec, fp_recall=rec, fp_f1=f1, fp_n_edges=int(pred.sum()) + extra_fp)
 
 
-def proxy_metrics(truth: Truth, provider) -> Dict[str, float]:
+def proxy_metrics(truth: Truth, provider, n_pairs: int = 10, seed: int = 0) -> Dict[str, float]:
+    """Latent metrics of the blocks. For pair-dependent encoders ``span_r2`` is averaged over the
+    node blocks (``metric_keys``) as before; ``span_r2_pair`` (common ground) is averaged over the blocks of
+    ``n_pairs`` sampled *pairs*, i.e. the blocks the CI tests actually condition on. For ``lpo_blocks`` the
+    node blocks leave one feature group out and the pair blocks two, so ``span_r2`` is optimistic there
+    (RQ2 audit); use ``span_r2_pair`` for R^2-matched comparisons and for the leak-free reference."""
     if provider is None or provider.k == 0:
         return {}
     rows = [latent_scores(truth, provider.get(key)) for key in provider.metric_keys()]
     keys = ("mcc", "mcc_spearman", "span_r2", "span_r2_min", "z_from_h_r2")
-    return {k: float(np.nanmean([r[k] for r in rows])) for k in keys}
+    out = {k: float(np.nanmean([r[k] for r in rows])) for k in keys}
+    if provider.pair_dependent:
+        d = provider.d
+        iu = np.triu_indices(d, 1)
+        pick = np.random.default_rng([seed, 11]).choice(len(iu[0]), min(n_pairs, len(iu[0])), replace=False)
+        vals = [latent_scores(truth, provider.get(provider.pair_key(int(iu[0][p]), int(iu[1][p]))))["span_r2"]
+                for p in pick]
+        out["span_r2_pair"] = float(np.nanmean(vals))
+    else:
+        out["span_r2_pair"] = out["span_r2"]
+    return out
 
 
 def leakage(truth: Truth, X: np.ndarray, provider, n_pairs: int = 30, seed: int = 0) -> Dict[str, float]:

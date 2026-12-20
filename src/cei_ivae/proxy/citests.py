@@ -44,22 +44,30 @@ def _rff_features(W: np.ndarray, n_features: int, rng: np.random.Generator) -> n
 
 
 def residualize(y: np.ndarray, W: np.ndarray, regressor: str = "rff", n_features: int = 200,
-                ridge: float = 1e-3, seed: int = 0) -> np.ndarray:
-    """Residual of ``y`` after regressing it on ``W`` (``linear`` OLS or ``rff`` ridge)."""
+                ridge: float = 1e-3, seed: int = 0, ctx: Optional[np.ndarray] = None) -> np.ndarray:
+    """Residual of ``y`` after regressing it on ``W`` (``linear`` OLS or ``rff`` ridge).
+
+    ``ctx`` (e.g. one-hot u) enters as *linear* columns next to the random features, never inside them:
+    putting one-hot columns into the RFF map dilutes its bandwidth (gamma = 1 / dim) and was found to add
+    spurious edges to the oracle in MLP worlds (RQ2 audit, common ground)."""
     y = y - y.mean()
-    if W.shape[1] == 0:
+    C = np.zeros((len(y), 0)) if ctx is None else np.asarray(ctx, float)
+    if W.shape[1] == 0 and C.shape[1] == 0:
         return y
     if regressor == "linear":
-        F = np.column_stack([W, np.ones(len(W))])
+        F = np.column_stack([W, C, np.ones(len(W))])
         return y - F @ np.linalg.lstsq(F, y, rcond=None)[0]
-    F = _rff_features(W, n_features, np.random.default_rng(seed))
+    F = _rff_features(W, n_features, np.random.default_rng(seed)) if W.shape[1] else np.zeros((len(y), 0))
+    F = np.column_stack([F, C])
     F = F - F.mean(0)
     G = F.T @ F + ridge * len(F) * np.eye(F.shape[1])
     return y - F @ np.linalg.solve(G, F.T @ y)
 
 
-def gcm_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, regressor: str = "rff", seed: int = 0) -> float:
-    rx, ry = residualize(x, W, regressor, seed=seed), residualize(y, W, regressor, seed=seed + 1)
+def gcm_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, regressor: str = "rff", seed: int = 0,
+               ctx: Optional[np.ndarray] = None, **_) -> float:
+    rx = residualize(x, W, regressor, seed=seed, ctx=ctx)
+    ry = residualize(y, W, regressor, seed=seed + 1, ctx=ctx)
     R = rx * ry
     sd = R.std()
     if sd < 1e-12:
@@ -68,12 +76,19 @@ def gcm_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, regressor: str = "rf
     return float(2 * (1 - norm.cdf(abs(T))))
 
 
-def kci_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, **_) -> float:
+def kci_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, kci_width: str = "empirical",
+               ctx: Optional[np.ndarray] = None, **_) -> float:
+    """KCI with Gaussian kernels and the gamma approximation. ``kci_width``: causal-learn's ``est_width``;
+    ``"empirical"`` (the package default, used by the RQ sweeps) or ``"median"`` (RQ3's KCI runs,
+    ``RQ3_Ruche_2026-12-11/skeleton.py``; the common-ground KCI slice uses it). ``ctx`` is appended to the
+    conditioning set."""
     from causallearn.utils.KCI.KCI import KCI_CInd, KCI_UInd
+    if ctx is not None and ctx.shape[1]:
+        W = np.column_stack([W, ctx])
     if W.shape[1] == 0:
-        p, _ = KCI_UInd().compute_pvalue(x[:, None], y[:, None])
+        p, _ = KCI_UInd(approx=True, est_width=kci_width).compute_pvalue(x[:, None], y[:, None])
     else:
-        p, _ = KCI_CInd().compute_pvalue(x[:, None], y[:, None], W)
+        p, _ = KCI_CInd(approx=True, est_width=kci_width).compute_pvalue(x[:, None], y[:, None], W)
     return float(p)
 
 
@@ -108,12 +123,13 @@ class CITester:
 
     def __init__(self, X: np.ndarray, provider=None, method: str = "fisherz", extra: Optional[np.ndarray] = None,
                  max_samples: Optional[int] = None, seed: int = 0, regressor: str = "rff",
-                 rows: Optional[np.ndarray] = None, correction: str = "none"):
+                 rows: Optional[np.ndarray] = None, correction: str = "none", kci_width: str = "empirical"):
         if correction not in CORRECTIONS:
             raise ValueError(f"unknown correction '{correction}'")
         if correction != "none" and method != "fisherz":
             raise ValueError("the covariance correction is defined for fisherz only")
         self.correction = correction
+        self.kci_width = kci_width
         if method not in METHODS and method not in _NONPAR:
             raise ValueError(f"unknown CI test '{method}'")
         n = len(X)
@@ -193,8 +209,9 @@ class CITester:
             e = self.extra.shape[1]
             cond = list(S) + list(range(self.d, self.d + e)) + list(range(self.d + e, C.shape[0]))
             return self._fisher(C, i, j, cond)
-        W = np.column_stack([self.X[:, list(S)], self.extra, self.block(key)])
-        return _NONPAR[self.method](self.X[:, i], self.X[:, j], W, regressor=self.regressor, seed=self.seed)
+        W = np.column_stack([self.X[:, list(S)], self.block(key)])
+        return _NONPAR[self.method](self.X[:, i], self.X[:, j], W, regressor=self.regressor, seed=self.seed,
+                                    kci_width=self.kci_width, ctx=self.extra)
 
     def test_latent(self, l: int, j: int, S: Sequence[int] = ()) -> float:
         """p-value of ẑ_l ⫫ X_j | X_S, extra, other latents (block that excludes X_j)."""
@@ -208,8 +225,9 @@ class CITester:
             cond = list(S) + list(range(self.d, self.d + e)) + zc
             return self._fisher(C, self.d + e + l, j, cond)
         Z = self.block(key)
-        W = np.column_stack([self.X[:, list(S)], self.extra, np.delete(Z, l, axis=1)])
-        return _NONPAR[self.method](Z[:, l], self.X[:, j], W, regressor=self.regressor, seed=self.seed)
+        W = np.column_stack([self.X[:, list(S)], np.delete(Z, l, axis=1)])
+        return _NONPAR[self.method](Z[:, l], self.X[:, j], W, regressor=self.regressor, seed=self.seed,
+                                    kci_width=self.kci_width, ctx=self.extra)
 
     @property
     def k(self) -> int:

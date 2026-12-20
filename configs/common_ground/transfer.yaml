@@ -1,0 +1,27 @@
+# Transfer sets (Section 5.3): root-masked B01 (SynTReN) and G01 (GraN-DAG). Build them first with the benchmark
+# batch script (downloads checksummed archives; see src/cei_ivae/benchmarks/sources.py):
+#   python scripts/prepare_benchmarks.py --mask-k 1 2 --max-sets 3
+# No u in these data: iVAE rows are dropped, PCA / VAE (and xproj as an instrument) carry the proxy family.
+# Aggregate by source graph (world_id = "<benchmark>/g<graph_id>"), never per masked dataset.
+name: cg_transfer
+common_ground: true
+data:
+  benchmarks:
+    root: data/processed/benchmarks
+    sets: [B01/mask1, B01/mask2, G01/mask1, G01/mask2]
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: [0.5, 0.8, 0.9, 0.95, 0.99]}
+  - {kind: xproj, encoder: [insample, lpo_exact]}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact]}
+  - {kind: vae, k: q, encoder: [insample, lpo_blocks], blocks: 5}
+model_seeds: 3
+discovery:
+  learner: [pc_always, fci, ges, lrps_ges]
+  ci_test: [fisherz, gcm]
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  max_k: 3
+diagnostics: [leakage]

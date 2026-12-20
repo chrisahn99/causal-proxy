@@ -1,0 +1,22 @@
+# Robustness block, latent dimension (Section 5.2): k = q - 1 (missing confounder) and q + 2 (copy latents).
+name: cg_robustness_k
+common_ground: true
+data:
+  grid: {mechanism: [linear, mlp]}
+  fixed: {n_samples: 5000, n_observed: 30, n_hidden: 3, hidden_children: 10, expected_degree: 2.0, noise_frac: 0.5,
+          n_envs: 10, modulation: variance, u_role: A}
+  seeds: 10
+proxies:
+  - {kind: none}
+  - {kind: oracle, k: [q-1, q+2]}
+  - {kind: pca, k: [q-1, q+2], encoder: lpo_exact}
+  - {kind: ivae, k: [q-1, q+2], encoder: lpo_blocks, blocks: 5}
+model_seeds: 3
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz, gcm]
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  max_k: 3
+diagnostics: [leakage]

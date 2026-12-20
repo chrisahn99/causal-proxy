@@ -1,0 +1,23 @@
+# Pilot 4, confounded-set test (Section 7.3): keep the secondary target only if the oracle reaches confounded-set
+# F1 > 0.9 with the leave-one-out test (pc_always, confounded_set_loo) -- read cset_f1. FCI / JCI-FCI give it for free.
+name: cg_pilot_confounded_set
+common_ground: true
+data:
+  grid: {hidden_children: [4, 10, 18], n_eval: [5000]}
+  fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, mechanism: linear, noise_frac: 0.5,
+          n_envs: 10, modulation: variance, u_role: A}
+  seeds: 10
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: 0.9}
+  - {kind: pca, k: q, encoder: lpo_exact}
+model_seeds: 1
+discovery:
+  learner: [pc_always, fci, jci_fci]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [true]
+  confounded_set_loo: true
+  max_k: 3
+diagnostics: []

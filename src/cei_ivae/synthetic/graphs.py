@@ -18,8 +18,38 @@ from typing import List, Tuple
 
 import numpy as np
 
-GRAPH_TYPES = ("er", "sf")
+GRAPH_TYPES = ("er", "sf", "tiered", "hub", "modular")
 MASKINGS = ("confounder", "random", "source", "mediator", "hub")
+WEIGHTED_FAMILIES = ("tiered", "hub", "modular")
+
+
+def _weighted_family_dag(d: int, expected_degree: float, graph: str, rng: np.random.Generator) -> np.ndarray:
+    """RQ3's structured graph families (ported from ``RQ3_Ruche_2026-12-11/design.py:graph``).
+
+    Exactly ``m = round(expected_degree * d / 2)`` edges are drawn without replacement among the pairs
+    ``i < j`` of a topological order, with pair weights
+      ``tiered``  4 tiers of consecutive nodes; weight 0 within a tier, 4 between adjacent tiers,
+                  1 for a gap of two tiers or more (Paul's "layered");
+      ``hub``     2 random hubs; weight 12 for pairs touching a hub, 1 otherwise;
+      ``modular`` 3 random modules; weight 10 within a module, 1 across.
+    The weights are Paul's. Unlike ``er`` (binomial edge count), the edge count is fixed, as in RQ3.
+    """
+    i, j = np.triu_indices(d, 1)
+    if graph == "tiered":
+        tier = np.arange(d) * 4 // d
+        w = np.choose(np.clip(tier[j] - tier[i], 0, 2), [0.0, 4.0, 1.0])
+    elif graph == "hub":
+        hubs = rng.choice(d, size=min(2, d), replace=False)
+        w = np.where(np.isin(i, hubs) | np.isin(j, hubs), 12.0, 1.0)
+    else:
+        module = rng.permutation(np.arange(d) % 3)
+        w = np.where(module[i] == module[j], 10.0, 1.0)
+    m = int(min(round(expected_degree * d / 2), np.count_nonzero(w)))
+    A = np.zeros((d, d), dtype=int)
+    if m > 0:
+        chosen = rng.choice(len(i), size=m, replace=False, p=w / w.sum())
+        A[i[chosen], j[chosen]] = 1
+    return A
 
 
 def random_dag(d: int, expected_degree: float, graph: str, rng: np.random.Generator) -> np.ndarray:
@@ -30,10 +60,13 @@ def random_dag(d: int, expected_degree: float, graph: str, rng: np.random.Genera
     ``m = max(1, round(expected_degree / 2))`` earlier nodes chosen with probability
     proportional to their degree + 1, edges point from the earlier node to the new one,
     so the oldest nodes become hubs with many children.
+    ``tiered`` / ``hub`` / ``modular``: RQ3's structured families, see :func:`_weighted_family_dag`.
     """
     if d < 2:
         return np.zeros((d, d), dtype=int)
-    if graph == "er":
+    if graph in WEIGHTED_FAMILIES:
+        A = _weighted_family_dag(d, expected_degree, graph, rng)
+    elif graph == "er":
         p = min(1.0, expected_degree / (d - 1))
         A = np.triu((rng.random((d, d)) < p).astype(int), k=1)
     elif graph == "sf":
