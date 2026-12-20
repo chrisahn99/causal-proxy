@@ -328,6 +328,49 @@ class ProxyProvider:
             Z[te] = Zf[te]
         return Z
 
+    # -- posterior information, for the covariance correction (RQ1) ------------------------------
+    def posterior(self, key: Key = ()):
+        """``(Z, Sigma, error)`` for the covariance correction of the CI tests, or ``None``.
+
+        ``Z`` is the block in the coordinates where ``Sigma`` is expressed (an invertible linear map of
+        ``get(key)``, which Fisher-z ignores). ``error`` says how ẑ relates to H:
+
+        ``classical``  ẑ = H + noise independent of X (noisy oracle): Sigma is the noise covariance;
+        ``posterior``  ẑ = E[H | X without ``key``], H = ẑ + error, error uncorrelated with the features the
+                       encoder saw (xproj; probabilistic PCA): Sigma is the posterior covariance.
+
+        Only for the linear kinds, without transform.
+        """
+        s, key = self.spec, tuple(key)
+        if self.spec.transform != "none" or self.k == 0:
+            return None
+        if s.kind == "noisy_oracle":
+            q = min(self.k, self.H.shape[1])
+            if self.k > q:
+                return None
+            var = (1.0 / s.r2 - 1.0) * self.H[:, :q].var(0)
+            return self.get(key), np.diag(var), "classical"
+        keep = np.setdiff1d(np.arange(self.d), np.asarray(key, dtype=int))
+        Xk = self.X[:, keep]
+        if s.kind == "xproj":
+            Z = self.get(key)
+            R = self.H - Z
+            return Z, np.cov(R, rowvar=False).reshape(self.k, self.k), "posterior"
+        if s.kind == "pca":
+            # probabilistic PCA (Tipping & Bishop): W = V_k (L_k - s2 I)^(1/2), posterior mean M^-1 W' x,
+            # posterior covariance s2 M^-1 with M = W'W + s2 I
+            mu, sd = Xk.mean(0), Xk.std(0) + 1e-12
+            Xs = (Xk - mu) / sd
+            w, V = np.linalg.eigh(np.cov(Xs, rowvar=False))
+            w, V = w[::-1], V[:, ::-1]
+            k = self.k
+            s2 = float(w[k:].mean()) if len(w) > k else 1e-6
+            W = V[:, :k] * np.sqrt(np.maximum(w[:k] - s2, 1e-9))
+            M = W.T @ W + s2 * np.eye(k)
+            Minv = np.linalg.inv(M)
+            return Xs @ W @ Minv, s2 * Minv, "posterior"
+        return None
+
     def _fit(self, Xtr: np.ndarray, Utr: np.ndarray, rows: np.ndarray, tag):
         """Fit the encoder on (Xtr, Utr) (rows ``rows`` of the data); return ``encode(X, U) -> Z``."""
         s, k = self.spec, self.k
