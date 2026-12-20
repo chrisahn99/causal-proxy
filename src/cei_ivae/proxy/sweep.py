@@ -52,7 +52,7 @@ from .learners import NODE_LEARNERS, nodes_learner, pc_always
 from .metrics import footprint_metrics, leakage, proxy_metrics, x_graph_metrics
 
 DEFAULT_DISCOVERY = dict(learner=["pc_always"], ci_test=["fisherz"], alpha=[0.01], condition_on_u=[False],
-                         max_k=3, max_samples=1000, regressor="rff", timeout=None, use_tiers=True)
+                         correction=["none"], max_k=3, max_samples=1000, regressor="rff", timeout=None, use_tiers=True)
 NONPAR_TESTS = ("gcm", "kci")
 
 
@@ -76,7 +76,7 @@ def load_config(path_or_dict) -> dict:
     cfg.setdefault("model_seeds", 1)
     cfg.setdefault("diagnostics", ["spectrum", "copy", "factorization", "ux", "elbo", "leakage"])
     disc = {**DEFAULT_DISCOVERY, **(cfg.get("discovery") or {})}
-    for k in ("learner", "ci_test", "alpha", "condition_on_u"):
+    for k in ("learner", "ci_test", "alpha", "condition_on_u", "correction"):
         disc[k] = _as_list(disc[k])
     cfg["discovery"] = disc
     data = cfg.get("data") or {}
@@ -132,7 +132,8 @@ def _job_cost(job: dict) -> float:
     base = d["n_samples"] * d["n_observed"] / 1e4
     if p["kind"] in ("vae", "ivae"):
         n_enc = {"insample": 1, "crossfit": p["folds"], "lpo_blocks": p["blocks"] * (p["blocks"] + 1) / 2,
-                 "lpo_exact": d["n_observed"] ** 2 / 2}[p["encoder"]]
+                 "lpo_exact": d["n_observed"] ** 2 / 2, "lno_true": d["n_observed"] ** 2 / 2,
+                 "lno_est": d["n_observed"] ** 2 / 2}[p["encoder"]]
         return 50 * n_enc * base
     return base
 
@@ -162,7 +163,8 @@ def run_job(job: dict, cfg: dict) -> tuple:
     ds = make_dataset(dcfg, job["data_seed"])
     spec = ProxySpec(**job["proxy"])
     t0 = time.time()
-    prov = build_proxy(spec, ds.X, ds.U, ds.H, seed=job["model_seed"])
+    prov = build_proxy(spec, ds.X, ds.U, ds.H, seed=job["model_seed"],
+                       adjacency=(ds.truth.D + ds.truth.D.T) > 0 if spec.encoder == "lno_true" else None)
     proxy_seconds = time.time() - t0
 
     base = dict(job_id=job["job_id"], dataset_id=job["dataset_id"], data_seed=job["data_seed"],
@@ -183,9 +185,12 @@ def run_job(job: dict, cfg: dict) -> tuple:
     U_ctx = ds.U[:, 1:] if ds.U.shape[1] > 1 else ds.U
     rows, adjs = [], {}
     ges_done = False
-    for learner, test, alpha, cond_u in itertools.product(disc["learner"], disc["ci_test"], disc["alpha"],
-                                                         disc["condition_on_u"]):
+    for learner, test, alpha, cond_u, corr in itertools.product(disc["learner"], disc["ci_test"], disc["alpha"],
+                                                               disc["condition_on_u"], disc["correction"]):
         if not _compatible(learner, test, cond_u, prov):
+            continue
+        if corr != "none" and (learner != "pc_always" or test != "fisherz" or prov.posterior(()) is None
+                               and not prov.pair_dependent):
             continue
         if learner == "ges_nodes":
             if ges_done:
@@ -195,7 +200,7 @@ def run_job(job: dict, cfg: dict) -> tuple:
         t1 = time.time()
         if learner == "pc_always":
             tester = CITester(ds.X, prov, method=test, extra=U_ctx if cond_u else None, max_samples=max_samples,
-                              seed=job["model_seed"], regressor=disc["regressor"])
+                              seed=job["model_seed"], regressor=disc["regressor"], correction=corr)
             res = _capped(lambda: pc_always(tester, alpha=alpha, max_k=disc["max_k"]), disc["timeout"])
         else:
             rows_idx = np.arange(len(ds.X))
@@ -204,14 +209,17 @@ def run_job(job: dict, cfg: dict) -> tuple:
             Z = prov.get(())
             res = _capped(lambda: nodes_learner(learner, ds.X[rows_idx], Z[rows_idx], ci_test=test, alpha=alpha,
                                                 max_k=disc["max_k"], use_tiers=disc["use_tiers"]), disc["timeout"])
-        row = dict(base, learner=learner, ci_test=test, alpha=alpha, condition_on_u=bool(cond_u),
+        row = dict(base, learner=learner, ci_test=test, alpha=alpha, condition_on_u=bool(cond_u), correction=corr,
                    seconds=round(time.time() - t1, 2), timeout=res is None)
         if res is not None:
             row.update(x_graph_metrics(ds.truth, res))
             row.update(footprint_metrics(ds.truth, prov, res))
             row.update({f"learner_{k}": v for k, v in res.info.items() if k != "seconds"})
-            adjs[f"{learner}|{test}|{alpha}|{int(bool(cond_u))}"] = res.adj.astype(np.int8)
+            adjs[f"{learner}|{test}|{alpha}|{int(bool(cond_u))}|{corr}"] = res.adj.astype(np.int8)
         rows.append(row)
+    lno = {k: v for k, v in prov.info.items() if k.startswith("lno_")}     # leave-neighbourhood-out stats
+    for r in rows:
+        r.update(lno)
 
     if "edge_growth" in diags:
         counts = []

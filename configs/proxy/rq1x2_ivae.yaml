@@ -1,0 +1,24 @@
+# RQ1 x RQ2 : iVAE en in-sample et en leave-pair-out par blocs (K = 5), 3 graines de modele, avec et sans
+# correction (variance a posteriori de l encodeur). Memes mondes lineaires que rq1x2_lineaire_complet.
+# Monde commun : d = 30, q = 3, u a 10 niveaux agissant sur H (role A, variance), graphe ER, bruit 0,5.
+# Degre 2 = coeur du cadre commun ; degre 0 = controle ou la correction est exacte en theorie.
+# Les trois tailles N partagent le meme graphe pour une graine donnee (lignes tirees independamment).
+name: rq1x2_ivae
+data:
+  grid:
+    hidden_children: [4, 10, 18]
+    n_samples: [1000, 5000, 20000]
+    expected_degree: [0.0, 2.0]
+  fixed: {n_observed: 30, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A, noise_frac: 0.5}
+  seeds: 20
+proxies:
+  - {kind: ivae, k: q, encoder: [insample, lpo_blocks], blocks: 5, preset: base}
+model_seeds: 3
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, naive, posterior]
+  max_k: 3
+diagnostics: [leakage]

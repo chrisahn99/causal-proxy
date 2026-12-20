@@ -1,0 +1,26 @@
+# RQ2 / T3 (sub-question 2.4): how the benefit of leave-pair-out depends on pervasiveness.
+# Children per confounder from 2 to all 30 observed variables, with one or three confounders.
+# Prediction: leakage of in-sample encoders fades with pervasiveness, H stays recoverable without the
+# pair only above some number of children, and lpo approaches the oracle only there (if at all: T0 says
+# M1 still dominates at 15 children).
+name: rq2_t3_pervasiveness
+data:
+  grid:
+    n_hidden: [1, 3]
+    hidden_children: [2, 3, 4, 6, 8, 11, 15, 20, 30]
+    mechanism: [linear, mlp]
+  fixed: {n_observed: 30, n_samples: 5000, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: 0.9}
+  - {kind: xproj, encoder: [insample, lpo_exact]}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage]

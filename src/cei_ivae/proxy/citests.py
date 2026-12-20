@@ -29,6 +29,7 @@ import numpy as np
 from scipy.stats import norm
 
 METHODS = ("fisherz", "gcm", "kci")
+CORRECTIONS = ("none", "naive", "posterior")
 
 
 # ----------------------------------------------------------------------------
@@ -94,11 +95,25 @@ class CITester:
     max_samples : sub-sample the rows (recommended for ``kci``)
     regressor : for ``gcm``: ``rff`` or ``linear``
     rows : explicit row subset (overrides ``max_samples``; used for N-subsampling diagnostics)
+    correction : covariance correction of the latent block (``fisherz`` only, RQ1):
+        ``none``      the block as it is;
+        ``naive``     add the posterior covariance to the block's covariance, whatever the encoder
+                      (the in-sample correction applied as is);
+        ``posterior`` the correction that matches how the block was built: subtract the noise covariance
+                      for a noisy oracle; for a posterior-mean proxy add the posterior covariance and, for
+                      the features the encoder did not see (leave-pair-out key), recalibrate their
+                      covariance with the block (regression calibration: Cov(X_j, H) = Cov(X_j, ẑ)
+                      Cov(ẑ)^-1 Cov(H)). For in-sample proxies ``naive`` and ``posterior`` coincide.
     """
 
     def __init__(self, X: np.ndarray, provider=None, method: str = "fisherz", extra: Optional[np.ndarray] = None,
                  max_samples: Optional[int] = None, seed: int = 0, regressor: str = "rff",
-                 rows: Optional[np.ndarray] = None):
+                 rows: Optional[np.ndarray] = None, correction: str = "none"):
+        if correction not in CORRECTIONS:
+            raise ValueError(f"unknown correction '{correction}'")
+        if correction != "none" and method != "fisherz":
+            raise ValueError("the covariance correction is defined for fisherz only")
+        self.correction = correction
         if method not in METHODS and method not in _NONPAR:
             raise ValueError(f"unknown CI test '{method}'")
         n = len(X)
@@ -134,10 +149,29 @@ class CITester:
         """Covariance of [X, extra, Z_key] (columns in that order)."""
         C = self._cov.get(key)
         if C is None:
-            Z = self.block(key)
+            post = None
+            if self.correction != "none" and self.provider is not None:
+                post = self.provider.posterior(key)
+                if post is None:
+                    raise ValueError("this proxy gives no posterior information for the correction")
+            Z = self.block(key) if post is None else post[0][self.rows]
             Zc = Z - Z.mean(0)
             cross = self._Xe_c.T @ Zc / (self.n - 1)
-            C = np.block([[self._C_xe, cross], [cross.T, Zc.T @ Zc / (self.n - 1)]])
+            Czz = Zc.T @ Zc / (self.n - 1)
+            if post is not None:
+                Sigma, error = post[1], post[2]
+                if error == "classical" and self.correction == "posterior":
+                    Czz_new = Czz - Sigma
+                else:
+                    Czz_new = Czz + Sigma
+                if self.correction == "posterior" and error == "posterior" and len(key):
+                    unseen = np.asarray(key, dtype=int)
+                    cross[unseen] = cross[unseen] @ np.linalg.solve(Czz, Czz_new)
+                Czz = Czz_new
+            C = np.block([[self._C_xe, cross], [cross.T, Czz]])
+            if post is not None:                   # back onto the positive semi-definite cone
+                w, V = np.linalg.eigh((C + C.T) / 2)
+                C = (V * np.maximum(w, 1e-8)) @ V.T
             self._cov[key] = C
         return C
 

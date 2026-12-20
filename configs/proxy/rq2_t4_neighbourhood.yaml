@@ -1,0 +1,23 @@
+# RQ2 / T4 (sub-question 2.5): leakage that survives leave-pair-out through the neighbours of the tested
+# pair (they carry its noise). Compares lpo_exact with leave-neighbourhood-out encoders that also drop the
+# neighbours, in the true skeleton (lno_true, an instrument) or in naive PC's skeleton (lno_est, usable).
+name: rq2_t4_neighbourhood
+data:
+  grid:
+    hidden_children: [2, 5, 15]
+    expected_degree: [1.0, 2.0, 3.0]
+    mechanism: [linear, mlp]
+  fixed: {n_observed: 30, n_samples: 5000, n_hidden: 3, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: xproj, encoder: [insample, lpo_exact, lno_true, lno_est]}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact, lno_true, lno_est]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage]

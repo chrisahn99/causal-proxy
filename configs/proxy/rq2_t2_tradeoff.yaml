@@ -1,0 +1,27 @@
+# RQ2 / T2 (sub-question 2.2): the price of leave-pair-out. Excluding features removes leakage (M2) but
+# lowers R^2(H | z), which M1 turns into spurious confounded edges, more so as N grows.
+# Varies the number of feature blocks K (lpo_blocks) up to the exact version, and N.
+# Noisy oracles at fixed R^2 give the pure-M1 reference curve against N.
+name: rq2_t2_tradeoff
+data:
+  grid:
+    hidden_children: [2, 5, 15]
+    n_samples: [1000, 5000, 20000]
+    mechanism: [linear, mlp]
+  fixed: {n_observed: 30, n_hidden: 3, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: [0.5, 0.8, 0.95]}
+  - {kind: xproj, encoder: [insample, lpo_exact]}
+  - {kind: xproj, encoder: lpo_blocks, blocks: [2, 3, 5, 10]}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact]}
+  - {kind: pca, k: q, encoder: lpo_blocks, blocks: [2, 3, 5, 10]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+diagnostics: [leakage]
