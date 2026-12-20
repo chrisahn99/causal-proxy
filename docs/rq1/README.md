@@ -6,19 +6,29 @@ Responsable : Xavier. Question : à qualité de proxy fixée R²(H | ẑ), le ta
 
 | Fichier | Contenu |
 |---|---|
+| `rapports/Projet_iVAE_resultats_novembre.pdf` | Rapport sur tous les résultats de novembre : expérience 1, choix de u, étude synthétique de l'équipe, étape 1 (LRpS), diagnostic M1/M2, premiers résultats RQ1 |
 | `recap_projet_3dec.md` | Récapitulatif du projet du lancement à la RQ1 (présentation du 3 décembre), dont les résultats de l'étape 1 |
 | `rapports/RQ1_rapport_02dec_FR.pdf`, `RQ1_report_02dec_EN.pdf` | Rapport du 2 décembre : effet en N, forme close de ρ_res, qualité critique, remèdes (oracle bruité) |
 | `rapports/RQ1_update_12dec_EN.pdf`, `RQ1_mise_a_jour_12dec_FR.pdf` | Mise à jour : correction par la variance a posteriori sur proxys appris (iVAE neuronal compris), facteur 4, points à vérifier avec la RQ2 |
 | `rapports/RQ1_report_10dec_EN.pdf`, `RQ1_rapport_10dec_FR.pdf` | Rapport détaillé du 10 décembre, pistes exploratoires comprises (bruit structuré, robustesse, LRpS) |
 | `rapports/RQ1_en_clair_10dec.pdf` | Version simplifiée pour les réunions |
 | `RQ1_resume_pour_RQ3.md` | Résumé des résultats, protocoles et directions, avec les points utiles à la RQ3 |
-| `PROTOCOLE.md` | Protocole d'évaluation pré-enregistré (graines 1000 à 1029), en cours sur Ruche |
+| `PROTOCOLE.md` | Protocole d'évaluation pré-enregistré (graines 1000 à 1029) |
+| `RESULTATS_PROTOCOLE.md` | Résultats du protocole : hypothèses H1 à H6, comparaison aux baselines, test non linéaire |
 
-Statut : les résultats de décembre sont exploratoires (6 à 10 graines). Les résultats du protocole (`principal.csv`, `nonlineaire.csv`) seront ajoutés dans `resultats/` une fois les jobs terminés.
+Statut : les résultats de décembre sont exploratoires (6 à 10 graines). Les résultats du protocole sont dans `resultats/protocole/` : `nonlineaire.csv` complet, `principal.csv` à 943 tâches sur 1 080 (à compléter quand Ruche rouvre).
+
+## Résultats bruts
+
+| Dossier | Contenu |
+|---|---|
+| `resultats/debut_decembre/` | balayages du rapport du 2 décembre : `rq1_courbe` (effet de N), `rq1_ivae` (proxys appris), `rq1_fci`, `rq1_residual_confounding`, `rq1_force`, `rq1_corrections`, `rq1_prediction` (runs et configs) |
+| `resultats/protocole/` | protocole pré-enregistré : `principal.csv`, `nonlineaire.csv` et les sorties de `analyse_protocole.py` |
+| `resultats/` (racine) | expériences de décembre (une par script de `scripts/rq1/`) |
 
 ## Scripts (`scripts/rq1/`)
 
-Les scripts du 2 décembre sont dans `scripts/` (`rq1_formule.py`, `rq1_prediction.py`, `rq1_corrections.py`, `rq1_fci_bidirigees.py`, `figure_rq1*.py`). Ceux de décembre sont dans `scripts/rq1/` et s'importent entre eux : les lancer depuis ce dossier.
+Les scripts du 2 décembre sont dans `scripts/` (`rq1_formule.py`, `rq1_prediction.py`, `rq1_corrections.py`, `rq1_fci_bidirigees.py`, `figure_rq1*.py`), avec les configs `configs/proxy/rq1_*.yaml` lancées par `scripts/proxy_sweep.py`. Ceux de décembre sont dans `scripts/rq1/` et s'importent entre eux : les lancer depuis ce dossier.
 
 | Script | Rôle | Sortie (`docs/rq1/resultats/`) |
 |---|---|---|

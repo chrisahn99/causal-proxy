@@ -1,0 +1,52 @@
+name: rq1_residual_confounding
+data:
+  grid:
+    n_samples:
+    - 1000
+    - 5000
+    - 20000
+    n_observed:
+    - 10
+    - 30
+    hidden_children:
+    - 2
+    - 5
+  fixed:
+    n_hidden: 3
+    mechanism: linear
+    modulation: variance
+    u_role: A
+  seeds: 5
+proxies:
+- kind: none
+- kind: oracle
+- kind: noisy_oracle
+  r2:
+  - 0.8
+  - 0.9
+  - 0.95
+  - 0.99
+- kind: xproj
+- kind: ivae
+  k: q
+model_seeds: 1
+discovery:
+  learner:
+  - pc_always
+  - pc_nodes
+  ci_test:
+  - fisherz
+  alpha:
+  - 0.01
+  - 0.001
+  condition_on_u:
+  - false
+  max_k: 3
+  max_samples: 1000
+  regressor: rff
+  timeout: null
+  use_tiers: true
+diagnostics:
+- spectrum
+- leakage
+- edge_growth

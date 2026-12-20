@@ -1,0 +1,145 @@
+
+=== proj_f1 (moyenne sur les graines) ===
+mecanisme                     linear                                       mlp              
+role                               A                    B                    A              
+degre                            0.0    1.0    2.0    0.0    1.0    2.0    0.0    1.0    2.0
+methode                                                                                     
+fci_x                          0.000  0.426  0.600  0.000  0.427  0.603  0.000  0.418  0.572
+ivae_neuronal                  0.000  0.273  0.353  0.000  0.274  0.361  0.000  0.276  0.360
+ivae_neuronal_corrige          0.078  0.549  0.628  0.056  0.546  0.629  0.000  0.507  0.584
+lrps_ges                       0.833  0.941  0.918  0.789  0.943  0.921  0.117  0.796  0.807
+lrps_pc                        0.800  0.942  0.924  0.789  0.944  0.924  0.108  0.797  0.806
+oracle_vrai_H                  0.022  0.940  0.976  0.011  0.938  0.971  0.000  0.574  0.739
+pc_u                           0.000  0.394  0.561  0.000  0.394  0.559  0.000  0.396  0.545
+pc_x                           0.000  0.393  0.560  0.000  0.393  0.558  0.000  0.395  0.544
+structure_lin_cf_corrige       0.044  0.905  0.907  0.000  0.761  0.822  0.000  0.628  0.717
+structure_neuronal_cf          0.000  0.376  0.528  0.000  0.380  0.521  0.000  0.334  0.469
+structure_neuronal_cf_corrige  0.011  0.892  0.905  0.011  0.770  0.831  0.000  0.620  0.720
+structure_neuronal_corrige     0.033  0.905  0.910  0.022  0.781  0.832  0.000  0.641  0.725
+
+=== frac_confounded_pairs_linked (moyenne sur les graines) ===
+mecanisme                     linear                                       mlp              
+role                               A                    B                    A              
+degre                            0.0    1.0    2.0    0.0    1.0    2.0    0.0    1.0    2.0
+methode                                                                                     
+fci_x                          0.710  0.514  0.416  0.710  0.512  0.411  0.548  0.440  0.356
+ivae_neuronal                  0.714  0.446  0.348  0.710  0.441  0.355  0.575  0.394  0.322
+ivae_neuronal_corrige          0.009  0.219  0.259  0.030  0.229  0.268  0.201  0.243  0.247
+lrps_ges                       0.009  0.030  0.037  0.010  0.031  0.036  0.122  0.093  0.070
+lrps_pc                        0.010  0.031  0.033  0.012  0.031  0.033  0.125  0.091  0.067
+oracle_vrai_H                  0.010  0.004  0.002  0.014  0.005  0.003  0.380  0.226  0.138
+pc_u                           0.748  0.576  0.473  0.750  0.573  0.473  0.597  0.481  0.395
+pc_x                           0.749  0.578  0.474  0.750  0.575  0.475  0.594  0.482  0.397
+structure_lin_cf_corrige       0.004  0.036  0.075  0.084  0.218  0.224  0.159  0.159  0.154
+structure_neuronal_cf          0.715  0.554  0.435  0.694  0.510  0.434  0.582  0.459  0.358
+structure_neuronal_cf_corrige  0.012  0.044  0.076  0.079  0.215  0.221  0.208  0.182  0.171
+structure_neuronal_corrige     0.010  0.028  0.057  0.060  0.181  0.209  0.203  0.149  0.143
+
+=== spurious_other (moyenne sur les graines) ===
+mecanisme                     linear                                           mlp                
+role                               A                      B                      A                
+degre                            0.0     1.0     2.0    0.0     1.0     2.0    0.0     1.0     2.0
+methode                                                                                           
+fci_x                          1.156   0.375   0.327  1.189   0.412   0.353  0.992   1.125   1.371
+ivae_neuronal                  2.133  20.542  29.594  2.511  20.867  28.305  3.383  15.739  24.903
+ivae_neuronal_corrige          1.989  12.550  14.814  2.378  12.612  14.078  2.342   7.849  10.745
+lrps_ges                       0.000   0.383   0.942  0.011   0.342   1.059  0.050   0.278   0.568
+lrps_pc                        0.011   0.250   0.589  0.022   0.238   0.563  0.050   0.253   0.384
+oracle_vrai_H                  3.389   1.150   0.480  4.056   1.138   0.601  2.258   1.718   1.845
+pc_u                           1.178   0.442   0.567  1.244   0.483   0.547  1.017   1.260   1.558
+pc_x                           1.222   0.475   0.567  1.189   0.517   0.582  1.017   1.271   1.574
+structure_lin_cf_corrige       2.278   1.333   1.626  2.778   1.662   1.672  2.000   2.010   2.780
+structure_neuronal_cf          2.900   3.842   6.392  4.444   5.442   7.608  3.792   6.773   9.486
+structure_neuronal_cf_corrige  2.522   1.583   2.178  2.944   2.158   2.363  2.225   2.387   3.318
+structure_neuronal_corrige     2.511   1.467   2.033  2.944   2.200   2.170  2.300   2.175   3.334
+
+=== proj_shd (moyenne sur les graines) ===
+mecanisme                      linear                                             mlp                
+role                                A                       B                       A                
+degre                             0.0     1.0     2.0     0.0     1.0     2.0     0.0     1.0     2.0
+methode                                                                                              
+fci_x                          43.133  43.133  36.151  43.156  42.275  35.351  49.325  42.523  38.154
+ivae_neuronal                  47.100  75.892  84.345  46.956  74.896  83.644  57.225  65.823  77.826
+ivae_neuronal_corrige           2.633  35.625  48.418   3.722  36.325  47.877  22.267  36.131  47.800
+lrps_ges                        0.267  12.658  19.401   0.300  12.433  19.507   4.667  16.033  23.752
+lrps_pc                         0.311  11.092  19.204   0.356  11.196  19.189   4.992  14.836  23.101
+oracle_vrai_H                   4.267   9.808  12.380   5.333   9.800  12.756  36.117  32.675  31.285
+pc_u                           52.300  61.867  57.063  52.456  61.354  57.212  59.642  57.745  55.598
+pc_x                           52.456  61.992  57.235  52.444  61.508  57.348  59.350  57.537  55.820
+structure_lin_cf_corrige        2.778  11.100  17.092   5.722  17.883  22.723  18.250  23.292  29.514
+structure_neuronal_cf          47.444  63.217  61.684  48.111  62.550  62.392  58.158  60.237  62.790
+structure_neuronal_cf_corrige   3.400  11.758  17.841   5.867  18.071  23.627  22.750  26.164  31.381
+structure_neuronal_corrige      3.389  11.175  17.502   5.289  17.546  23.175  22.733  25.149  30.478
+
+=== n_est_edges (moyenne sur les graines) ===
+mecanisme                      linear                                             mlp                
+role                                A                       B                       A                
+degre                             0.0     1.0     2.0     0.0     1.0     2.0     0.0     1.0     2.0
+methode                                                                                              
+fci_x                          43.133  55.308  57.346  43.156  54.329  56.451  49.325  52.594  55.115
+ivae_neuronal                  47.100  78.158  84.807  46.956  76.996  84.489  57.225  66.477  77.342
+ivae_neuronal_corrige           2.633  41.858  58.842   3.722  42.408  58.469  22.267  39.834  52.630
+lrps_ges                        0.267  16.108  28.276   0.300  16.125  28.586   4.667  16.184  24.436
+lrps_pc                         0.311  15.900  27.651   0.356  15.954  27.607   4.992  16.023  24.045
+oracle_vrai_H                   4.267  16.950  28.992   5.333  17.129  29.282  36.117  37.314  40.340
+pc_u                           52.300  68.450  68.420  52.456  67.592  68.379  59.642  62.220  63.351
+pc_x                           52.456  68.617  68.535  52.444  67.788  68.481  59.350  62.096  63.547
+structure_lin_cf_corrige        2.778  17.917  31.435   5.722  23.683  35.392  18.250  26.467  34.547
+structure_neuronal_cf          47.444  69.083  70.705  48.111  68.300  71.558  58.158  62.634  66.633
+structure_neuronal_cf_corrige   3.400  18.633  32.776   5.867  24.908  37.333  22.750  30.084  38.089
+structure_neuronal_corrige      3.389  18.033  31.966   5.289  24.250  36.472  22.733  28.768  36.879
+
+=== rejet_nul_confondu (moyenne sur les graines) ===
+mecanisme                     linear                                   
+role                               A                    B              
+degre                            0.0    1.0    2.0    0.0    1.0    2.0
+methode                                                                
+ivae_neuronal                  0.839  0.750  0.737  0.839  0.748  0.740
+ivae_neuronal_corrige          0.049  0.479  0.594  0.094  0.494  0.602
+lrps_pc                        0.020  0.052  0.066  0.021  0.050  0.062
+oracle_vrai_H                  0.055  0.054  0.052  0.053  0.050  0.050
+pc_u                           0.984  0.961  0.942  0.983  0.961  0.939
+pc_x                           0.984  0.962  0.942  0.983  0.961  0.940
+structure_lin_cf_corrige       0.022  0.103  0.207  0.143  0.339  0.404
+structure_neuronal_cf          0.837  0.799  0.760  0.819  0.772  0.759
+structure_neuronal_cf_corrige  0.052  0.140  0.229  0.152  0.358  0.420
+structure_neuronal_corrige     0.048  0.111  0.188  0.120  0.308  0.387
+
+=== rejet_nul_autre (moyenne sur les graines) ===
+mecanisme                     linear                                   
+role                               A                    B              
+degre                            0.0    1.0    2.0    0.0    1.0    2.0
+methode                                                                
+ivae_neuronal                  0.075  0.281  0.411  0.075  0.279  0.405
+ivae_neuronal_corrige          0.036  0.186  0.283  0.039  0.183  0.281
+lrps_pc                        0.000  0.005  0.016  0.001  0.005  0.016
+oracle_vrai_H                  0.049  0.051  0.052  0.051  0.050  0.052
+pc_u                           0.050  0.151  0.205  0.051  0.148  0.206
+pc_x                           0.050  0.152  0.206  0.051  0.148  0.205
+structure_lin_cf_corrige       0.036  0.049  0.075  0.040  0.057  0.083
+structure_neuronal_cf          0.077  0.146  0.207  0.079  0.146  0.211
+structure_neuronal_cf_corrige  0.039  0.055  0.084  0.041  0.064  0.096
+structure_neuronal_corrige     0.038  0.052  0.079  0.041  0.058  0.091
+
+=== méthode principale contre baselines (F1, Wilcoxon apparié, Holm) ===
+verdict                mieux  moins bien  pas de différence
+baseline                                                   
+fci_x                     21           0                  3
+ivae_neuronal             24           0                  0
+ivae_neuronal_corrige     24           0                  0
+lrps_ges                   1          18                  5
+lrps_pc                    1          19                  4
+pc_u                      21           0                  3
+pc_x                      21           0                  3
+
+=== écart de F1 moyen par baseline et cadre ===
+mecanisme             linear           mlp
+role                       A      B      A
+baseline                                  
+fci_x                  0.385  0.286  0.175
+ivae_neuronal          0.586  0.483  0.352
+ivae_neuronal_corrige  0.310  0.213  0.125
+lrps_ges              -0.031 -0.131 -0.131
+lrps_pc               -0.034 -0.133 -0.132
+pc_u                   0.421  0.324  0.200
+pc_x                   0.422  0.325  0.200

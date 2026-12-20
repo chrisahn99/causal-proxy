@@ -1,0 +1,53 @@
+name: rq1_courbe
+data:
+  grid:
+    n_samples:
+    - 1000
+    - 2000
+    - 5000
+    - 10000
+    - 20000
+    hidden_children:
+    - 2
+    - 5
+    - 15
+  fixed:
+    n_observed: 30
+    n_hidden: 3
+    mechanism: linear
+    modulation: variance
+    u_role: A
+  seeds: 10
+proxies:
+- kind: none
+- kind: oracle
+- kind: oracle
+  k: q-1
+- kind: noisy_oracle
+  r2:
+  - 0.8
+  - 0.9
+  - 0.95
+  - 0.98
+  - 0.99
+- kind: xproj
+- kind: pca
+  k: q
+model_seeds: 1
+discovery:
+  learner:
+  - pc_always
+  ci_test:
+  - fisherz
+  alpha:
+  - 0.01
+  - 0.001
+  condition_on_u:
+  - false
+  max_k: 3
+  max_samples: 1000
+  regressor: rff
+  timeout: null
+  use_tiers: true
+diagnostics:
+- leakage

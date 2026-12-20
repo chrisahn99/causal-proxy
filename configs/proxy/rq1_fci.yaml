@@ -1,0 +1,22 @@
+# RQ1, sous-question 1.6 : FCI sur [z, X] signale-t-il la confusion residuelle par une arete
+# bidirigee (<->) au lieu d'un faux lien ? Comparer n_bidirected et spurious_confounded entre
+# pc_nodes et fci_nodes, a qualite de proxy fixee. FCI est lent : petites tailles seulement.
+name: rq1_fci
+data:
+  grid:
+    n_samples: [1000, 5000]
+    hidden_children: [5]
+  fixed: {n_observed: 30, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: [0.9, 0.95]}
+model_seeds: 1
+discovery:
+  learner: [pc_nodes, fci_nodes]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  max_k: 3
+  timeout: null           # le delai maximal ne marche pas sous Windows (pas de SIGALRM)
+diagnostics: []

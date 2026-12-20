@@ -1,0 +1,27 @@
+# RQ1, sous-questions 1.1, 1.5 et 1.6 : courbe des faux liens en fonction de N, sans iVAE (rapide).
+# - 5 tailles d'echantillon pour tracer la transition, 10 graines de donnees ;
+# - 3 niveaux de pervasivite (2, 5, 15 enfants par confondeur) sur 30 variables ;
+# - proxys bruites a qualite fixee (mecanisme 1 seul), meilleur encodeur lineaire (xproj) et ACP ;
+# - k = q - 1 : un confondeur manquant (sous-question 1.5) ;
+# FCI est a part (rq1_fci.yaml) : environ 100 s par execution a N = 20000, meme avec le vrai H.
+name: rq1_courbe
+data:
+  grid:
+    n_samples: [1000, 2000, 5000, 10000, 20000]
+    hidden_children: [2, 5, 15]
+  fixed: {n_observed: 30, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A}
+  seeds: 10
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: oracle, k: q-1}
+  - {kind: noisy_oracle, r2: [0.8, 0.9, 0.95, 0.98, 0.99]}
+  - {kind: xproj}
+  - {kind: pca, k: q}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01, 0.001]
+  max_k: 3
+diagnostics: [leakage]
