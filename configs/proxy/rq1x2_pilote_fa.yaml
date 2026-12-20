@@ -1,0 +1,25 @@
+# Complement du pilote : analyse factorielle (bruit heteroscedastique), dont la variance a posteriori est calibree.
+# RQ1 x RQ2, pilote : quelle correction de covariance pour un proxy leave-pair-out ?
+# Hypothese : en LPO, ajouter la variance a posteriori (correction "naive", celle de l'in-sample) ne suffit
+# pas ; il faut aussi recaler le lien entre les variables non vues par l'encodeur et le bloc
+# (correction "posterior"). Proxys lineaires seulement (xproj = meilleur encodeur lineaire, PCA), Fisher-z.
+# Cadre commun de Chris (18 decembre) : d = 30, q = 3, u a 10 niveaux (role A, variance), cible X-X.
+name: rq1x2_pilote_fa
+data:
+  grid:
+    hidden_children: [4, 10, 18]
+    n_samples: [1000, 5000, 20000]
+    expected_degree: [0.0, 2.0]
+  fixed: {n_observed: 30, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A, noise_frac: 0.5}
+  seeds: 5
+proxies:
+  - {kind: fa, k: q, encoder: [insample, lpo_exact]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, naive, posterior]
+  max_k: 3
+diagnostics: [leakage]

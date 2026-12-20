@@ -17,6 +17,7 @@ Kinds of proxy (``kind``)
                       (a proxy that is *not* a function of X: mechanism 1 only)
     ``xproj``         best linear function of X for H (a perfect linear encoder; uses the truth)
     ``pca``           top-k principal components of X
+    ``fa``            factor analysis with k factors (heteroscedastic noise), posterior mean
     ``vae``           plain VAE (non-identifiable control), posterior mean
     ``ivae``          iVAE with u = the dataset's auxiliary variable, posterior mean
 
@@ -56,7 +57,7 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
-KINDS = ("none", "oracle", "noisy_oracle", "xproj", "pca", "vae", "ivae")
+KINDS = ("none", "oracle", "noisy_oracle", "xproj", "pca", "fa", "vae", "ivae")
 ENCODERS = ("insample", "crossfit", "lpo_blocks", "lpo_exact", "lno_true", "lno_est")
 PAIR_ENCODERS = ("lpo_blocks", "lpo_exact", "lno_true", "lno_est")     # a different block per pair
 _PER_PAIR = ("lpo_exact", "lno_true", "lno_est")                       # one encoder per pair
@@ -151,6 +152,11 @@ def _pca_fit(A: np.ndarray, k: int):
 def _pca_apply(A: np.ndarray, fit) -> np.ndarray:
     mu, sd, V = fit
     return ((A - mu) / sd) @ V
+
+
+def _fa_fit(A: np.ndarray, k: int, seed: int):
+    from sklearn.decomposition import FactorAnalysis
+    return FactorAnalysis(n_components=k, random_state=seed).fit(A)
 
 
 def _folds(n: int, K: int, seed: int) -> np.ndarray:
@@ -369,6 +375,10 @@ class ProxyProvider:
             M = W.T @ W + s2 * np.eye(k)
             Minv = np.linalg.inv(M)
             return Xs @ W @ Minv, s2 * Minv, "posterior"
+        if s.kind == "fa":
+            fa = _fa_fit(Xk, self.k, self.seed)
+            W, psi = fa.components_.T, fa.noise_variance_
+            return fa.transform(Xk), np.linalg.inv(np.eye(self.k) + W.T @ (W / psi[:, None])), "posterior"
         return None
 
     def _fit(self, Xtr: np.ndarray, Utr: np.ndarray, rows: np.ndarray, tag):
@@ -380,6 +390,9 @@ class ProxyProvider:
         if s.kind == "pca":
             fit = _pca_fit(Xtr, k)
             return lambda X, U: _pca_apply(X, fit)
+        if s.kind == "fa":
+            fa = _fa_fit(Xtr, k, self.seed)
+            return lambda X, U: fa.transform(X)
         # neural
         from ..failure_modes.runner import build_configs
         from ..failure_modes.grid import BUILTIN_PRESETS
