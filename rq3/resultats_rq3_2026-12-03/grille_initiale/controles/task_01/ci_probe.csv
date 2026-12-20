@@ -1,0 +1,5 @@
+test,proxy,node_a,node_b,n,pvalue,alpha,keep_at_this_test
+fisherz,oracle,X1,X2,150,0.038041775471714834,0.01,0
+fisherz,oracle_cubic,X1,X2,150,6.224445403546497e-10,0.01,1
+kci,oracle,X1,X2,150,0.3522204019406744,0.01,0
+kci,oracle_cubic,X1,X2,150,0.1201218328486533,0.01,0

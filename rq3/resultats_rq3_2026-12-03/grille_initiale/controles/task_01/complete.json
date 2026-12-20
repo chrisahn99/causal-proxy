@@ -1,0 +1,10 @@
+{
+  "tests": 4,
+  "failed_models": 0,
+  "test_rows": 150,
+  "alpha": 0.01,
+  "stage": "probe",
+  "task": 1,
+  "torch_version": "2.8.0+cpu",
+  "numpy_version": "2.3.5"
+}

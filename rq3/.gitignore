@@ -1,0 +1,9 @@
+/resultats_rq3_2026-12-03/variantes/pilot/
+/resultats_rq3_2026-12-03/variantes/full/
+/resultats_rq3_2026-12-03/variantes/logs/
+/resultats_rq3_2026-12-03/variantes/*.lock
+/experiments/rq3_mirror/audit/
+**/work_copy/
+**/work/
+**/cache/
+*.tar

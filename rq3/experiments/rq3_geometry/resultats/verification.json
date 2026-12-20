@@ -1,0 +1,11 @@
+{
+  "toy_bound": 0.148608331513063,
+  "toy_max_error": 1.6653345369377348e-16,
+  "endpoint": -0.11111111111111108,
+  "midpoint": -0.19999999999999993,
+  "basis_invariance": "OK",
+  "archive_skeletons": 56,
+  "n_excursions_grass": 892,
+  "n_excursions_factors": 351,
+  "hidden_with_change": 229
+}

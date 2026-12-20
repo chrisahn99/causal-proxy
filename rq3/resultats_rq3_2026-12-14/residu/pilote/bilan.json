@@ -1,0 +1,75 @@
+{
+  "phase": "pilote exploratoire",
+  "mondes": 12,
+  "n_pc": 300,
+  "permutations": 9,
+  "qualification_r2_cv": 0.8,
+  "dose_principale": 0.5,
+  "note": "Le point r\u00e9el \u00e0 dose 1 est l\u2019extr\u00e9mit\u00e9 impos\u00e9e. L\u2019interpr\u00e9tation porte sur les doses interm\u00e9diaires.",
+  "strates": {
+    "er_10": {
+      "mondes_prevus": 3,
+      "paires_qualifiees": 7,
+      "mondes_avec_basculements": 3,
+      "ecart_fraction_par_monde": [
+        0.7,
+        0.5925925925925926,
+        0.37777777777777777
+      ],
+      "ecart_jaccard_par_monde": [
+        0.19621070650482417,
+        0.1087962962962963,
+        0.07547204066811909
+      ],
+      "ecart_fraction_moyen": 0.5567901234567901
+    },
+    "er_30": {
+      "mondes_prevus": 3,
+      "paires_qualifiees": 9,
+      "mondes_avec_basculements": 3,
+      "ecart_fraction_par_monde": [
+        0.3225749559082893,
+        0.22299922299922303,
+        0.32239057239057245
+      ],
+      "ecart_jaccard_par_monde": [
+        0.079553173511786,
+        0.07119460370342019,
+        0.11955980080055481
+      ],
+      "ecart_fraction_moyen": 0.2893215837660283
+    },
+    "layered_10": {
+      "mondes_prevus": 3,
+      "paires_qualifiees": 9,
+      "mondes_avec_basculements": 3,
+      "ecart_fraction_par_monde": [
+        0.0,
+        0.17592592592592593,
+        0.22592592592592592
+      ],
+      "ecart_jaccard_par_monde": [
+        0.06037172703839371,
+        0.031746031746031744,
+        0.11358055524722192
+      ],
+      "ecart_fraction_moyen": 0.1339506172839506
+    },
+    "layered_30": {
+      "mondes_prevus": 3,
+      "paires_qualifiees": 7,
+      "mondes_avec_basculements": 3,
+      "ecart_fraction_par_monde": [
+        0.2901234567901234,
+        0.23148148148148148,
+        0.3263888888888889
+      ],
+      "ecart_jaccard_par_monde": [
+        0.11834787230192553,
+        0.09180546380519514,
+        0.16347236294044806
+      ],
+      "ecart_fraction_moyen": 0.28266460905349794
+    }
+  }
+}

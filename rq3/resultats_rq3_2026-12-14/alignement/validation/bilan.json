@@ -1,0 +1,169 @@
+{
+  "parametres": {
+    "seuil_r2_cv": 0.8,
+    "couverture_minimale_mondes": 0.5,
+    "effet_minimal_jaccard": 0.1,
+    "bootstrap_mondes": 5000,
+    "test": "fisher",
+    "n_pc": 300,
+    "draw": 0,
+    "mondes_exclus": [
+      100,
+      101
+    ],
+    "alpha": 0.01,
+    "profondeur_max": 3
+  },
+  "global_descriptif": {
+    "mondes": 72,
+    "paires_attendues": 216,
+    "paires_qualifiees": 193,
+    "mondes_qualifies_calibration": 71,
+    "mondes_seuil_maintenu_hors_echantillon": 71,
+    "paires_alignement_invalide": 0,
+    "basculements_naturels": 1492,
+    "basculements_reproduits": 14,
+    "basculements_reproduits_temoin": 29,
+    "decision": "candidat_diagnostic_limite",
+    "gain_jaccard": {
+      "mean": -0.000589267521686446,
+      "low": -0.0026137439095655145,
+      "high": 0.0012715664975312675,
+      "worlds": 71
+    },
+    "gain_jaccard_vs_temoin": {
+      "mean": 9.265377074124763e-05,
+      "low": -0.0022225016633434696,
+      "high": 0.0024403928426464105,
+      "worlds": 71
+    },
+    "fraction_basculements_reproduits_vs_temoin": {
+      "mean": -0.004675527035471013,
+      "low": -0.012868036608582828,
+      "high": 0.003626532528318229,
+      "worlds": 70
+    }
+  },
+  "strates": {
+    "er_10": {
+      "mondes": 18,
+      "paires_attendues": 54,
+      "paires_qualifiees": 48,
+      "mondes_qualifies_calibration": 18,
+      "mondes_seuil_maintenu_hors_echantillon": 18,
+      "paires_alignement_invalide": 0,
+      "basculements_naturels": 187,
+      "basculements_reproduits": 3,
+      "basculements_reproduits_temoin": 4,
+      "decision": "candidat_diagnostic_limite",
+      "gain_jaccard": {
+        "mean": -0.0013428615810796756,
+        "low": -0.006732790582119785,
+        "high": 0.0028789278619429878,
+        "worlds": 18
+      },
+      "gain_jaccard_vs_temoin": {
+        "mean": 3.8997205319875406e-05,
+        "low": -0.005541140957807623,
+        "high": 0.004405081120767396,
+        "worlds": 18
+      },
+      "fraction_basculements_reproduits_vs_temoin": {
+        "mean": -0.00421724245253657,
+        "low": -0.022191098661686896,
+        "high": 0.012122626828509179,
+        "worlds": 17
+      }
+    },
+    "er_30": {
+      "mondes": 18,
+      "paires_attendues": 54,
+      "paires_qualifiees": 48,
+      "mondes_qualifies_calibration": 18,
+      "mondes_seuil_maintenu_hors_echantillon": 18,
+      "paires_alignement_invalide": 0,
+      "basculements_naturels": 584,
+      "basculements_reproduits": 2,
+      "basculements_reproduits_temoin": 9,
+      "decision": "candidat_diagnostic_limite",
+      "gain_jaccard": {
+        "mean": -0.0022862617119003025,
+        "low": -0.005862133036046077,
+        "high": 0.0003839205058717257,
+        "worlds": 18
+      },
+      "gain_jaccard_vs_temoin": {
+        "mean": -0.0018018164093046528,
+        "low": -0.005815788538273398,
+        "high": 0.0024586522494869254,
+        "worlds": 18
+      },
+      "fraction_basculements_reproduits_vs_temoin": {
+        "mean": -0.010403141802923937,
+        "low": -0.022794527977670682,
+        "high": 0.0016793754538852576,
+        "worlds": 18
+      }
+    },
+    "layered_10": {
+      "mondes": 18,
+      "paires_attendues": 54,
+      "paires_qualifiees": 54,
+      "mondes_qualifies_calibration": 18,
+      "mondes_seuil_maintenu_hors_echantillon": 18,
+      "paires_alignement_invalide": 0,
+      "basculements_naturels": 200,
+      "basculements_reproduits": 4,
+      "basculements_reproduits_temoin": 5,
+      "decision": "candidat_diagnostic_limite",
+      "gain_jaccard": {
+        "mean": 0.0006925272233149781,
+        "low": -0.003947368421052632,
+        "high": 0.005309656938698898,
+        "worlds": 18
+      },
+      "gain_jaccard_vs_temoin": {
+        "mean": 2.1771091602537576e-06,
+        "low": -0.004841337219648196,
+        "high": 0.004795777360276844,
+        "worlds": 18
+      },
+      "fraction_basculements_reproduits_vs_temoin": {
+        "mean": 0.0018438351771685095,
+        "low": -0.015300024050024051,
+        "high": 0.020400833734167033,
+        "worlds": 18
+      }
+    },
+    "layered_30": {
+      "mondes": 18,
+      "paires_attendues": 54,
+      "paires_qualifiees": 43,
+      "mondes_qualifies_calibration": 17,
+      "mondes_seuil_maintenu_hors_echantillon": 17,
+      "paires_alignement_invalide": 0,
+      "basculements_naturels": 521,
+      "basculements_reproduits": 5,
+      "basculements_reproduits_temoin": 11,
+      "decision": "candidat_diagnostic_limite",
+      "gain_jaccard": {
+        "mean": 0.0006482785420136675,
+        "low": -0.0013257312381217282,
+        "high": 0.002471720576435259,
+        "worlds": 17
+      },
+      "gain_jaccard_vs_temoin": {
+        "mean": 0.002251175025262942,
+        "low": -0.002344749831541462,
+        "high": 0.00740983311401491,
+        "worlds": 17
+      },
+      "fraction_basculements_reproduits_vs_temoin": {
+        "mean": -0.005972132442720678,
+        "low": -0.020836056644880176,
+        "high": 0.009849170437405725,
+        "worlds": 17
+      }
+    }
+  }
+}
