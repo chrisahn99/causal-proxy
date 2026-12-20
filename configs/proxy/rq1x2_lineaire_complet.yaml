@@ -3,6 +3,8 @@
 # Monde commun : d = 30, q = 3, u a 10 niveaux agissant sur H (role A, variance), graphe ER, bruit 0,5.
 # Degre 2 = coeur du cadre commun ; degre 0 = controle ou la correction est exacte en theorie.
 # Les trois tailles N partagent le meme graphe pour une graine donnee (lignes tirees independamment).
+# lno_true / lno_est : leave-neighbourhood-out (voisins vrais / estimes par PC naif). Avec liens X-X, la correction
+# recalee n est exacte que si l encodeur ne voit pas non plus les voisins de la paire testee.
 name: rq1x2_lineaire_complet
 data:
   grid:
@@ -15,9 +17,9 @@ proxies:
   - {kind: none}
   - {kind: oracle}
   - {kind: noisy_oracle, r2: [0.5, 0.8, 0.9, 0.95, 0.99]}
-  - {kind: xproj, encoder: [insample, lpo_exact]}
+  - {kind: xproj, encoder: [insample, lpo_exact, lno_true, lno_est]}
   - {kind: pca, k: q, encoder: [insample, lpo_exact]}
-  - {kind: fa, k: q, encoder: [insample, lpo_exact]}
+  - {kind: fa, k: q, encoder: [insample, lpo_exact, lno_est]}
 model_seeds: 1
 discovery:
   learner: [pc_always]
