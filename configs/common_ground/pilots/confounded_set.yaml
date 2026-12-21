@@ -19,5 +19,9 @@ discovery:
   alpha: [0.01]
   condition_on_u: [true]
   confounded_set_loo: true
+  # Added 21 Dec after 25 h on the c = 18 no-proxy jobs (docs/COMMON_GROUND.md, Section 6.3): plain FCI takes 4 h or
+  # more per world there, and JCI-FCI returns the same confounded set. 2 of the 10 c = 18 worlds already have FCI rows.
+  skip:
+    - {learner: fci, hidden_children: 18}
   max_k: 3
 diagnostics: []

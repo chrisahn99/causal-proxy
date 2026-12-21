@@ -26,6 +26,10 @@ One **job** = one (world, proxy, model seed). It builds the proxy once (the expe
 every compatible learner / test / alpha on it, and writes ``parts/<job_id>.csv`` (one row per learner
 run) and ``adj/<job_id>.npz`` (the estimated graphs). Jobs already on disk are skipped, so an
 interrupted sweep resumes where it stopped, and an enlarged config only runs the new jobs.
+Inside a job, every finished learner run is checkpointed to ``ckpt/<job_id>/`` (row + graphs, written
+atomically), so a job interrupted after hours resumes at its first unfinished learner run; the checkpoint
+directory is removed once the part is written. ``progress.log`` gets a timestamped line when each learner
+run starts and ends (one learner run itself, e.g. one FCI call, is the smallest unit that can be lost).
 ``collect`` concatenates the parts into ``runs.csv``.
 """
 
@@ -35,6 +39,8 @@ import hashlib
 import itertools
 import json
 import os
+import pickle
+import shutil
 import time
 import traceback
 from dataclasses import fields, replace
@@ -66,7 +72,7 @@ def _skip(rules: List[dict], ctx: dict) -> bool:
     """True if a ``discovery.skip`` rule matches the run context. A rule is a dict of conditions, all of which
     must hold: ``key: value`` or ``key: [values]`` (equality / membership), ``n_gt: N`` / ``n_le: N`` (on the
     number of rows used), and ``unless: [rule, ...]`` (exemptions). Keys: learner, ci_test, kind, encoder,
-    transform, correction, condition_on_u, mechanism.
+    transform, correction, condition_on_u, mechanism, hidden_children, n_observed.
     Example (Section 6.3: GCM at N <= 5000, and at 20000 only for none / oracle / LPO rows)::
 
         skip: [{ci_test: gcm, n_gt: 5000, unless: [{kind: [none, oracle]}, {encoder: [lpo_exact, lpo_blocks]}]}]
@@ -216,12 +222,20 @@ def _compatible(learner: str, ci_test: str, cond_u: bool, provider) -> bool:
     return True
 
 
+def _log(log: Optional[Path], job_id: str, key: str, msg: str) -> None:
+    """Append one timestamped line to ``progress.log`` (small appends: safe across worker processes)."""
+    if log is None:
+        return
+    with open(log, "a") as fh:
+        fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} {job_id} {key} {msg}\n")
+
+
 def _capped(fn, seconds):
     from ..synthetic.evaluate import _capped as cap
     return cap(fn, seconds)
 
 
-def run_job(job: dict, cfg: dict) -> tuple:
+def run_job(job: dict, cfg: dict, ckpt: Optional[Path] = None, log: Optional[Path] = None) -> tuple:
     """Run one job; returns (rows, adjacency dict)."""
     disc, diags = cfg["discovery"], cfg["diagnostics"]
     if job.get("benchmark_path"):
@@ -270,7 +284,9 @@ def run_job(job: dict, cfg: dict) -> tuple:
             continue                               # the correction is defined for native linear blocks only
         if _skip(disc["skip"], dict(learner=learner, ci_test=test, kind=spec.kind, encoder=prov.encoder,
                                     transform=spec.transform, correction=corr, condition_on_u=bool(cond_u),
-                                    mechanism=dcfg.mechanism, n=len(ds.X))):
+                                    mechanism=dcfg.mechanism, n=len(ds.X),
+                                    hidden_children=getattr(dcfg, "hidden_children", None),
+                                    n_observed=getattr(dcfg, "n_observed", None))):
             continue
         if learner == "ges_nodes" or learner in SCORE_BASED:
             once = (learner, bool(cond_u))
@@ -278,6 +294,18 @@ def run_job(job: dict, cfg: dict) -> tuple:
                 continue
             done_once.add(once)
             test, alpha = "bic", np.nan
+        key = f"{learner}|{test}|{alpha}|{int(bool(cond_u))}|{corr}"
+        cfile = None
+        if ckpt is not None:
+            cfile = ckpt / (hashlib.sha1(key.encode()).hexdigest()[:16] + ".pkl")
+            if cfile.exists():                     # finished before an interruption: reuse it
+                with open(cfile, "rb") as fh:
+                    c_row, c_adjs = pickle.load(fh)
+                rows.append(c_row)
+                adjs.update(c_adjs)
+                _log(log, job["job_id"], key, "reused checkpoint")
+                continue
+        _log(log, job["job_id"], key, "start")
         max_samples = disc["max_samples"] if test in NONPAR_TESTS else None
         rows_idx = np.arange(len(ds.X))
         if max_samples and len(rows_idx) > max_samples:
@@ -314,11 +342,17 @@ def run_job(job: dict, cfg: dict) -> tuple:
             row["output"] = res.output
             row.update({f"learner_{k}": v for k, v in res.info.items()
                         if k not in ("seconds", "confounded_pairs") and np.isscalar(v)})
-            key = f"{learner}|{test}|{alpha}|{int(bool(cond_u))}|{corr}"
             adjs[key] = res.adj.astype(np.int8)
             if res.marks is not None:
                 adjs[key + "|marks"] = np.asarray(res.marks).astype(np.int8)
         rows.append(row)
+        _log(log, job["job_id"], key, f"done {row['seconds']}s" + (" TIMEOUT" if row.get("timeout") else ""))
+        if cfile is not None:
+            mine = {k: v for k, v in adjs.items() if k == key or k == key + "|marks"}
+            tmpf = cfile.with_suffix(".tmp")
+            with open(tmpf, "wb") as fh:
+                pickle.dump((row, mine), fh)
+            os.replace(tmpf, cfile)                # a checkpoint is complete or absent
     lno = {k: v for k, v in prov.info.items() if k.startswith("lno_")}     # leave-neighbourhood-out stats
     for r in rows:
         r.update(lno)
@@ -350,11 +384,16 @@ def _worker(args):
     out = Path(out)
     t0 = time.time()
     try:
-        rows, adjs = run_job(job, cfg)
+        ckpt = out / "ckpt" / job["job_id"]
+        ckpt.mkdir(parents=True, exist_ok=True)
+        rows, adjs = run_job(job, cfg, ckpt=ckpt, log=out / "progress.log")
         tmp = out / "parts" / f".{job['job_id']}.csv.tmp"
         pd.DataFrame(rows).to_csv(tmp, index=False)
-        np.savez_compressed(out / "adj" / f"{job['job_id']}.npz", **adjs)
+        tmpa = out / "adj" / f".{job['job_id']}.tmp.npz"
+        np.savez_compressed(tmpa, **adjs)
+        os.replace(tmpa, out / "adj" / f"{job['job_id']}.npz")
         tmp.replace(out / "parts" / f"{job['job_id']}.csv")       # a part is complete or absent
+        shutil.rmtree(ckpt, ignore_errors=True)
         return job["job_id"], None, time.time() - t0
     except Exception:
         (out / "errors" / f"{job['job_id']}.txt").write_text(traceback.format_exc())
@@ -381,7 +420,7 @@ def run_sweep(config, out: str | Path, workers: int = 1, limit: Optional[int] = 
             if len(jobs):
                 print(table.groupby(["kind", "encoder"]).size().to_string())
         return table
-    for sub in ("parts", "adj", "errors"):
+    for sub in ("parts", "adj", "errors", "ckpt"):
         (out / sub).mkdir(parents=True, exist_ok=True)
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     table.to_csv(out / "jobs.csv", index=False)
@@ -401,13 +440,15 @@ def run_sweep(config, out: str | Path, workers: int = 1, limit: Optional[int] = 
             for i, (jid, err, sec) in enumerate(pool.imap_unordered(_worker, args), 1):
                 n_err += err is not None
                 if verbose:
-                    print(f"[{i}/{len(args)}] {jid} {sec:.1f}s" + (" ERROR (see errors/)" if err else ""), flush=True)
+                    print(f"{time.strftime('%H:%M:%S')} [{i}/{len(args)}] {jid} {sec:.1f}s"
+                          + (" ERROR (see errors/)" if err else ""), flush=True)
     else:
         for i, a in enumerate(args, 1):
             jid, err, sec = _worker(a)
             n_err += err is not None
             if verbose:
-                print(f"[{i}/{len(args)}] {jid} {sec:.1f}s" + (" ERROR (see errors/)" if err else ""), flush=True)
+                print(f"{time.strftime('%H:%M:%S')} [{i}/{len(args)}] {jid} {sec:.1f}s"
+                  + (" ERROR (see errors/)" if err else ""), flush=True)
     if verbose and n_err:
         print(f"{n_err} job(s) failed; tracebacks in {out / 'errors'}")
     collect(out, verbose=verbose)

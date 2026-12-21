@@ -248,3 +248,35 @@ def test_loo_modes_avoid_collider(world):
     f = {m: S.confounded_set_scores(world.truth, S.loo_confounded_set(t, cp, mode=m))["cset_f1"]
          for m in ("mb", "pa_und", "pa")}
     assert f["pa_und"] >= f["mb"] - 1e-9 and all(0 <= v <= 1 for v in f.values())
+
+
+def test_job_checkpoints_resume(tmp_path, monkeypatch):
+    from cei_ivae.proxy import sweep as SW
+    cfg = SW.load_config(dict(name="ck", common_ground=True,
+                              data=dict(fixed=dict(n_samples=400, n_observed=8, hidden_children=3), seeds=1),
+                              proxies=[{"kind": "none"}],
+                              discovery=dict(learner=["pc_always", "fci"], condition_on_u=[True], max_k=2,
+                                             skip=[{"learner": "ges", "hidden_children": 3}])))
+    job = SW.expand_jobs(cfg)[0]
+    ck, log = tmp_path / "ck", tmp_path / "progress.log"
+    ck.mkdir()
+    rows1, adj1 = SW.run_job(job, cfg, ckpt=ck, log=log)
+    assert len(list(ck.glob("*.pkl"))) == 2 and "start" in log.read_text()
+
+    def boom(*a, **k):
+        raise RuntimeError("learner should not run again")
+    monkeypatch.setattr(SW, "pc_always", boom)
+    monkeypatch.setattr(SW, "run_baseline", boom)
+    rows2, adj2 = SW.run_job(job, cfg, ckpt=ck, log=log)        # resumed entirely from checkpoints
+    assert [r["skel_f1"] for r in rows1] == [r["skel_f1"] for r in rows2]
+    assert set(adj1) == set(adj2) and all((adj1[k] == adj2[k]).all() for k in adj1)
+    assert "reused checkpoint" in log.read_text()
+
+
+def test_worker_cleans_checkpoints(tmp_path):
+    from cei_ivae.proxy import sweep as SW
+    cfg = SW.load_config(dict(name="ck2", data=dict(fixed=dict(n_samples=300, n_observed=6, hidden_children=3),
+                                                    seeds=1), proxies=[{"kind": "oracle"}]))
+    SW.run_sweep(cfg, tmp_path, workers=1, verbose=False)
+    assert len(list((tmp_path / "parts").glob("*.csv"))) == 1
+    assert not any((tmp_path / "ckpt").iterdir()) and (tmp_path / "progress.log").exists()

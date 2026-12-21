@@ -159,7 +159,7 @@ Each item gives the spec's claim, what the code actually does, and what this bra
 | `proxy/sweep.py` | `common_ground: true` (adds the §3 columns), baselines, skip rules, `data.blocks`, `data.benchmarks` |
 | `benchmarks/`, `scripts/prepare_benchmarks.py` | ported unchanged from `experiments/marcos` |
 | `configs/common_ground/` | the core, robustness, cross-fit, KCI, transfer and pilot configs (§4) |
-| `tests/test_common_ground.py` | 20 tests (§5) |
+| `tests/test_common_ground.py` | 22 tests (§5) |
 
 `causal-learn >= 0.1.4` is now required, for `register_ci_test`.
 
@@ -244,6 +244,19 @@ All runs use `PYTHONPATH=src python scripts/proxy_sweep.py --config <cfg> --out 
 **On the cluster:** split each sweep by data seed with `--match "_s<seed>_"`. Sweeps resume, so a re-run skips the
 jobs that are already done. Run the pilots first, then freeze `core.yaml`, which acts as the pre-registration.
 
+**Interruptions and checkpoints.** Nothing finished is lost when a run stops:
+
+- **Jobs:** each finished job writes `parts/<job_id>.csv` and `adj/<job_id>.npz` atomically, and a re-run skips it.
+- **Learner runs:** inside a job, each finished learner run (one learner × test × α × u × correction) is
+  checkpointed to `ckpt/<job_id>/`, atomically. A job stopped after hours resumes at its first unfinished
+  learner run. The checkpoint folder is deleted once the job's part is written.
+- **Progress log:** `progress.log` gets a timestamped line when each learner run starts, ends or reuses a
+  checkpoint. The sweep's console lines are timestamped too.
+
+The smallest unit that can still be lost is a single learner call, for example one FCI run, because
+causal-learn cannot be checkpointed inside a call. Bound those with `discovery.timeout` or skip rules.
+Skip rules can now also match on `hidden_children` and `n_observed`.
+
 **Analysis** (`cei_ivae.proxy.common_analysis`):
 
 ```python
@@ -267,7 +280,7 @@ How the analysis works:
 
 ## 5. Tests
 
-`pytest -q tests` runs 65 tests (20 of them new) in about 9 seconds. The new tests cover:
+`pytest -q tests` runs 67 tests (22 of them new) in about 9 seconds. The new tests cover:
 
 - nested N and id backward compatibility;
 - the graph families;
@@ -281,6 +294,7 @@ How the analysis works:
 - all baselines;
 - the leave-one-out confounded set with the oracle, and its conditioning modes;
 - skip rules and data blocks;
+- checkpoint resume inside a job, and checkpoint clean-up;
 - the benchmark loader;
 - an end-to-end common-ground sweep and its analysis.
 
@@ -341,6 +355,12 @@ This makes LRpS the strong no-proxy baseline of Table 1, and the PCA-removal row
 GES alone costs about 70 minutes per world at d = 30, N = 5000, which bounds the core's budget.
 
 ### 6.3 Pilot 4: confounded set (partial: 94 of 120 jobs; c = 4 and 10 complete, c = 18 at 2–4 of 10 worlds)
+
+**Run history.** The first run was stopped on 21 Dec, after 25 h with 3 no-proxy c = 18 jobs still running
+(more than 12.5 h each, with no checkpoints at that time). It was resumed with checkpoints and the skip rule
+`{learner: fci, hidden_children: 18}`. JCI-FCI returns the same confounded sets. The c = 18 FCI rows
+therefore exist for 2 worlds only: the plain FCI run did not finish in reasonable time under pervasive
+confounding, which is itself a result for the core's budget.
 
 Mean confounded-set F1. The chance reference is the score of the trivial estimator that flags every variable:
 0.518 / 0.831 / 0.969 at c = 4 / 10 / 18 (true set size 10.5 / 21.4 / 28.2 of 30).
