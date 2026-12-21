@@ -239,3 +239,12 @@ def test_common_sweep_and_analysis(tmp_path):
     st = CA.stability(tmp_path, df)
     assert set(st.comparison) >= {"native_vs_shear", "seed_vs_seed"}
     assert {"flips_T", "flips_C", "flips_O"} <= set(st.columns)
+
+
+def test_loo_modes_avoid_collider(world):
+    U = world.U[:, 1:]
+    t = CITester(world.X, build_proxy(ProxySpec(kind="oracle"), world.X, world.U, world.H), extra=U)
+    cp = S.dag_to_cpdag(world.truth.D)
+    f = {m: S.confounded_set_scores(world.truth, S.loo_confounded_set(t, cp, mode=m))["cset_f1"]
+         for m in ("mb", "pa_und", "pa")}
+    assert f["pa_und"] >= f["mb"] - 1e-9 and all(0 <= v <= 1 for v in f.values())

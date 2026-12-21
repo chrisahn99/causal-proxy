@@ -57,7 +57,7 @@ from .metrics import footprint_metrics, leakage, proxy_metrics, x_graph_metrics
 DEFAULT_DISCOVERY = dict(learner=["pc_always"], ci_test=["fisherz"], alpha=[0.01], condition_on_u=[False],
                          correction=["none"], max_k=3, max_samples=1000, regressor="rff", timeout=None, use_tiers=True,
                          kci_width="empirical", lrps_alpha=LRPS_DEFAULTS["alpha"], lrps_beta=LRPS_DEFAULTS["beta"],
-                         confounded_set_loo=False, skip=[])
+                         confounded_set_loo=False, confounded_set_loo_mode="mb", skip=[])
 NONPAR_TESTS = ("gcm", "kci")
 SCORE_BASED = ("ges", "lrps_ges", "r2sort")       # no CI test: run once per (world, alpha-free)
 
@@ -310,7 +310,7 @@ def run_job(job: dict, cfg: dict) -> tuple:
             row.update(footprint_metrics(ds.truth, prov, res))
             row.update(scoring.score(ds.truth, res, provider=prov, tester=tester,
                                      loo_cset=disc["confounded_set_loo"], alpha=alpha if alpha == alpha else 0.01,
-                                     true_cpdag=true_cpdag))
+                                     true_cpdag=true_cpdag, loo_mode=disc["confounded_set_loo_mode"]))
             row["output"] = res.output
             row.update({f"learner_{k}": v for k, v in res.info.items()
                         if k not in ("seconds", "confounded_pairs") and np.isscalar(v)})

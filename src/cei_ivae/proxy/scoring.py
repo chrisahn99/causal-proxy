@@ -227,7 +227,8 @@ def estimated_confounded_set(res, provider=None) -> Optional[np.ndarray]:
     return None
 
 
-def loo_confounded_set(tester, cpdag: np.ndarray, alpha: float = 0.01, max_mb: int = 8) -> np.ndarray:
+def loo_confounded_set(tester, cpdag: np.ndarray, alpha: float = 0.01, max_mb: int = 8,
+                       mode: str = "mb") -> np.ndarray:
     """Always-conditioning learners: X_j is flagged if ``X_j ⫫̸ ẑ^(-j) | X_MB(j), u`` (Section 3.5).
 
     The Markov blanket is read off the estimated CPDAG (parents, children, undirected neighbours and the
@@ -235,6 +236,16 @@ def loo_confounded_set(tester, cpdag: np.ndarray, alpha: float = 0.01, max_mb: i
     ``provider.node_key(j)`` (leave-one-out for ``lpo_exact``, leave-block-out for ``lpo_blocks``; for an
     in-sample proxy it still contains X_j, which the caller should keep in mind). Each latent column is
     tested given the others with a Bonferroni correction over the k columns.
+    ``mode`` chooses the conditioning set:
+
+    - ``"mb"`` (the spec's construction): the full Markov blanket.
+    - ``"pa_und"`` (recommended): parents and undirected neighbours only, no children and no spouses.
+    - ``"pa"``: directed parents only.
+
+    Conditioning on a child that has a hidden parent opens the collider X_j -> X_c <- H. In ``"mb"`` mode
+    this flags the *parents* of confounded nodes: 39 of 42 false positives in the confounded-set pilot,
+    with the oracle at c = 4 and 10 (docs/COMMON_GROUND.md, Section 6). ``"pa_und"`` removes most of them.
+    Undirected neighbours that are confounded children still cause some.
     *Untested construction, optional: keep it only if the oracle reaches confounded-set F1 > 0.9.*"""
     A = np.asarray(cpdag).astype(int)
     d, k = A.shape[0], tester.k
@@ -245,14 +256,17 @@ def loo_confounded_set(tester, cpdag: np.ndarray, alpha: float = 0.01, max_mb: i
         pa = set(np.flatnonzero(A[:, j] & (1 - A[j, :]))) | set(np.flatnonzero(A[:, j] & A[j, :]))
         ch = set(np.flatnonzero(A[j, :] & (1 - A[:, j])))
         sp = {int(v) for c in ch for v in np.flatnonzero(A[:, c] & (1 - A[c, :])) if v != j}
-        mb = sorted((pa | ch | sp) - {j})[:max_mb]
+        und = set(np.flatnonzero(A[:, j] & A[j, :]))
+        S_ = {"mb": pa | ch | sp, "pa_und": pa, "pa": pa - und}[mode]
+        mb = sorted(S_ - {j})[:max_mb]
         p_min = min(tester.test_latent(l, j, mb) for l in range(k))
         flags[j] = p_min * k < alpha
     return flags
 
 
 def score(truth: Truth, res, provider=None, tester=None, with_orientation: bool = True,
-          loo_cset: bool = False, alpha: float = 0.01, true_cpdag: Optional[np.ndarray] = None) -> Dict[str, float]:
+          loo_cset: bool = False, alpha: float = 0.01, true_cpdag: Optional[np.ndarray] = None,
+          loo_mode: str = "mb") -> Dict[str, float]:
     """All common-ground columns for one learner run."""
     out = skeleton_scores(truth, xx_skeleton(res))
     if getattr(res, "output", "cpdag") == "pag":
@@ -261,7 +275,7 @@ def score(truth: Truth, res, provider=None, tester=None, with_orientation: bool 
         out.update(orientation_scores(truth, res, true_cpdag))
     est = estimated_confounded_set(res, provider)
     if est is None and loo_cset and tester is not None and tester.k > 0:
-        est = loo_confounded_set(tester, res.adj, alpha=alpha)
+        est = loo_confounded_set(tester, res.adj, alpha=alpha, mode=loo_mode)
     out.update(confounded_set_scores(truth, est))
     return out
 

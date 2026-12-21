@@ -8,7 +8,7 @@ from those reports was checked against the code and outputs that produced it, on
 |----|----------------|-----------|
 | RQ1 | `experiments/rq1`, `exp/rq1xrq2-lpo-correction` | `scripts/rq1/`, `src/cei_ivae/proxy/correction*`, LRpS (`scripts/rq1/lrps.py`) |
 | RQ2 | `experiments/rq2`, `exp/rq1xrq2-lpo-correction` | `experiments/rq2/`, `scripts/rq2_*.py`, the leave-pair-out (LPO) and FA encoders |
-| RQ3 | `experiments/paul` | `RQ3_Ruche_2026-12-11/` (own generator `design.py`, `skeleton.py`) |
+| RQ3 | `experiments/paul` (= `experiments/rq3`, `rq3/`) | `RQ3_Ruche_2026-12-11/` (own generator `design.py`, `skeleton.py`), `rq3_fixed_recovery/` |
 | RQ4 | `experiments/marcos` | `src/cei_ivae/benchmarks/` (ported here unchanged) |
 
 The branch starts at `origin/main`, merged with `exp/rq1xrq2-lpo-correction`. Everything here runs in the shared
@@ -54,7 +54,10 @@ Each item gives the spec's claim, what the code actually does, and what this bra
 5. **The correction crashed with transforms.** RQ1's code ran the covariance correction on rotated and sheared
    proxies, where it is undefined and failed.
    **Fix:** the correction is skipped when `transform != none`.
-6. **Grid values did not override fixed values** in the sweep expansion. This blocked one-factor-at-a-time
+6. **The spec's leave-one-out confounded-set test conditions on a collider.** It uses the full Markov
+   blanket, so it flags the parents of confounded nodes.
+   **Fix:** `confounded_set_loo_mode: pa_und`. Details and numbers in §6.3.
+7. **Grid values did not override fixed values** in the sweep expansion. This blocked one-factor-at-a-time
    robustness blocks. Fixed in `expand_data_grid`; new `data.blocks` support.
 
 ### 1.2 Claims to restate in the paper
@@ -111,7 +114,17 @@ Each item gives the spec's claim, what the code actually does, and what this bra
     - Flips were never split by pair class. This branch adds that split (`flips_T/C/O`).
     - Alignment explains few flips (confirmed).
     - The seed-vs-seed Jaccard of 0.23–0.38 is driven by leakage.
-    - The 19 Dec results show the posterior correction hurting at c = 12.
+    - The 19 Dec "fixed recovery" results (48 new hub/modular worlds, 4 children per cause, linear) show the
+      posterior-variance correction *below* PC on X: F1 0.682 / 0.679 against 0.733 / 0.723 at N = 300 / 1200.
+      The imposed in-sample iVAE reaches 0.350 / 0.348; latents as candidate nodes reach 0.485 / 0.541.
+    - **Most relevant result for the common ground:** at *fixed* R²(H | ẑ), the coupling between X and the residual
+      of ẑ decides the skeleton. Re-orienting that residual at random, which leaves every R² unchanged to 1e-14,
+      raises F1 from 0.350 to 0.831 (paired +0.481, CI [0.453, 0.509], 48/48 worlds). Scaling the coupling by t
+      flips the gain over PC on X between t = 0.5 (+0.12) and t = 0.75 (−0.035).
+      Consequence: R² cannot be the only axis. This is the reason for Δ_ref against the *noisy oracle*, whose
+      noise is independent of X given H: it is RQ3's "external" control.
+    - Since 20 Dec, this RQ3 work is also isolated on `experiments/rq3` (d4f9abc, `rq3/`). It is extracted from
+      `experiments/paul` (af49b05, e87e916, 8fa8159) with no new experiments.
 
     The RQ3 graph families (tiered, hub, modular, with Paul's weights) and the shear and monotone transforms are
     ported into the shared package.
@@ -146,7 +159,7 @@ Each item gives the spec's claim, what the code actually does, and what this bra
 | `proxy/sweep.py` | `common_ground: true` (adds the §3 columns), baselines, skip rules, `data.blocks`, `data.benchmarks` |
 | `benchmarks/`, `scripts/prepare_benchmarks.py` | ported unchanged from `experiments/marcos` |
 | `configs/common_ground/` | the core, robustness, cross-fit, KCI, transfer and pilot configs (§4) |
-| `tests/test_common_ground.py` | 19 tests (§5) |
+| `tests/test_common_ground.py` | 20 tests (§5) |
 
 `causal-learn >= 0.1.4` is now required, for `register_ci_test`.
 
@@ -254,7 +267,7 @@ How the analysis works:
 
 ## 5. Tests
 
-`pytest -q tests` runs 64 tests (19 of them new) in about 9 seconds. The new tests cover:
+`pytest -q tests` runs 65 tests (20 of them new) in about 9 seconds. The new tests cover:
 
 - nested N and id backward compatibility;
 - the graph families;
@@ -266,7 +279,7 @@ How the analysis works:
 - `ContextCIT` against `CITester`, and linear ctx in GCM;
 - the node learners with context;
 - all baselines;
-- the leave-one-out confounded set with the oracle;
+- the leave-one-out confounded set with the oracle, and its conditioning modes;
 - skip rules and data blocks;
 - the benchmark loader;
 - an end-to-end common-ground sweep and its analysis.
@@ -275,4 +288,98 @@ How the analysis works:
 
 ## 6. Pilots
 
-PILOT_RESULTS_PLACEHOLDER
+The four decision pilots of the spec (§7.3) are in `configs/common_ground/pilots/`. They were run locally on
+21 Dec 2026. Summary tables are in `docs/common_ground_pilots/`; the raw parts are in
+`results/common_ground/pilots/` (gitignored). All rows are linear unless stated otherwise, with d = 30, q = 3,
+ER degree 2, N = 5000 (the nested prefix of N = 20 000), u with 10 levels, α = 0.01 and Fisher-z.
+
+### 6.1 Pilot 2: u as context (complete: 60 jobs, 10 worlds × {linear, MLP}, c = 10)
+
+Paired effect of giving u to `pc_always`, as world-mean ΔF1 (min to max):
+
+| mechanism | test | none | oracle | noisy oracle (R² 0.9) |
+|-----------|------|------|--------|------------------------|
+| linear | Fisher-z | +0.000 (−0.006, +0.013) | −0.002 (−0.015, 0) | +0.002 (−0.007, +0.010) |
+| linear | GCM | +0.000 (−0.006, +0.004) | −0.003 (−0.026, 0) | +0.003 (−0.008, +0.016) |
+| MLP | Fisher-z | −0.003 (−0.019, +0.005) | +0.010 (−0.024, +0.062) | +0.006 (−0.007, +0.030) |
+| MLP | GCM | +0.004 (−0.004, +0.016) | −0.004 (−0.028, 0) | +0.004 (0, +0.015) |
+
+The O_u pairs (88.6 per world) are almost never linked, even *without* u: at most 1.2 per world. Variance-only
+modulation through u does not produce detectable spurious edges in these worlds, so the spec's argument for u
+(it removes O_u links) has nothing to act on.
+
+**Decision:** keep u in every learner (core default). It is neutral, costs nothing under GCM, and is required for
+roles B and D. Do not claim a u benefit for the primary worlds; the robustness block (u role B) is where u
+matters.
+
+**Side result:** in the MLP worlds, the oracle reaches F1 0.668 with Fisher-z against 0.908 with GCM. This
+supports the analysis-time CI-test policy (GCM in the MLP columns).
+
+### 6.2 Pilot 3: pervasive cell (complete: 40 jobs, 10 worlds, c = 18)
+
+| method | skel F1 | C-linked share | O-linked share | s / world |
+|--------|---------|----------------|----------------|-----------|
+| oracle + PC (`pc_always`) | 0.984 | 0.002 | 0.001 | 0.1 |
+| LRpS + GES | **0.957** | 0.002 | 0.002 | 0.5 |
+| LRpS + PC | **0.954** | 0.002 | 0.002 | 0.2 |
+| naive PC | 0.308 | 0.334 | 0.004 | 5 |
+| PCA removal + PC (pca in-sample, `pc_always`) | 0.243 | 0.375 | 0.223 | 9 |
+| … + posterior correction | 0.465 | 0.164 | 0.126 | 2 |
+| FA in-sample + PC | 0.236 | 0.370 | 0.189 | 9 |
+| … + posterior correction | 0.469 | 0.167 | 0.114 | 2 |
+| GES (no proxy) | 0.202 | 0.676 | 0.181 | 4200 |
+
+**Decision:** the generator is not the problem. LRpS approaches the oracle in the pervasive cell, as the
+low-rank-plus-sparse model predicts.
+
+"PCA removal + PC" (here, partial correlations given the in-sample PC scores, which is algebraically
+X(I − V_k V_kᵀ)) does **not** approach the oracle. It falls *below* naive, even though PCA recovers H with
+R² = 0.82. The in-sample block contains X_i and X_j, so the O-linked share goes from 0.004 to 0.22 (mechanism M2).
+d = 30 is far from the d ≫ k regime in which PCA removal is consistent.
+
+This makes LRpS the strong no-proxy baseline of Table 1, and the PCA-removal row a leakage illustration.
+GES alone costs about 70 minutes per world at d = 30, N = 5000, which bounds the core's budget.
+
+### 6.3 Pilot 4: confounded set (partial: 94 of 120 jobs; c = 4 and 10 complete, c = 18 at 2–4 of 10 worlds)
+
+Mean confounded-set F1. The chance reference is the score of the trivial estimator that flags every variable:
+0.518 / 0.831 / 0.969 at c = 4 / 10 / 18 (true set size 10.5 / 21.4 / 28.2 of 30).
+
+| c | `pc_always` LOO, oracle, `mb` | … `pa_und` | LOO, noisy oracle, `pa_und` | LOO, PCA LPO, `pa_und` | FCI | JCI-FCI | flag all |
+|---|---|---|---|---|---|---|---|
+| 4 | 0.768 | **0.879** | 0.889 | 0.608 | 0.727 | 0.727 | 0.518 |
+| 10 | 0.913 | **0.963** | 0.952 | 0.900 | 0.940 | 0.942 | 0.831 |
+| 18 (partial) | 0.991 | 0.995 | 0.987 | 0.978 | 0.981 | 0.981 | 0.969 |
+
+Findings:
+
+1. **The spec's leave-one-out construction has a collider bug.** It conditions on the full Markov blanket, which
+   includes children. A child that has a hidden parent is a collider (X_j → X_c ← H), so conditioning on it makes
+   X_j dependent on H. With the oracle, 39 of 42 false positives are *parents* of confounded nodes; recall is 1
+   throughout.
+   **Fix:** `confounded_set_loo_mode: pa_und` conditions on parents and undirected neighbours only. It is now an
+   option of `loo_confounded_set` and the sweep. The default stays `mb`, so the running pilot resumes
+   consistently. `scripts/rescore_confounded_set.py` recomputes every mode from the saved graphs, and its `mb`
+   mode reproduces the sweep's values exactly (94/94 jobs).
+2. **The target is degenerate at c ≥ 10.** The flag-all estimator already scores 0.83 and 0.97. The spec's
+   criterion "oracle F1 > 0.9" is therefore only informative at c = 4. There, the oracle reaches 0.88 with
+   `pa_und`, which **misses the bar by a little**, and 0.77 with the spec's `mb`.
+3. FCI and JCI-FCI give identical sets (JCI is 2.5 to 3.3 times faster). Their sets are no better than the oracle LOO
+   test, and their skeletons collapse as c grows: lenient skel F1 0.74 → 0.40 → 0.17, T-recall 0.72 → 0.38 → 0.14.
+   Under pervasive confounding they mark most true edges `<->`.
+4. **FCI cost:** a no-proxy job (`pc_always`, FCI, JCI-FCI) takes about 30 s at c = 4, 1.1 h at c = 10 and
+   about 5 h at c = 18 (2 worlds so far). The single FCI run at c = 18 takes 3.7 h on average at N = 5000.
+
+**Decision (provisional until c = 18 completes):** keep the confounded set as a *secondary* target, only:
+- with `pa_und`;
+- reported against the flag-all reference;
+- in the c = 4 column, with c ≥ 10 shown for completeness only.
+
+The spec's F1 > 0.9 bar is not met even by the oracle (0.88), so the paper should present it as a diagnostic, not
+a validated estimator. Before the core run, drop `fci` and keep only `jci_fci` at c = 18 or N = 20 000, or give it
+its own cluster allocation. They return the same sets, and the plain FCI run accounts for most of the cost.
+
+### 6.4 Pilot 1: GCM stability (not run locally)
+
+`gcm_stability.yaml` (320 jobs) is the heaviest pilot. Run it on the cluster before freezing the core's CI-test
+choice.
