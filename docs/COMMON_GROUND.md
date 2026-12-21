@@ -354,22 +354,33 @@ d = 30 is far from the d ≫ k regime in which PCA removal is consistent.
 This makes LRpS the strong no-proxy baseline of Table 1, and the PCA-removal row a leakage illustration.
 GES alone costs about 70 minutes per world at d = 30, N = 5000, which bounds the core's budget.
 
-### 6.3 Pilot 4: confounded set (partial: 94 of 120 jobs; c = 4 and 10 complete, c = 18 at 2–4 of 10 worlds)
+### 6.3 Pilot 4: confounded set (stopped at 112 of 120 jobs; complete except FCI-type rows at c = 18)
 
-**Run history.** The first run was stopped on 21 Dec, after 25 h with 3 no-proxy c = 18 jobs still running
-(more than 12.5 h each, with no checkpoints at that time). It was resumed with checkpoints and the skip rule
-`{learner: fci, hidden_children: 18}`. JCI-FCI returns the same confounded sets. The c = 18 FCI rows
-therefore exist for 2 worlds only: the plain FCI run did not finish in reasonable time under pervasive
-confounding, which is itself a result for the core's budget.
+**Coverage.** Every `pc_always` row (naive, oracle, noisy oracle, PCA LPO) covers all 10 worlds at c = 4, 10
+and 18. FCI and JCI-FCI cover 10 / 10 / **2** worlds. The 8 missing c = 18 jobs are the no-proxy jobs. Their
+naive-PC rows were checkpointed before the stop, and `docs/common_ground_pilots/confounded_set.csv` includes
+them (`from_checkpoint`).
 
-Mean confounded-set F1. The chance reference is the score of the trivial estimator that flags every variable:
-0.518 / 0.831 / 0.969 at c = 4 / 10 / 18 (true set size 10.5 / 21.4 / 28.2 of 30).
+**Run history:**
+- **First run:** stopped on 21 Dec after 25 h. Three no-proxy c = 18 jobs had each run more than 12.5 h inside
+  plain FCI, with no checkpoints at that time.
+- **Resume:** with per-learner checkpoints and the skip rule `{learner: fci, hidden_children: 18}`. JCI-FCI
+  returns the same confounded sets.
+- **Final stop:** 22 Dec. None of the 8 remaining JCI-FCI runs at c = 18 had finished after 5.6 h each, on
+  8 workers. In the 2 worlds that did finish, JCI-FCI took 1.5 h on average and 2.2 h at most.
 
-| c | `pc_always` LOO, oracle, `mb` | … `pa_und` | LOO, noisy oracle, `pa_und` | LOO, PCA LPO, `pa_und` | FCI | JCI-FCI | flag all |
+Mean confounded-set F1 over 10 worlds; FCI and JCI-FCI at c = 18 over 2 worlds. The flag-all column is the score
+of the trivial estimator that flags every variable: 0.518 / 0.831 / 0.969 at c = 4 / 10 / 18 (true set size
+10.5 / 21.4 / 28.2 of 30).
+
+| c | LOO, oracle, `mb` (spec) | LOO, oracle, `pa_und` | LOO, noisy oracle (R² 0.9), `pa_und` | LOO, PCA LPO, `pa_und` | FCI | JCI-FCI | flag all |
 |---|---|---|---|---|---|---|---|
 | 4 | 0.768 | **0.879** | 0.889 | 0.608 | 0.727 | 0.727 | 0.518 |
 | 10 | 0.913 | **0.963** | 0.952 | 0.900 | 0.940 | 0.942 | 0.831 |
-| 18 (partial) | 0.991 | 0.995 | 0.987 | 0.978 | 0.981 | 0.981 | 0.969 |
+| 18 | 0.986 | **0.995** | 0.983 | 0.979 | 0.981 (2) | 0.981 (2) | 0.969 |
+
+Skeletons of the same runs (`pc_always`, skel F1): naive 0.792 / 0.476 / 0.308, oracle 0.975 / 0.988 / 0.984,
+PCA LPO 0.763 / 0.439 / 0.313 at c = 4 / 10 / 18.
 
 Findings:
 
@@ -378,26 +389,37 @@ Findings:
    X_j dependent on H. With the oracle, 39 of 42 false positives are *parents* of confounded nodes; recall is 1
    throughout.
    **Fix:** `confounded_set_loo_mode: pa_und` conditions on parents and undirected neighbours only. It is now an
-   option of `loo_confounded_set` and the sweep. The default stays `mb`, so the running pilot resumes
-   consistently. `scripts/rescore_confounded_set.py` recomputes every mode from the saved graphs, and its `mb`
-   mode reproduces the sweep's values exactly (94/94 jobs).
-2. **The target is degenerate at c ≥ 10.** The flag-all estimator already scores 0.83 and 0.97. The spec's
-   criterion "oracle F1 > 0.9" is therefore only informative at c = 4. There, the oracle reaches 0.88 with
-   `pa_und`, which **misses the bar by a little**, and 0.77 with the spec's `mb`.
-3. FCI and JCI-FCI give identical sets (JCI is 2.5 to 3.3 times faster). Their sets are no better than the oracle LOO
-   test, and their skeletons collapse as c grows: lenient skel F1 0.74 → 0.40 → 0.17, T-recall 0.72 → 0.38 → 0.14.
-   Under pervasive confounding they mark most true edges `<->`.
-4. **FCI cost:** a no-proxy job (`pc_always`, FCI, JCI-FCI) takes about 30 s at c = 4, 1.1 h at c = 10 and
-   about 5 h at c = 18 (2 worlds so far). The single FCI run at c = 18 takes 3.7 h on average at N = 5000.
+   option of `loo_confounded_set` and the sweep; the default stays `mb` (the spec) for reproducibility.
+   `scripts/rescore_confounded_set.py` recomputes every mode from the saved graphs. Its `mb` mode reproduced the
+   sweep's own values exactly on the 94 jobs checked.
+2. **The target is degenerate at c ≥ 10.** Flagging everything already scores 0.83 and 0.97. The spec's
+   criterion "oracle F1 > 0.9" is therefore informative only at c = 4. There the oracle reaches 0.88 with
+   `pa_und` (just below the bar) and 0.77 with the spec's `mb`. The learned proxy (PCA LPO) reaches 0.61, only
+   0.09 above flag-all.
+3. **FCI and JCI-FCI** give identical sets. Their sets are worse than the oracle LOO test at every c, and their
+   skeletons collapse as c grows: lenient skel F1 0.74 → 0.40 → 0.17, T-recall 0.72 → 0.38 → 0.14. Under
+   pervasive confounding they mark most true edges `<->`.
+4. **FCI cost at d = 30, N = 5000** (mean / max per world):
 
-**Decision (provisional until c = 18 completes):** keep the confounded set as a *secondary* target, only:
-- with `pa_und`;
-- reported against the flag-all reference;
-- in the c = 4 column, with c ≥ 10 shown for completeness only.
+   | | c = 4 | c = 10 | c = 18 |
+   |---|---|---|---|
+   | FCI | 20 s / 62 s | 53 min / 3.5 h | 3.7 h / 5.7 h (2 worlds); > 12.5 h in 3 others, unfinished |
+   | JCI-FCI | 6 s / 22 s | 16 min / 1.1 h | 1.5 h / 2.2 h (2 worlds); > 5.6 h in 8 others, unfinished |
 
-The spec's F1 > 0.9 bar is not met even by the oracle (0.88), so the paper should present it as a diagnostic, not
-a validated estimator. Before the core run, drop `fci` and keep only `jci_fci` at c = 18 or N = 20 000, or give it
-its own cluster allocation. They return the same sets, and the plain FCI run accounts for most of the cost.
+   The 2 worlds that finished are the easy ones, so the c = 18 means understate the cost.
+
+**Decisions for the core sweep:**
+- **The confounded set is a secondary diagnostic, not a validated estimator.** Even the oracle misses the spec's
+  0.9 bar where the target is informative.
+- **Report it with `pa_und`, next to the flag-all reference, in the c = 4 column only.** Show c ≥ 10 for
+  completeness, marked as degenerate.
+- **FCI-type learners are not feasible in the pervasive cells.** `core.yaml` asks for `fci`, `jci_fci` and
+  `fci_nodes` at c = 18 and N up to 20 000. Under its current skip rules, FCI-type learners run in every c = 18 world
+  with Fisher-z at every N, including N = 20 000, and with GCM at N ≤ 5000. Before freezing the core, choose one:
+  - drop `fci` and keep `jci_fci` with a `discovery.timeout`, so unfinished runs are recorded as timeouts;
+  - or restrict all FCI-type learners to c ∈ {4, 10}.
+
+  Report "did not finish in the time budget" as a result.
 
 ### 6.4 Pilot 1: GCM stability (not run locally)
 
