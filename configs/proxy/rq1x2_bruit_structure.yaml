@@ -1,0 +1,27 @@
+# RQ1 x RQ2 : encodeur dont le bruit garde la structure X-X (Cov(X) = L L' + Omega, Omega non diagonale),
+# in-sample + correction. Theorie : avec la vraie Omega, la correction est exacte (Cov(X | H) = Omega).
+# Estimations de Omega : LRpS (precision creuse - rang faible) et EM avec precision du bruit creuse (glasso).
+name: rq1x2_bruit_structure
+data:
+  grid:
+    hidden_children: [4, 10, 18]
+    n_samples: [5000]
+    expected_degree: [2.0]
+  fixed: {n_observed: 30, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A, noise_frac: 0.5}
+  seeds: 5
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: fa, k: q}
+  - {kind: struct, k: q, noise: oracle}
+  - {kind: struct, k: q, noise: lrps, alpha: [0.01, 0.02], beta: [0.02, 0.05]}
+  - {kind: struct, k: q, noise: glasso_em, alpha: [0.02, 0.05, 0.1]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, posterior]
+  max_k: 3
+diagnostics: []

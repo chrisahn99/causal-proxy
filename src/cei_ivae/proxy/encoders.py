@@ -18,6 +18,10 @@ Kinds of proxy (``kind``)
     ``xproj``         best linear function of X for H (a perfect linear encoder; uses the truth)
     ``pca``           top-k principal components of X
     ``fa``            factor analysis with k factors (heteroscedastic noise), posterior mean
+    ``struct``        linear factor model whose noise keeps the X-X structure: Cov(X) = L L' + Omega with
+                      Omega non-diagonal (``noise``: ``oracle`` = Omega from the true H, ``lrps`` = sparse
+                      minus low-rank precision, ``glasso_em`` = EM with a sparse noise precision);
+                      in-sample only, posterior mean and covariance in closed form
     ``vae``           plain VAE (non-identifiable control), posterior mean
     ``ivae``          iVAE with u = the dataset's auxiliary variable, posterior mean
 
@@ -57,7 +61,7 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
-KINDS = ("none", "oracle", "noisy_oracle", "xproj", "pca", "fa", "vae", "ivae")
+KINDS = ("none", "oracle", "noisy_oracle", "xproj", "pca", "fa", "struct", "vae", "ivae")
 ENCODERS = ("insample", "crossfit", "lpo_blocks", "lpo_exact", "lno_true", "lno_est")
 PAIR_ENCODERS = ("lpo_blocks", "lpo_exact", "lno_true", "lno_est")     # a different block per pair
 _PER_PAIR = ("lpo_exact", "lno_true", "lno_est")                       # one encoder per pair
@@ -83,11 +87,17 @@ class ProxySpec:
     model: dict = field(default_factory=dict)      # vae / ivae: IVAEConfig overrides
     training: dict = field(default_factory=dict)   # vae / ivae: TrainConfig overrides
     allow_expensive: bool = False
+    noise: str = "lrps"              # struct only: oracle | lrps | glasso_em
+    alpha: float = 0.02              # struct: l1 weight (lrps, glasso_em)
+    beta: float = 0.05               # struct: trace weight (lrps)
 
     def validate(self) -> None:
         assert self.kind in KINDS, f"kind must be one of {KINDS}"
         assert self.encoder in ENCODERS, f"encoder must be one of {ENCODERS}"
         assert self.transform in TRANSFORMS, f"transform must be one of {TRANSFORMS}"
+        if self.kind == "struct":
+            assert self.encoder == "insample", "struct is in-sample only"
+            assert self.noise in ("oracle", "lrps", "glasso_em"), "noise must be oracle, lrps or glasso_em"
         if self.encoder in _PER_PAIR and self.kind in NEURAL and not self.allow_expensive:
             raise ValueError(f"{self.encoder} with a neural encoder trains one model per pair; "
                              "use lpo_blocks, or set allow_expensive: true")
@@ -107,6 +117,9 @@ class ProxySpec:
         parts = [self.kind]
         if self.kind == "noisy_oracle":
             parts.append(f"r2={self.r2}")
+        if self.kind == "struct":
+            parts.append(self.noise + ("" if self.noise == "oracle" else f"(a={self.alpha}"
+                                       + (f",b={self.beta})" if self.noise == "lrps" else ")")))
         if self.kind != "none":
             parts.append(f"k={self.k}")
         if self.uses_encoder:
@@ -152,6 +165,97 @@ def _pca_fit(A: np.ndarray, k: int):
 def _pca_apply(A: np.ndarray, fit) -> np.ndarray:
     mu, sd, V = fit
     return ((A - mu) / sd) @ V
+
+
+def _struct_posterior(C: np.ndarray, Omega: np.ndarray, k: int):
+    """Linear map and posterior covariance of a k-factor model Cov(X) = C = L L' + Omega.
+
+    L L' is the rank-k PSD part of C - Omega (top eigenpairs), so in latent coordinates with
+    Var(H) = I and Cov(X, H) = L: E[H | x] = L' C^-1 x and Cov(H | x) = I - L' C^-1 L. With this
+    posterior, the in-sample correction rebuilds Cov(X, H) = L and Var(H) = I exactly, so
+    Cov(X | H) = C - L L' : the CI tests given H use the X-X structure kept in Omega."""
+    w, V = np.linalg.eigh((C - Omega + (C - Omega).T) / 2)
+    w, V = w[::-1][:k], V[:, ::-1][:, :k]
+    L = V * np.sqrt(np.maximum(w, 1e-9))
+    CiL = np.linalg.solve(C, L)
+    Sigma = np.eye(k) - L.T @ CiL
+    w, V = np.linalg.eigh((Sigma + Sigma.T) / 2)
+    return CiL, (V * np.maximum(w, 1e-8)) @ V.T
+
+
+def _lrps_noise_cov(X: np.ndarray, alpha: float, beta: float) -> np.ndarray:
+    """Covariance of X once the low-rank part of the precision is removed (S^-1 of S - L), data scale.
+    Sparse minus low-rank precision (Chandrasekaran, Parrilo, Willsky 2012), ADMM of Ma, Xue, Zou 2013,
+    on the correlation matrix."""
+    Xc = X - X.mean(0)
+    sd = Xc.std(0, ddof=1)
+    C = np.corrcoef(Xc, rowvar=False)
+    d = len(C)
+    S, Lr, Lam, mu = np.eye(d), np.zeros((d, d)), np.zeros((d, d)), 0.1
+    off = ~np.eye(d, dtype=bool)
+    for _ in range(1000):
+        K = (S - Lr) - mu * (C - Lam)
+        w, V = np.linalg.eigh((K + K.T) / 2)
+        R = (V * ((w + np.sqrt(w ** 2 + 4 * mu)) / 2)) @ V.T
+        A = R + Lr - mu * Lam
+        S_new = np.where(off, np.sign(A) * np.maximum(np.abs(A) - alpha * mu, 0.0), A)
+        B = S_new - R + mu * Lam - mu * beta * np.eye(d)
+        w, V = np.linalg.eigh((B + B.T) / 2)
+        L_new = (V * np.maximum(w, 0.0)) @ V.T
+        Lam = Lam - (R - S_new + L_new) / mu
+        gap = np.linalg.norm(S_new - S) + np.linalg.norm(L_new - Lr)
+        S, Lr = S_new, L_new
+        if gap < 1e-6 * d:
+            break
+    w, V = np.linalg.eigh((S + S.T) / 2)
+    return ((V / np.clip(w, 1e-6, None)) @ V.T) * np.outer(sd, sd)
+
+
+def _glasso_precision(R: np.ndarray, alpha: float) -> np.ndarray:
+    from sklearn.covariance import graphical_lasso
+    s = np.sqrt(np.clip(np.diag(R), 1e-6, None))
+    C = R / np.outer(s, s)
+    C = (C + C.T) / 2 + 1e-6 * np.eye(len(C))
+    for ridge in (0.0, 1e-3, 1e-2, 5e-2):
+        try:
+            _, T = graphical_lasso(C + ridge * np.eye(len(C)), alpha=alpha, max_iter=200, tol=1e-4)
+            return T / np.outer(s, s)
+        except FloatingPointError:
+            continue
+    return np.diag(1 / np.diag(R))
+
+
+def _glasso_em(X: np.ndarray, U: np.ndarray, k: int, alpha: float, seed: int, iterations: int = 40):
+    """Noise precision of x = W z + e, e ~ N(0, Theta^-1), z | u ~ N(0, diag(lam_u)), by EM with a
+    graphical-lasso M-step for Theta (linear iVAE with structured noise). Returns Theta."""
+    from sklearn.decomposition import FactorAnalysis
+    Xc = X - X.mean(0)
+    n = len(Xc)
+    env = U.argmax(1) if (U is not None and U.ndim == 2 and U.shape[1] > 0) else np.zeros(n, int)
+    E = env.max() + 1
+    fa = FactorAnalysis(n_components=k, random_state=seed).fit(Xc)
+    W, Theta, lam = fa.components_.T.copy(), np.diag(1 / fa.noise_variance_), np.ones((E, k))
+    S = Xc.T @ Xc / n
+    M = np.zeros((n, k))
+    for _ in range(iterations):
+        WtT = W.T @ Theta
+        Ezz = np.zeros((k, k))
+        Ediag = np.zeros((n, k))
+        for e in range(E):
+            ix = env == e
+            P = np.linalg.inv(np.diag(1 / lam[e]) + WtT @ W)
+            m = Xc[ix] @ (P @ WtT).T
+            M[ix] = m
+            Ezz += ix.sum() * P + m.T @ m
+            Ediag[ix] = np.diag(P)[None, :] + m ** 2
+        W = (Xc.T @ M) @ np.linalg.inv(Ezz)
+        R = S - W @ (M.T @ Xc / n)
+        Theta = _glasso_precision((R + R.T) / 2, alpha)
+        for e in range(E):
+            lam[e] = np.clip(Ediag[env == e].mean(0), 1e-4, None)
+        sc = np.sqrt(lam.mean(0))
+        W, lam = W * sc, lam / sc ** 2
+    return Theta
 
 
 def _fa_fit(A: np.ndarray, k: int, seed: int):
@@ -202,6 +306,7 @@ class ProxyProvider:
             self._nbrs = self._neighbourhoods(adjacency)
         self._val_losses: List[float] = []
         self._models: Dict = {}                   # neural encoders by key, for the posterior variance
+        self._struct_sigma: Dict = {}             # struct: posterior covariance by key
         self._cache: "OrderedDict[Key, np.ndarray]" = OrderedDict()
         self._cache_size = cache_size
         rng = np.random.default_rng([self.seed, 101])
@@ -385,6 +490,8 @@ class ProxyProvider:
                                                  torch.tensor(np.asarray(Uk, np.float32)))
             # mean over rows of the (diagonal) posterior covariance: E[Cov(H | x, u)]
             return mean.numpy(), np.diag(var.numpy().mean(0)), "posterior"
+        if s.kind == "struct":
+            return self.get(key), self._struct_sigma[key], "posterior"
         if s.kind == "fa":
             fa = _fa_fit(Xk, self.k, self.seed)
             W, psi = fa.components_.T, fa.noise_variance_
@@ -403,6 +510,20 @@ class ProxyProvider:
         if s.kind == "fa":
             fa = _fa_fit(Xtr, k, self.seed)
             return lambda X, U: fa.transform(X)
+        if s.kind == "struct":
+            mu = Xtr.mean(0)
+            C = np.cov(Xtr, rowvar=False)
+            if s.noise == "oracle":
+                Hc = self.H[rows] - self.H[rows].mean(0)
+                B = np.linalg.lstsq(Hc, Xtr - mu, rcond=None)[0]
+                Omega = np.cov(Xtr - mu - Hc @ B, rowvar=False)
+            elif s.noise == "lrps":
+                Omega = _lrps_noise_cov(Xtr, s.alpha, s.beta)
+            else:
+                Omega = np.linalg.inv(_glasso_em(Xtr, Utr, k, s.alpha, self.seed))
+            Zmap, Sigma = _struct_posterior(C, Omega, k)
+            self._struct_sigma[tag] = Sigma
+            return lambda X, U: (X - mu) @ Zmap
         # neural
         from ..failure_modes.runner import build_configs
         from ..failure_modes.grid import BUILTIN_PRESETS
