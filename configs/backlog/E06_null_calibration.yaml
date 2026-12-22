@@ -1,0 +1,19 @@
+# E06: population target vs calibration of the test, at the remaining values of c (six new parameter draws).
+study: "null"
+seeds: [2300, 2301, 2302, 2303, 2304, 2305]
+worlds:
+  - {kind: pure_child, c: 6, n: 1000}
+  - {kind: pure_child, c: 6, n: 5000}
+  - {kind: pure_child, c: 18, n: 1000}
+  - {kind: pure_child, c: 18, n: 5000}
+  - {kind: sparse, c: 4, n: 5000}
+  - {kind: sparse, c: 18, n: 5000}
+proxies:
+  - {kind: exact, encoder: insample}
+  - {kind: exact, encoder: lpo_exact}
+  - {kind: pca, encoder: insample}
+  - {kind: pca, encoder: lpo_exact}
+arms: [mean, variance, calibrated, draw, half]
+reps: 200
+reps_neural: 0
+alpha: 0.01

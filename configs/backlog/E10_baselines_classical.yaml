@@ -1,0 +1,26 @@
+# E10: comparators that use no proxy and are slow: FCI, JCI-FCI, GES. c = 4 and 10 only (c = 18 does not finish).
+name: E10_baselines_classical
+common_ground: true
+data:
+  grid: {mechanism: [linear], hidden_children: [4, 10], n_eval: [1000, 5000]}
+  fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, graph: er, noise_frac: 0.5,
+          hidden_strength: 1.0, n_envs: 10, env_strength: medium, modulation: variance, u_role: A}
+  seeds: 10
+proxies:
+  - {kind: none}
+model_seeds: 1
+discovery:
+  learner: [fci, jci_fci, ges]
+  ci_test: [fisherz]
+  regressor: rff
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none]
+  max_k: 3
+  lrps_alpha: 0.015
+  lrps_beta: 0.03
+  use_tiers: true
+  timeout: 7200
+  skip:
+    - {learner: ges, n_gt: 1000, hidden_children: 10}

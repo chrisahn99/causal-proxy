@@ -31,7 +31,7 @@ import numpy as np
 from scipy.stats import norm
 
 METHODS = ("fisherz", "gcm", "kci")
-CORRECTIONS = ("none", "naive", "posterior")
+CORRECTIONS = ("none", "naive", "posterior", "half")
 
 
 # ----------------------------------------------------------------------------
@@ -200,7 +200,9 @@ class CITester:
                       for a noisy oracle; for a posterior-mean proxy add the posterior covariance and, for
                       the features the encoder did not see (leave-pair-out key), recalibrate their
                       covariance with the block (regression calibration: Cov(X_j, H) = Cov(X_j, ẑ)
-                      Cov(ẑ)^-1 Cov(H)). For in-sample proxies ``naive`` and ``posterior`` coincide.
+                      Cov(ẑ)^-1 Cov(H)). For in-sample proxies ``naive`` and ``posterior`` coincide;
+        ``half``      remove only 50 % of the projection on the block, for any proxy (RQ3's fixed-weight
+                      comparator; no posterior information needed).
     """
 
     def __init__(self, X: np.ndarray, provider=None, method: str = "fisherz", extra: Optional[np.ndarray] = None,
@@ -248,7 +250,7 @@ class CITester:
         C = self._cov.get(key)
         if C is None:
             post = None
-            if self.correction != "none" and self.provider is not None:
+            if self.correction not in ("none", "half") and self.provider is not None:
                 post = self.provider.posterior(key)
                 if post is None:
                     raise ValueError("this proxy gives no posterior information for the correction")
@@ -256,6 +258,8 @@ class CITester:
             Zc = Z - Z.mean(0)
             cross = self._Xe_c.T @ Zc / (self.n - 1)
             Czz = Zc.T @ Zc / (self.n - 1)
+            if self.correction == "half":              # C_xx - C_xz (2 C_zz)^-1 C_zx removes half the projection
+                Czz = 2 * Czz
             if post is not None:
                 Sigma, error = post[1], post[2]
                 if error == "classical" and self.correction == "posterior":
@@ -273,11 +277,15 @@ class CITester:
             self._cov[key] = C
         return C
 
-    def _fisher(self, C: np.ndarray, a: int, b: int, cond: Sequence[int]) -> float:
+    @staticmethod
+    def _rho(C: np.ndarray, a: int, b: int, cond: Sequence[int]) -> float:
         idx = [a, b, *cond]
         P = np.linalg.pinv(C[np.ix_(idx, idx)])
         r = -P[0, 1] / np.sqrt(max(P[0, 0] * P[1, 1], 1e-300))
-        r = float(np.clip(r, -0.9999999, 0.9999999))
+        return float(np.clip(r, -0.9999999, 0.9999999))
+
+    def _fisher(self, C: np.ndarray, a: int, b: int, cond: Sequence[int]) -> float:
+        r = self._rho(C, a, b, cond)
         dof = max(self.n - len(cond) - 3, 1)
         return float(2 * (1 - norm.cdf(abs(np.sqrt(dof) * np.arctanh(r)))))
 
@@ -294,6 +302,13 @@ class CITester:
         W = np.column_stack([self.X[:, list(S)], self.block(key)])
         return _NONPAR[self.method](self.X[:, i], self.X[:, j], W, regressor=self.regressor, seed=self.seed,
                                     kci_width=self.kci_width, ctx=self.extra)
+
+    def partial_corr(self, i: int, j: int, S: Sequence[int] = ()) -> float:
+        """The (corrected) partial correlation behind ``test_pair`` (``fisherz`` only)."""
+        if self.method != "fisherz":
+            raise ValueError("partial_corr is defined for fisherz only")
+        C = self._covariance(self._pair_key(i, j))
+        return self._rho(C, i, j, list(S) + list(range(self.d, C.shape[0])))
 
     def test_latent(self, l: int, j: int, S: Sequence[int] = ()) -> float:
         """p-value of ẑ_l ⫫ X_j | X_S, extra, other latents (block that excludes X_j)."""

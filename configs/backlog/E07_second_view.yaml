@@ -1,0 +1,15 @@
+# E07: second measurement and nonlinear reflection in MLP worlds, Fisher-z and GCM, at c = 4 and 18 and more seeds.
+study: second_view
+seeds: [2320, 2321, 2322, 2323, 2324, 2325, 2326, 2327, 2328, 2329, 2330, 2331]
+fixed: {n_samples: 20000, n_eval: 1000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, n_envs: 10,
+        modulation: variance, u_role: A, mechanism: mlp}
+data:
+  - {hidden_children: [4, 10, 18]}
+proxies:
+  - {kind: pca, encoder: insample}
+  - {kind: ivae, encoder: insample}
+  - {kind: ivae, encoder: lpo_blocks, blocks: 5}
+tests: [fisherz, gcm]
+graphs: true
+alpha: 0.01
+max_k: 3

@@ -1,0 +1,24 @@
+# Study 2, competing corrections: {full input, pair withheld} x {mean, + posterior variance, calibrated, one draw, 50 %}.
+# "pure": one confounder, c pure children, no edge (every link is false). "sparse": the centre cell of the common
+# ground, where the 22 Dec audit saw O-links go from about 8 to 55. LRpS penalties are the tuned ones (0.015, 0.03).
+study: corrections
+seeds: [2100, 2101, 2102, 2103, 2104, 2105, 2106, 2107, 2108, 2109, 2110, 2111]
+fixed: {n_samples: 20000, n_eval: 5000, mechanism: linear, n_envs: 10, modulation: variance, u_role: A}
+data:
+  - {cell: pure, n_observed: 6, n_hidden: 1, hidden_children: 6, expected_degree: 0.0, env_strength: none}
+  - {cell: pure, n_observed: 10, n_hidden: 1, hidden_children: 10, expected_degree: 0.0, env_strength: none}
+  - {cell: pure, n_observed: 18, n_hidden: 1, hidden_children: 18, expected_degree: 0.0, env_strength: none}
+  - {cell: sparse, n_observed: 30, n_hidden: 3, hidden_children: 10, expected_degree: 2.0, env_strength: medium}
+proxies:
+  - {kind: exact, encoder: insample}
+  - {kind: exact, encoder: lpo_exact}
+  - {kind: fa, encoder: insample}
+  - {kind: fa, encoder: lpo_exact}
+  - {kind: pca, encoder: insample}
+  - {kind: pca, encoder: lpo_exact}
+  - {kind: ivae, encoder: insample}
+  - {kind: ivae, encoder: lpo_blocks, blocks: 5}
+baselines: [lrps_ges, lrps_pc]
+arms: [mean, variance, calibrated, draw, half]
+alpha: 0.01
+max_k: 3

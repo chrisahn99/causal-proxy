@@ -204,6 +204,32 @@ def make_dataset(config: ProxyDataConfig, seed: int = 0) -> ProxyDataset:
                         descriptors=desc, raw=ds)
 
 
+def second_measurement(config: ProxyDataConfig, seed: int = 0) -> np.ndarray:
+    """A second measurement X' of the rows of ``make_dataset(config, seed)``: same H, u and mechanisms, fresh
+    innovations, on the scale of the first measurement. Given H and u, X' is independent of any proxy computed from
+    the first measurement, so conditioning tests of X' on it removes the residual coupling and nothing else."""
+    config.validate()
+    ds = generate(config.scm_config(), seed, second_view=True)
+    n = config.n_used
+    X, X2 = ds.df[ds.observed_names].to_numpy(float)[:n], ds.X_second[:n]
+    if n < len(ds.df):
+        sd = X.std(0)
+        X2 = (X2 - X.mean(0)) / np.where(sd > 0, sd, 1.0)
+    return X2
+
+
+def reference_rows(config: ProxyDataConfig, seed: int = 0):
+    """Rows of the world beyond the ``n_eval`` prefix, ``(X_ref, H_ref)``, on the scale of ``make_dataset``: they
+    estimate population quantities (e.g. the exact linear posterior) without touching the evaluation rows."""
+    n = config.n_used
+    if n >= config.n_samples:
+        raise ValueError("no rows beyond n_eval: set n_samples > n_eval")
+    ds = generate(config.scm_config(), seed)
+    X, H = ds.df[ds.observed_names].to_numpy(float), ds.H
+    f = lambda A: ((A - A[:n].mean(0)) / A[:n].std(0))[n:]
+    return f(X), f(H)
+
+
 def expand_data_grid(grid: dict, fixed: Optional[dict] = None, seeds=(0,)) -> List[tuple]:
     """Cartesian product of ``grid`` (dict of lists) on top of ``fixed`` -> list of ``(config, seed)``.
 

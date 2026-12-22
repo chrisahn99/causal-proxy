@@ -1,0 +1,21 @@
+# E04: the corrections table outside the centre cell: c in 4, 18 and N in 1000, 20 000, plus the centre at N = 1000, 20 000.
+# n_samples is 40 000 so that rows remain outside the N = 20 000 sample for the exact posterior.
+study: corrections
+seeds: [2260, 2261, 2262, 2263, 2264, 2265, 2266, 2267, 2268, 2269, 2270, 2271]
+fixed: {n_samples: 40000, mechanism: linear, n_envs: 10, modulation: variance, u_role: A, n_observed: 30, n_hidden: 3,
+        expected_degree: 2.0, env_strength: medium, cell: sparse}
+data:
+  - {hidden_children: [4, 10, 18], n_eval: [1000, 5000, 20000]}
+proxies:
+  - {kind: exact, encoder: insample}
+  - {kind: exact, encoder: lpo_exact}
+  - {kind: fa, encoder: insample}
+  - {kind: fa, encoder: lpo_exact}
+  - {kind: pca, encoder: insample}
+  - {kind: pca, encoder: lpo_exact}
+  - {kind: ivae, encoder: insample}
+  - {kind: ivae, encoder: lpo_blocks, blocks: 5}
+baselines: [lrps_ges, lrps_pc]
+arms: [mean, variance, calibrated, draw, half]
+alpha: 0.01
+max_k: 3

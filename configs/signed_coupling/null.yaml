@@ -1,0 +1,19 @@
+# Study 4, wrong population target or badly calibrated test: fixed parameters, fresh samples, everything refitted.
+# reps: 200 for linear encoders, 40 for neural ones.
+study: "null"
+seeds: [2100, 2101, 2102]
+worlds:
+  - {kind: pure_child, c: 10, n: 1000}
+  - {kind: pure_child, c: 10, n: 5000}
+  - {kind: sparse, c: 10, n: 1000}
+  - {kind: sparse, c: 10, n: 5000}
+proxies:
+  - {kind: exact, encoder: insample}
+  - {kind: exact, encoder: lpo_exact}
+  - {kind: pca, encoder: insample}
+  - {kind: pca, encoder: lpo_exact}
+  - {kind: vae, encoder: insample}
+arms: [mean, variance, calibrated, draw, half]
+reps: 200
+reps_neural: 40
+alpha: 0.01

@@ -1,0 +1,16 @@
+# E02: does the effect of the sign vanish with the sample size? Same protocol, N = 300 and 20 000.
+study: signed
+seeds: [2220, 2221, 2222, 2223, 2224, 2225, 2226, 2227, 2228, 2229, 2230, 2231]
+fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, mechanism: linear, n_envs: 10,
+        env_strength: medium, modulation: variance, u_role: A}
+data:
+  - {hidden_children: [10], n_eval: [300, 20000]}
+proxies:
+  - {kind: pca, encoder: insample}
+  - {kind: vae, encoder: insample}
+  - {kind: ivae, encoder: insample}
+  - {kind: pca, encoder: lpo_exact}
+  - {kind: vae, encoder: lpo_blocks, blocks: 5}
+  - {kind: ivae, encoder: lpo_blocks, blocks: 5}
+alpha: 0.01
+max_k: 3

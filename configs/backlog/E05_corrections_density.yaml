@@ -1,0 +1,20 @@
+# E05: X-X edges are what breaks the calibrated rule (Prop. 4). Same corrections, X-X degree 0, 1 and 3.
+study: corrections
+seeds: [2280, 2281, 2282, 2283, 2284, 2285, 2286, 2287, 2288, 2289, 2290, 2291]
+fixed: {n_samples: 20000, n_eval: 5000, mechanism: linear, n_envs: 10, modulation: variance, u_role: A, n_observed: 30,
+        n_hidden: 3, hidden_children: 10, env_strength: medium, cell: sparse}
+data:
+  - {expected_degree: [0.0, 1.0, 3.0]}
+proxies:
+  - {kind: exact, encoder: insample}
+  - {kind: exact, encoder: lpo_exact}
+  - {kind: fa, encoder: insample}
+  - {kind: fa, encoder: lpo_exact}
+  - {kind: pca, encoder: insample}
+  - {kind: pca, encoder: lpo_exact}
+  - {kind: ivae, encoder: insample}
+  - {kind: ivae, encoder: lpo_blocks, blocks: 5}
+baselines: [lrps_ges, lrps_pc]
+arms: [mean, variance, calibrated, draw, half]
+alpha: 0.01
+max_k: 3

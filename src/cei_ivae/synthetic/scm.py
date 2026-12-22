@@ -117,6 +117,7 @@ class SyntheticDataset:
     mag: np.ndarray                  # MAG skeleton over observed nodes (symmetric)
     config: SCMConfig
     params: dict = field(default_factory=dict)
+    X_second: Optional[np.ndarray] = None   # (n, observed) second measurement, see ``generate(second_view=True)``
 
     @property
     def dag_observed(self) -> np.ndarray:
@@ -203,8 +204,12 @@ def _std(v: np.ndarray) -> np.ndarray:
 # ----------------------------------------------------------------------------
 # generator
 # ----------------------------------------------------------------------------
-def generate(config: SCMConfig, seed: int = 0) -> SyntheticDataset:
-    """Draw one dataset from the SCM described by ``config``."""
+def generate(config: SCMConfig, seed: int = 0, second_view: bool = False) -> SyntheticDataset:
+    """Draw one dataset from the SCM described by ``config``.
+
+    ``second_view`` also draws ``X_second``: the same rows measured again, with the same H, environments, mechanisms
+    and scaling constants but **fresh innovations** for every observed variable. It uses its own random stream, so the
+    first measurement is identical with and without it."""
     c = config
     c.validate()
     rng = np.random.default_rng(seed)
@@ -246,10 +251,13 @@ def generate(config: SCMConfig, seed: int = 0) -> SyntheticDataset:
 
     # 3-4. mechanisms, in topological order ------------------------------------------
     X = np.zeros((c.n_samples, d))
-    mechs = {}
-    for j in topological_order(A):
+    mechs, scale = {}, {}
+    order = topological_order(A)
+    for j in order:
         eps = _noise(c.noise, c.n_samples, rng)
         eps = means[env, j] + np.sqrt(np.exp(log_var[env, j])) * eps
+        eps0 = (eps.mean(), eps.std())
+        f_scale = f_mean = None
         pa = np.flatnonzero(A[:, j])
         if len(pa) == 0:
             x = eps
@@ -264,7 +272,9 @@ def generate(config: SCMConfig, seed: int = 0) -> SyntheticDataset:
                 x = mech(V * gamma, e_in) / (f1.std() + 1e-12)
             else:
                 f1 = mech(V)                                   # scale reference at strength 1
-                f = mech(V * gamma) / (f1.std() + 1e-12)
+                f_scale = f1.std() + 1e-12
+                f = mech(V * gamma) / f_scale
+                f_mean = f.mean()
                 e = _std(eps)
                 if c.heteroscedastic:
                     e = e * np.exp(0.75 * np.tanh(_std(f1)))
@@ -273,6 +283,29 @@ def generate(config: SCMConfig, seed: int = 0) -> SyntheticDataset:
                 if c.mechanism == "pnl":
                     x = _pnl_g(_std(x))
         X[:, j] = _std(x) if c.standardize else x
+        scale[int(j)] = (eps0, f_scale, f_mean, x.mean(), x.std())
+
+    X2 = None
+    if second_view:
+        if c.mechanism == "nonadditive" or c.heteroscedastic:
+            raise NotImplementedError("second_view: additive homoscedastic noise only")
+        rng2 = np.random.default_rng([seed, 4242])
+        X2 = X.copy()
+        for j in order:
+            if is_hidden[j]:
+                continue                                       # H is the same in both measurements
+            eps0, f_scale, f_mean, mx, sx = scale[int(j)]
+            eps = means[env, j] + np.sqrt(np.exp(log_var[env, j])) * _noise(c.noise, c.n_samples, rng2)
+            pa = np.flatnonzero(A[:, j])
+            if len(pa) == 0:
+                x = eps
+            else:
+                gamma = np.where(is_hidden[pa], c.hidden_strength, 1.0)
+                f = mechs[int(j)](X2[:, pa] * gamma) / f_scale
+                x = np.sqrt(1 - c.noise_frac) * (f - f_mean) + np.sqrt(c.noise_frac) * (eps - eps0[0]) / eps0[1]
+                if c.mechanism == "pnl":
+                    raise NotImplementedError("second_view: pnl")
+            X2[:, j] = (x - mx) / sx if c.standardize else x
 
     # 5. output ----------------------------------------------------------------------
     obs_idx = np.arange(p)
@@ -290,7 +323,8 @@ def generate(config: SCMConfig, seed: int = 0) -> SyntheticDataset:
                   hidden_has_parents=[bool(A[:, h].any()) for h in hidden],
                   hidden_n_children=[int(A[h].sum()) for h in hidden])
     return SyntheticDataset(df=df, observed_names=obs_names, hidden_names=hid_names, A=A, hidden_idx=hidden,
-                            H=X[:, hidden], env=env, D=D, B=B, mag=mag, config=c, params=params)
+                            H=X[:, hidden], env=env, D=D, B=B, mag=mag, config=c, params=params,
+                            X_second=None if X2 is None else X2[:, obs_idx])
 
 
 def describe(ds: SyntheticDataset) -> dict:

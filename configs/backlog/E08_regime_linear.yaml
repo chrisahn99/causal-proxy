@@ -1,0 +1,29 @@
+# E08: benchmark table, linear half. Same worlds as core.yaml (seeds 0-19), restricted to the rows the paper needs.
+name: E08_regime_linear
+common_ground: true
+data:
+  grid: {mechanism: [linear], hidden_children: [4, 10, 18], n_eval: [1000, 5000, 20000]}
+  fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, graph: er, noise_frac: 0.5,
+          hidden_strength: 1.0, n_envs: 10, env_strength: medium, modulation: variance, u_role: A}
+  seeds: 20
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact]}
+  - {kind: fa, k: q, encoder: [insample, lpo_exact]}
+  - {kind: vae, k: q, encoder: [insample, lpo_blocks], blocks: 5}
+  - {kind: ivae, k: q, encoder: [insample, lpo_blocks], blocks: 5}
+model_seeds: 1
+discovery:
+  learner: [pc_always, lrps_ges]
+  ci_test: [fisherz]
+  regressor: rff
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, naive, posterior, half]
+  max_k: 3
+  lrps_alpha: 0.015
+  lrps_beta: 0.03
+  use_tiers: true
+diagnostics: [leakage]

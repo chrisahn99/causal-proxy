@@ -1,0 +1,16 @@
+# E18: test of Prop. 4 in full graphs. If calibration fails only because X-X neighbours leak, withholding the neighbours
+# (or the whole components) of the pair must repair it. Uses the true graph: an instrument, not a method.
+study: corrections
+seeds: [2400, 2401, 2402, 2403, 2404, 2405, 2406, 2407, 2408, 2409, 2410, 2411]
+fixed: {n_samples: 20000, n_eval: 5000, n_observed: 30, n_hidden: 3, hidden_children: 10, mechanism: linear, n_envs: 10,
+        env_strength: medium, modulation: variance, u_role: A, cell: sparse}
+data:
+  - {expected_degree: [0.5, 1.0]}
+proxies:
+  - {kind: exact, encoder: lpo_exact}
+  - {kind: exact, encoder: lpo_neighbours}
+  - {kind: exact, encoder: lpo_component}
+baselines: [lrps_ges]
+arms: [mean, variance, calibrated]
+alpha: 0.01
+max_k: 3

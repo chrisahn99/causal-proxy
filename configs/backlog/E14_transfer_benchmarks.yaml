@@ -1,0 +1,24 @@
+# E14: root-masked benchmarks. GCM and Fisher-z; group results by source graph.
+name: E14_transfer_benchmarks
+common_ground: true
+data:
+  benchmarks:
+    root: data/processed/benchmarks
+    sets: [B01/mask1, B01/mask2, G01/mask1, G01/mask2]
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: pca, k: q, encoder: [insample, lpo_exact]}
+  - {kind: vae, k: q, encoder: [insample, lpo_blocks], blocks: 5}
+model_seeds: 1
+discovery:
+  learner: [pc_always, lrps_ges]
+  ci_test: [fisherz, gcm]
+  max_samples: null
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, naive]
+  max_k: 3
+  lrps_alpha: 0.015
+  lrps_beta: 0.03
+diagnostics: [leakage]
