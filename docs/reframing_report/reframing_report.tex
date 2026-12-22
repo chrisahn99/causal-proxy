@@ -1,0 +1,651 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\tikzset{var/.style={draw,rounded corners=3pt,minimum height=7mm,inner xsep=6pt,fill=white},
+  hid/.style={var,dashed,fill=black!6},ar/.style={-{Stealth},thick},bad/.style={ora,very thick}}
+
+\title{\textbf{Where our paper stands, in plain words}\\[4pt]\large The reframing, the experiment of 22 December, and what is left to do}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{22 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The topic.} We want a computer to look at data and draw which variable causes which. Hidden causes fool it: it draws links that do not exist. A popular fix is to \emph{estimate} the hidden cause from the data, then \emph{cancel} its influence. We call the estimate a \textbf{proxy}.
+
+\textbf{Where the paper sat.} It listed three reasons why this fix fails, and proposed a repaired version of it. In December this plan broke: the repaired version made things worse, and one of the paper's central statements turned out to be false.
+
+\textbf{The new story.} We ask one question: \emph{why do two equally accurate proxies give different graphs?} The answer: accuracy says \emph{how big} the proxy's error is, but the graph also depends on \emph{which way} the error points. The usual scores do not look at the direction.
+
+\textbf{What we tested on 22 December.} We took trained proxies and flipped only the direction of their error, keeping every score identical. For every encoder, the quality of the graph moved in the same direction in at least 35 of 36 simulated worlds. The errors we had predicted by hand appeared with the right sign and size.
+
+\textbf{What did not work.} One of the criteria we fixed in advance failed: the \emph{first} test that flips does not tell us which link ends up wrong. A follow-up explains part of it, but the failure must be reported in the paper. And no repair that can be used in practice is good enough to recommend.
+
+\textbf{What is left.} 26 experiments, which fall into 5 bundles (about 19 hours of computing if run one after the other, mostly unattended, not counting one that has no code yet), and 30 writing blocks. The abstract is due on 4 January and the paper on 11 January.
+\end{plain}
+
+\textbf{How to read this.} Part I explains the basics with one running example (ice cream, sunburns and the sun). Part II says where the paper was and why it had to change. Part III explains the new idea slowly, with small numbers you can check by hand. Part IV goes through the experiment. Part V covers what remains. If you are short on time, read this page, Section~\ref{sec:steps}, Section~\ref{sec:claims} and Part V. A glossary is at the end.
+
+\newpage
+\setcounter{tocdepth}{1}
+\begingroup\setlength{\parskip}{0pt}\makeatletter
+\renewcommand*\l@section[2]{\@dottedtocline{1}{1.2em}{2em}{#1}{#2}}\renewcommand*\l@part[2]{\addvspace{7pt}\noindent\textbf{#1}\par}\makeatother
+\tableofcontents\endgroup
+\newpage
+
+%=====================================================================
+\part*{Part I. The basics}
+\addcontentsline{toc}{part}{Part I. The basics}
+
+\section{What we are trying to do}
+A \textbf{causal graph} is a drawing with one box per variable and an arrow from each cause to its effect. If we know it, we know what would happen if we acted on something. The task of drawing it from data alone is called \textbf{causal discovery}.
+
+The basic difficulty is that two things can move together without one causing the other.
+
+\begin{example}[Running example: ice cream, sunburns and the sun]
+Every day we record how many ice creams are sold and how many people get sunburnt. On some days both are high, on others both are low. They clearly move together. Yet ice cream does not burn the skin. The sun causes both. If nobody wrote down the sunshine, a computer sees only two columns that move together, and draws a link between them. That link is \textbf{false}.
+\end{example}
+
+\begin{center}
+\begin{tikzpicture}
+\node[hid](h)at(0,1.5){sun $H$ (not recorded)};\node[var](a)at(-1.9,0){ice cream $X_1$};\node[var](b)at(1.9,0){sunburns $X_2$};
+\draw[ar](h)--(a);\draw[ar](h)--(b);\node at(0,-.8){\small the truth};
+\node[var](c)at(6.3,0){ice cream $X_1$};\node[var](d)at(10.9,0){sunburns $X_2$};
+\draw[bad](c)--node[above=2pt]{\small false link}(d);\node at(8.6,-.8){\small what the computer draws};
+\end{tikzpicture}
+\end{center}
+
+A cause that influences several variables but is not in the data is a \textbf{hidden confounder}. We write it $H$. The recorded variables are $X_1, X_2, X_3,\dots$ In biology, $H$ could be the age of a patient or the batch in which a sample was processed.
+
+\section{How a computer draws the graph}
+\subsection{Step 1: do two things move together?}
+The \textbf{covariance} of two variables measures how much they move together. The \textbf{correlation} is the same thing on a fixed scale from $-1$ to $+1$. Zero means no (straight-line) relation, $+1$ means they rise together perfectly, $-1$ means one falls when the other rises.
+
+\subsection{Step 2: do they still move together once we account for a third thing?}
+This is the key operation of the whole paper. ``Accounting for the sun'' means: compare only days with the same amount of sun. Among those days, do ice cream and sunburns still move together? In our example they do not. The computer concludes: no direct link.
+
+The correlation that is left after accounting for something is the \textbf{partial correlation}. The question ``is it zero?'' is called a \textbf{conditional independence test}. In this report I simply say \textbf{test}.
+
+\begin{maths}[The one formula to remember]
+Suppose we account for a single quantity $Z$. What is left of the shared movement of $X_1$ and $X_2$ is
+\[\underbrace{\text{left over}}_{\text{want: }0\text{ if no link}}\;=\;\underbrace{\Cov(X_1,X_2)}_{\text{total shared movement}}\;-\;\underbrace{\frac{\Cov(X_1,Z)\times\Cov(X_2,Z)}{\Var(Z)}}_{\text{the part }Z\text{ explains}}\]
+Here $\Var(Z)$, the \textbf{variance}, says how much $Z$ itself moves around. The fraction reads: ``how much $X_1$ goes with $Z$, times how much $X_2$ goes with $Z$, corrected for how much $Z$ moves''.
+
+\textbf{With numbers.} Let the sun $H$ have variance 1. Let ice cream $=H+e_1$ and sunburns $=H+e_2$, where $e_1$ and $e_2$ are each variable's own private luck (a promotion at the ice-cream stall, a pharmacy running out of sunscreen), unrelated to each other and also of variance 1. The two share only the sun, so $\Cov(X_1,X_2)=1$. Each goes with the sun by an amount 1. Accounting for the sun leaves $1-\frac{1\times1}{1}=0$. No link. Correct.
+\end{maths}
+
+\begin{plain}[A picture to keep in mind: the bill]
+Think of the shared movement caused by the sun as a \textbf{bill of 1.00}. Accounting for the sun pays the bill. If exactly 1.00 is paid, nothing is left and the computer draws no link. If only 0.60 is paid, 0.40 is left and the computer draws a false link. If 1.10 is paid, the balance is $-0.10$. That is not zero either, so the computer \emph{also} draws a false link. \textbf{Paying too much is as bad as paying too little.} This picture carries the whole paper.
+\end{plain}
+
+\subsection{Step 3: repeat for every pair}
+The algorithm we use is called \textbf{PC} (after its authors, Peter Spirtes and Clark Glymour). It works like a sceptical editor:
+\begin{enumerate}
+\item start with a link between every two variables;
+\item for each pair, run many tests, accounting for nothing, then for one other variable, then two, then three;
+\item as soon as \emph{one} test says ``nothing left'', erase the link for good;
+\item the links that survive form the graph.
+\end{enumerate}
+We study the links only, not the arrowheads. The graph without arrowheads is called the \textbf{skeleton}.
+
+\subsection{Why more data does not save us}
+A test never sees an exact zero, only a small number. It calls the leftover ``zero'' when it is below a threshold. With our settings the threshold is about $2.6/\sqrt N$, where $N$ is the number of rows in the data. That is 0.08 for 1,000 rows and 0.04 for 5,000 rows.
+
+With more data the threshold shrinks. If the leftover is truly zero, this is good. If the bill was not paid exactly, and a small 0.10 is left, then with enough data the test will \emph{always} notice it and draw the false link. \textbf{More data makes a wrong payment more visible. It does not correct it.}
+
+\section{The popular fix: predict, then subtract}\label{sec:fix}
+We did not record the sun. But the sun leaves traces in many variables: ice cream, sunburns, sunglasses sales, park visits, beach traffic. From all of them we can guess how sunny each day was. The fix has two stages.
+
+\begin{center}
+\begin{tikzpicture}[node distance=9mm,every node/.style={align=center}]
+\node[var](x){recorded\\variables $X$};\node[var,right=9mm of x,fill=blu!10](e){\textbf{1. Predict}\\encoder};
+\node[var,right=9mm of e](z){proxy $\hat z$\\(guess of the sun)};\node[var,right=9mm of z,fill=blu!10](t){\textbf{2. Subtract}\\account for $\hat z$\\in every test};
+\node[var,right=9mm of t](g){graph};\draw[ar](x)--(e);\draw[ar](e)--(z);\draw[ar](z)--(t);\draw[ar](t)--(g);
+\draw[ar](x.south)to[bend right=18]node[below]{\small the same data is used twice}(t.south);
+\end{tikzpicture}
+\end{center}
+
+The program that makes the guess is the \textbf{encoder}. Its output is the \textbf{proxy}, written $\hat z$ or $Z$. We use four kinds:
+\begin{itemize}
+\item \textbf{PCA} (principal component analysis): finds the few weighted averages of the variables that summarise them best. Simple and fast.
+\item \textbf{Factor analysis}: close to PCA, but it lets each variable have its own amount of private luck.
+\item \textbf{VAE}: a neural network that compresses the data and learns to rebuild it. It can capture curved relations.
+\item \textbf{iVAE}: a VAE that also receives a side information $u$, for example the season or the hospital. In theory this helps it find the true hidden causes.
+\end{itemize}
+In the old plan, iVAE was the star. In the new one, \textbf{all four are just examples of proxies}. What matters is what they have in common.
+
+\begin{plain}[The seed of the trouble]
+Look at the long arrow in the drawing. The proxy is computed \emph{from the very variables we then test}. So the guess of the sun contains a little of the ice cream itself. If the stall runs a promotion on a cloudy day, sales jump, and the encoder says ``must have been sunny''. The proxy's mistake is tied to the ice cream's private luck. Everything that follows comes from this.
+\end{plain}
+
+\section{How we judge a proxy and a graph}
+\subsection{Two usual scores for a proxy}
+\begin{itemize}
+\item \textbf{Recovery}, written $R^2$: how well does the proxy track the true hidden cause? 1 is perfect, 0 is useless. We can compute it because our worlds are simulated, so we know the true $H$.
+\item \textbf{Leakage}: how much of the proxy's error is tied to the two variables being tested? 0 is clean. This score is a \emph{squared} quantity, so it is always positive.
+\end{itemize}
+
+\textbf{Why ``squared'' matters.} $(+3)^2$ and $(-3)^2$ are both 9. Once a number is squared, its sign is gone. Leakage can say ``the error is strongly tied to ice cream'', but not whether the proxy goes \emph{up} or \emph{down} with it. Keep this in mind: it is where the new idea starts.
+
+\subsection{One score for a graph: F1}
+\textbf{F1} compares the links we drew with the true ones. 1 is a perfect graph. It punishes both missing links and false links.
+\begin{example}
+The truth has 10 links. We draw 12, of which 8 are right. Then $\mathrm{F1}=\frac{2\times 8}{10+12}=0.73$.
+\end{example}
+
+F1 hides which mistakes were made. So we also sort every pair of variables into three classes:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}\toprule
+Class & What it is & Mistake we can make\\\midrule
+\textbf{T} (true link) & one directly causes the other & we miss the link\\
+\textbf{C} (confounded) & no direct link, but they share a hidden cause (ice cream and sunburns) & we draw a false link\\
+\textbf{O} (other) & no direct link and no shared hidden cause & we draw a false link\\\bottomrule
+\end{tabularx}\end{center}
+
+\subsection{Reference points}
+\begin{itemize}
+\item \textbf{No proxy}: PC on the data as it is. A proxy that does worse than this is harmful.
+\item \textbf{True $H$ given}: PC with the real hidden cause. The best one can hope for.
+\item \textbf{LRpS + GES}: an existing method, not ours, that handles hidden causes without guessing them day by day. It splits the overall table of correlations into ``a few influences that touch many variables'' (the hidden causes) and ``a few direct links''. It works very well when all relations are straight lines.
+\end{itemize}
+
+%=====================================================================
+\part*{Part II. Where the paper was, and why it had to change}
+\addcontentsline{toc}{part}{Part II. Where the paper was, and why it had to change}
+
+\section{The old paper}\label{sec:old}
+The old guiding question was: \emph{when does accounting for a learned proxy help, and why does it fail otherwise?} It was organised as an engineering story, ``here is what breaks, here is how we fix it''.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}\toprule
+Old pillar & In plain words & Planned fix\\\midrule
+\textbf{M1} Residual confounding & The guess of the sun is imperfect, so part of the bill stays unpaid. & Adjust the covariance for the uncertainty of the guess\\
+\textbf{M2} Leakage & The guess contains the tested variables themselves. & Hide the tested pair from the encoder (``leave-pair-out'')\\
+\textbf{M3} Unstable coordinates & The same information written in another form (say Celsius or a curved scale) gives another graph. & Use a more flexible test\\\bottomrule
+\end{tabularx}\end{center}
+
+The plan was to combine the fixes into one method, show that it beats PC without a proxy, and draw a map of when proxies help. The paper also contained a central statement: \emph{if two proxies have the same recovery and the same leakage, they should give the same graph.}
+
+\section{Four cracks}\label{sec:cracks}
+\begin{enumerate}
+\item \textbf{The central statement is false.} A tiny example with four random quantities is enough to disprove it (Section~\ref{sec:four}). Same recovery, same leakage, opposite conclusions.
+\item \textbf{The combined fix made things worse.} In our audit of 22 December, hiding the tested pair \emph{and} correcting the covariance raised the false links among class O from about 8 to 55 per graph. Each fix was sensible alone. Together they failed.
+\item \textbf{The contest was already lost on linear data.} In our pilot, LRpS + GES reached 0.96, against 0.98 when the true hidden cause is given. No room is left for ``our proxy method wins''.
+\item \textbf{M3 is a minor effect.} In the learned models it explained only 18 of 2,445 observed changes. It does not deserve a third of the paper.
+\end{enumerate}
+
+There was also a \textbf{positive clue}. Two earlier experiments of the team had found something strange:
+\begin{itemize}
+\item On 11 December, a \emph{less} accurate proxy gave a \emph{better} graph (recovery 0.73 with F1 0.93, against recovery 0.85 with F1 0.66).
+\item On 19 December, turning the error around while keeping the recovery fixed moved F1 from 0.35 to 0.83, in all 48 worlds.
+\end{itemize}
+In the old paper these were side remarks. In the new one they are the main subject.
+
+\begin{plain}[Why the reframing matters]
+An engineering paper must win the contest. Ours could not. A paper that \emph{explains} something must be right and surprising. ``Your accuracy scores cannot tell a harmful proxy from a harmless one, and here is exactly what they miss'' stays true and useful even if another method wins every benchmark. The failure of our combined fix also changes role: it was an embarrassment, and it becomes a prediction that the theory explains.
+\end{plain}
+
+%=====================================================================
+\part*{Part III. The new idea, step by step}
+\addcontentsline{toc}{part}{Part III. The new idea, step by step}
+
+\section{Idea 1: same accuracy, different graph}\label{sec:four}
+\begin{plain}[The new sentence at the heart of the paper]
+Accuracy says how \emph{large} the proxy's error is. The graph depends on which \emph{way} it points.
+\end{plain}
+
+Write any proxy as \textbf{signal plus error}: $Z = H + R$. Here $H$ is the true sun and $R$ is the mistake. Now build its \textbf{mirror image} $Z = H - R$: same signal, same mistake, opposite direction.
+
+\begin{example}[Two weather observers]
+Observer A lives above the ice-cream stall. On promotion days A sees a crowd and writes down \emph{more} sun than there was. Observer B has the opposite habit: a crowd makes B suspicious, and B writes down \emph{less} sun than there was. Their mistakes are equally large and equally tied to the ice cream. Every accuracy score ranks them equal. But A's notebook moves \emph{with} the ice cream's private luck and B's moves \emph{against} it. When we use the notebooks to pay the bill, A pays more than B.
+\end{example}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.25]
+\draw[ar,black!60](0,0)--(4.6,0)node[right]{true sun $H$};
+\draw[ar,ultra thick](0,0)--(3,0)node[pos=.55,below]{\small signal};
+\draw[ar,blu,ultra thick](3,0)--(3,1.05)node[midway,right]{\small error $+R$};
+\draw[ar,ora,ultra thick](3,0)--(3,-1.05)node[midway,right]{\small error $-R$};
+\draw[ar,blu](0,0)--(3,1.05)node[above]{\small $Z_+$};\draw[ar,ora](0,0)--(3,-1.05)node[below]{\small $Z_-$};
+\draw[ar,dashed,black!70](0,0)--(1.9,1.65)node[above]{\small ice cream $X_1$};
+\end{tikzpicture}
+
+{\small Both proxies are equally far from the sun. Only one of them leans towards the ice cream.}
+\end{center}
+
+\begin{maths}[Check it by hand]
+Take $X_1=H+e_1$ and $X_2=H+e_2$ as before: they share the sun and have no direct link, so the bill is 1.00. Choose the mistake $R=(e_1+e_2+\sqrt3\,e_3)/2$. It contains some private luck of ice cream, some of sunburns, and some unrelated noise $e_3$.
+
+Its size is $\Var(R)=(1+1+3)/4=\tfrac54$. So both proxies have variance $1+\tfrac54=\tfrac94$, both have recovery $R^2=\tfrac49$, and both have leakage $\tfrac29$. No score can tell them apart. Now the bill:
+\begin{align*}
+Z_+=H+R:&\quad\Cov(X_1,Z_+)=1+\tfrac12=\tfrac32, &\text{paid}=\frac{\frac32\times\frac32}{\frac94}=1.00,&\quad\text{left}=0.00 \;\Rightarrow\;\textbf{no link}\\
+Z_-=H-R:&\quad\Cov(X_1,Z_-)=1-\tfrac12=\tfrac12, &\text{paid}=\frac{\frac12\times\frac12}{\frac94}=0.11,&\quad\text{left}=0.89 \;\Rightarrow\;\textbf{false link}
+\end{align*}
+On the correlation scale the two leftovers are $0$ and $8/17\approx0.47$.
+\end{maths}
+
+\begin{figure}[H]\centering\includegraphics[width=.8\linewidth]{figures/bill_four.pdf}
+\caption{How much of the bill each version pays. $Z_0$ is a third version whose error has the same size but no tie to ice cream or sunburns. Exact arithmetic, no simulation.}\end{figure}
+
+\begin{careful}
+$Z_+$ gets the right answer \emph{by luck}: two mistakes happen to cancel. It is not a ``good'' proxy. The lesson is not ``plus is good, minus is bad''. In our trained proxies it is the original direction that hurts and the mirrored one that helps. The lesson is only that \textbf{the direction matters and the scores do not see it}.
+\end{careful}
+
+\section{Idea 2: the three parts of every mistake}\label{sec:decomp}
+The example is not a curiosity. For \emph{any} proxy and \emph{any} pair of variables, the unpaid part of the bill is made of three pieces. This is the main equation of the paper (Proposition 2). First in words:
+\[\boxed{\;\text{left over} \;=\; \text{part of the sun the proxy missed}\;-\;\text{squared tie}\;-\;\text{signed tie}\;}\]
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}\toprule
+Piece & Meaning & Seen by the usual scores?\\\midrule
+\textbf{Missed sun} & The proxy did not capture all of $H$. What it missed still links ice cream and sunburns. & Yes, partly: this is what recovery measures\\
+\textbf{Squared tie} & The proxy's error is tied to the tested variables. Accounting for it removes something extra. & Yes: this is what leakage measures\\
+\textbf{Signed tie} & Same tie, but multiplied by the signal and \emph{not} squared. It changes sign when the error is mirrored. & \textbf{No. Neither score sees it.}\\\bottomrule
+\end{tabularx}\end{center}
+
+We call the tie between the proxy's error and the private luck of the tested variables the \textbf{coupling}. Because it has a sign, the paper speaks of \textbf{signed coupling}.
+
+\begin{maths}[The same three pieces with the numbers above]
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Proxy & missed sun & $-$ squared tie & $-$ signed tie & $=$ left over\\\midrule
+$Z_+$ (error leans towards) & 0.56 & $-0.11$ & $-0.44$ & \textbf{0.00}\\
+$Z_0$ (no tie) & 0.56 & 0 & 0 & \textbf{0.56}\\
+$Z_-$ (error leans away) & 0.56 & $-0.11$ & $+0.44$ & \textbf{0.89}\\\bottomrule
+\end{tabular}\end{center}
+The first two pieces are the same for $Z_+$ and $Z_-$. Only the last one flips.
+\end{maths}
+
+\begin{maths}[The full equation, for when you read the draft]
+With several hidden causes and proxies, each number becomes a small table (a \textbf{matrix}). The reading is the same.
+\[C_{Y\cdot Z}-C_{Y\cdot H}\;=\;\underbrace{A\,T\,A^\top}_{\text{missed sun}}\;-\;\underbrace{L\,W^{-1}L^\top}_{\text{squared tie}}\;-\;\underbrace{\left(A K W^{-1}L^\top+L W^{-1}K^\top A^\top\right)}_{\text{signed tie}}\]
+\begin{itemize}
+\item $Y$: the two tested variables. $C_{Y\cdot Z}$: what is left between them after accounting for $Z$. $C_{Y\cdot H}$: the same with the true hidden cause. So the left side is ``how wrong we are''.
+\item $A$: how strongly each hidden cause pushes each tested variable.
+\item $W$: how much the proxy moves. $K$: how much it goes with the true $H$.
+\item $T$: how much of $H$ is still unknown once we have the proxy.
+\item $L$: \textbf{the coupling}, how the proxy's error goes with the private luck of the tested variables.
+\item $M^\top$ means ``the table turned on its side''. $W^{-1}$ means ``divide by $W$'', for tables.
+\end{itemize}
+\textbf{Why the sign matters here.} Replace $L$ by $-L$. In the middle piece $L$ appears twice, and $(-L)\times(-L)=L\times L$: nothing changes. In the last piece $L$ appears once per term: the whole piece flips. That is the entire mathematical content of ``direction matters''.
+\end{maths}
+
+\section{Idea 3: what the encoder saw decides the direction}\label{sec:opposite}
+We now know that direction matters. What sets it? Mostly one design choice: \textbf{did the encoder see the two variables being tested?}
+
+\begin{center}
+\begin{tikzpicture}[every node/.style={font=\small}]
+\foreach \x/\n/\t in {0/a/ice cream,1.95/b/sunburns,3.95/c/sunglasses,5.95/d/park visits}\node[var](\n)at(\x,0){\t};
+\node[var,fill=blu!12](z)at(2.95,1.5){guess of the sun};\foreach \n in {a,b,c,d}\draw[ar](\n)--(z);
+\node at(2.95,-.85){\textbf{Sees all} (``full input'')};
+\begin{scope}[xshift=88mm]
+\foreach \x/\n/\t in {0/a/ice cream,1.95/b/sunburns}\node[var,dashed,fill=black!8,text=black!55](\n)at(\x,0){\t};
+\foreach \x/\n/\t in {3.95/c/sunglasses,5.95/d/park visits}\node[var](\n)at(\x,0){\t};
+\node[var,fill=ora!14](z)at(2.95,1.5){guess of the sun};\foreach \n in {c,d}\draw[ar](\n)--(z);
+\node at(2.95,-.85){\textbf{Tested pair hidden} (``leave-pair-out'', LPO)};
+\end{scope}
+\end{tikzpicture}
+\end{center}
+
+To isolate the effect, suppose the encoder is \emph{perfect}: it makes the best possible guess from what it sees. One hidden cause influences $c$ variables, and there are no true links at all. The correct leftover is 0 for every pair.
+
+\begin{itemize}
+\item \textbf{Sees all: it pays too much.} The leftover correlation is $-\dfrac{1}{c-1}$. \emph{Why.} On a promotion day the guess says ``sunnier than it was''. Given such a guess, sunburns look surprisingly low while ice cream looks high. The two now seem to move in opposite directions.
+\item \textbf{Tested pair hidden: it pays too little.} The leftover correlation is $+\dfrac{1}{c}$. \emph{Why.} The guess is no longer contaminated, but it is based on less information. Some of the sun is missed, and what is missed still pushes ice cream and sunburns together.
+\end{itemize}
+
+\begin{maths}[With $c=10$ variables]
+The best guess from $k$ variables is their sum divided by $k+1$.\\
+\textbf{Sees all} ($k=10$): $\Cov(X_1,Z)=1$ and $\Var(Z)=\frac{10}{11}$. Paid: $\frac{1\times1}{10/11}=1.10$. Left: $-0.10$, a correlation of $-0.111=-\frac19$.\\
+\textbf{Pair hidden} ($k=8$): $\Cov(X_1,Z)=\frac89$ and $\Var(Z)=\frac89$. Paid: $\frac{8/9\times8/9}{8/9}=0.89$. Left: $+0.11$, a correlation of $+0.100=+\frac1{10}$.\\[3pt]
+In terms of the three pieces: when the encoder sees all, the missed sun is only 0.09, but the signed tie removes 0.18 and the squared tie 0.01, which gives $-0.10$. When the pair is hidden the tie is zero, and only the missed sun, 0.11, remains.
+\end{maths}
+
+\begin{plain}[Why this is a strong result]
+The encoder here is \emph{perfect}, and both versions are still wrong. With enough data (and $c$ of 6 or more), PC then draws a false link between \emph{every} pair. So ``train a better encoder'' is not the answer. The problem is in the way the guess is used.
+\end{plain}
+
+\section{Idea 4: why one correction cannot repair both}\label{sec:corr}
+\subsection{The missing spread}
+A best guess is always too calm. If you predict each student's grade as well as you can, your predictions are bunched closer to the average than the real grades. The proxy likewise moves less than the true sun: $\Var(Z)$ is too small. In the formula we \emph{divide} by $\Var(Z)$, and dividing by a number that is too small gives a result that is too large.
+
+A natural correction is to add the missing spread back to $\Var(Z)$. (Its technical name is \textbf{posterior variance}: how unsure the encoder is about its own guess.)
+
+\begin{itemize}
+\item \textbf{Sees all}: only $\Var(Z)$ was wrong. Adding the spread turns $\frac{1}{10/11}$ into $\frac11$. Paid: exactly 1.00. \textbf{Repaired.}
+\item \textbf{Pair hidden}: here $\Cov(X_1,Z)$ is \emph{also} too small, because the encoder had less information. We were already paying too little. Dividing by a larger number makes us pay even less: 0.79 instead of 0.89. \textbf{Worse.}
+\end{itemize}
+
+There is a second correction, the \textbf{calibrated rule}, which is made for the pair-hidden case. It rescales the proxy so that both quantities are right. In the simple world above it pays exactly 1.00.
+
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/bill_ten.pdf}
+\caption{Which correction works for which encoder ($c=10$, perfect encoder, no true links). Exact arithmetic.}\label{fig:billten}\end{figure}
+
+\subsection{Why the calibrated rule fails as soon as variables influence each other}
+So far no recorded variable caused another. Real graphs have such links; finding them is the whole point.
+
+\begin{example}[The friend who talks]
+We hide ice cream from the encoder, so that its private luck cannot contaminate the guess. But ice-cream sales cause litter in the park, and the litter is still visible to the encoder. On a promotion day the litter rises and the guess is contaminated after all. The secret came out through a friend. This is what we call a \textbf{leak through a neighbour}.
+\end{example}
+
+The calibrated rule works like a volume knob. The guess is too quiet, so the rule turns it up to the right level. If the recording is clean, this is perfect. If there is background noise (the leak), the noise is turned up too. The worse the guess, the higher the knob, and the more damage is done. This is \textbf{Proposition 4}, and it explains our failed combined fix.
+
+\begin{careful}[A correction to the briefing]
+The \emph{reorientation briefing} (the two-page summary of the new direction) says that adding the missing spread caused the jump from 8 to 55 false links in our audit. In the code, the option used in that audit is the \emph{calibrated rule}. I ran both: adding the spread gives 3 such links, the calibrated rule gives 55. The conclusion of the briefing still holds (the two encoders need different corrections), but the culprit is the other rule.
+\end{careful}
+
+\section{The reframing, step by step}\label{sec:steps}
+This is what concretely changed between the old paper and the new one.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{30mm}LL@{}}\toprule
+ & Before & Now\\\midrule
+\textbf{1. Question} & When does a learned proxy help, and why does it fail otherwise? & Why do equally accurate proxies give different graphs?\\
+\textbf{2. Kind of paper} & Engineering: list failures, repair, win & Explanation: one mechanism, predictions, tests\\
+\textbf{3. Structure} & Three separate failure modes M1, M2, M3 & One equation. M1 is its first piece. M2 is the two others. M3 goes to the appendix\\
+\textbf{4. Central statement} & Same scores, same graph & The opposite: same scores, possibly different graphs. The missing quantity is the direction\\
+\textbf{5. Remedy} & Hide the pair \emph{and} correct the covariance & No remedy is promoted. We explain why the combination had to fail\\
+\textbf{6. Benchmarks} & A contest we should win & A check of \emph{where} the explanation matters. LRpS may win\\
+\textbf{7. iVAE} & The main character & One example among four\\
+\textbf{8. ``Deconfounder'' debate} & Part of the framing. (It is a known dispute about the same trick, used to estimate how strong an effect is.) & Two sentences in related work, one table in the appendix\\\bottomrule
+\end{tabularx}\end{center}
+
+The new title is \emph{When Equally Accurate Confounder Proxies Yield Different Causal Graphs}. The story of the new paper fits in four steps:
+\begin{enumerate}
+\item \textbf{Paradox}: two proxies with equal scores give different graphs.
+\item \textbf{Mechanism}: the direction of the error enters every test, and the scores ignore it.
+\item \textbf{Prediction}: an encoder that sees everything pays too much, one that does not see the pair pays too little. So one correction cannot serve both.
+\item \textbf{Check}: we test these predictions on trained encoders, then on harder data.
+\end{enumerate}
+
+%=====================================================================
+\part*{Part IV. The experiment of 22 December}
+\addcontentsline{toc}{part}{Part IV. The experiment of 22 December}
+
+\section{How we tested the idea}
+\subsection{The simulated worlds}
+We need to know the truth to score the graphs, so we simulate. Each \textbf{world} has 30 recorded variables, 3 hidden causes and about 30 true links. Each hidden cause influences $c=4$, 10 or 18 variables. For each value of $c$ we drew 12 fresh worlds that nobody had used before, hence 36 worlds. With the side experiments described below, we ran 170 jobs, and none failed.
+
+\subsection{Rules written before looking}
+It is easy to run an experiment and then find a reason why it supports you. To avoid this, the review of our work that we received in December (\emph{IJCAI proxy review}) asked for a \textbf{decision rule}: write down what would count as success first. I turned its words into numbers before the run. The numbers are my choice, so the team may discuss them.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLLl@{}}\toprule
+Rule & Question in plain words & Result & Met?\\\midrule
+\textbf{D0} & Does our mirror really keep every score the same? & Yes, to 13 decimal places & \textcolor{aqu!60!black}{\textbf{yes}}\\
+\textbf{D1} & Does mirroring change the answers of a fixed list of tests? (bar: more than 5\%) & 25--29\% change (sees all), 14--18\% (pair hidden) & \textcolor{aqu!60!black}{\textbf{yes}}\\
+\textbf{D2a} & Does the \emph{first} test that flips tell us which link will end up wrong? (bar: 1.5 times more often than average) & No: 0.95 to 1.08 times (sees all), 0.59 to 0.74 times (pair hidden) & \textcolor{ora!90!black}{\textbf{no}}\\
+\textbf{D2b} & Does the signed piece help to say which false links appear? & Yes: a large help (sees all), a small one (pair hidden) & \textcolor{aqu!60!black}{\textbf{yes}}\\
+\textbf{Remedy} & Is any learned correction good enough to recommend? & None & \textcolor{ora!90!black}{\textbf{no}}\\
+\textbf{Scope} & Must we restrict the claim to straight-line relations? & No, for encoders that see all variables & \textcolor{aqu!60!black}{\textbf{passed}}\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{Overall verdict.} The review said: lead with this story if D1 \emph{and} D2 hold. Half of D2 failed, so the rule is \textbf{not met in full}. The main claim stands, but in a narrower form than hoped. The rest of this part explains each result.
+
+\section{What we found}
+\subsection{Mirroring the error changes the graph}
+We took trained PCA, VAE and iVAE proxies, mirrored their error, and ran PC on both versions.
+
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/f1_mirror.pdf}
+\caption{Same recovery, same leakage, different graphs. Average over 36 worlds. The thin lines show the uncertainty of each average (95\% intervals). ``No proxy'' is PC on the raw data.}\label{fig:f1}\end{figure}
+
+\begin{itemize}
+\item F1 changes by 0.15 to 0.21 on average. It rises in 35 or 36 of the 36 worlds, depending on the proxy.
+\item When the pair is hidden, the effect depends on $c$. With $c=4$, mirroring a VAE or iVAE changes only about 5\% of the fixed tests, which is not clearly above our bar. With $c=18$ it changes 24\%.
+\item For encoders that see everything, the two graphs have only 31--39\% of their links in common.
+\item An encoder that sees everything does \emph{worse} than using no proxy at all (0.28 to 0.36, against 0.545). If we remove the tie between error and variables, without touching the recovery, it does \emph{better} than no proxy (about 0.65). So the tie, not the recovery, is what ruins it.
+\end{itemize}
+
+\begin{careful}[Mirroring is an instrument, not a method]
+To mirror the error we must know the error, hence the true $H$. In real life we do not have it. Mirroring is like a doctor's test that reveals the cause of a disease: it does not cure it. Also, the mirrored proxy is \textbf{not} more accurate test by test. On the fixed list of tests it makes slightly \emph{more} mistakes (for iVAE that sees all: 36.7\% against 36.1\%). Its mistakes are of another kind: it misses far fewer true links and draws fewer class-O links, but links more confounded pairs. Never write ``mirroring improves the tests''.
+\end{careful}
+
+\subsection{The predicted errors appear, with the right size}
+We simulated the simple world of Section~\ref{sec:opposite} with $c=10$, and refitted everything 200 times. The theory says $-0.111$ and $+0.100$. We measured $-0.111$ and $+0.100$.
+
+\begin{figure}[H]\centering\includegraphics[width=.8\linewidth]{figures/bias.pdf}
+\caption{Lines: what the theory predicts. Points: what we measured (perfect encoder, 5,000 rows; PCA gives the same values). The missing points at $c=6$ and $c=18$ are task E06.}\end{figure}
+
+We also checked that the \emph{test itself} works properly. It does: it aims very precisely, but at the wrong target. That is why more data cannot help.
+
+\subsection{The failed criterion, and what we learned from it}\label{sec:d2a}
+\textbf{What we hoped.} PC runs tests one after the other. If mirroring flips the very first test of a pair, we expected this pair to end up with a different link. That would have given a simple chain: direction, then test, then link.
+
+\textbf{What happened.} Pairs whose first test flips are no more likely than other pairs to end up different. (With a more lenient way of counting, the encoders that see everything would pass, but not those with the pair hidden. I kept the strict count.)
+
+\begin{example}[Why this is not absurd]
+Think of a job application read by ten people, where a single ``no'' rejects it. If the first reader changes their mind, the final decision often stays the same, because someone else says no anyway. PC works like this: many tests per pair, and any one of them can erase the link.
+\end{example}
+
+\textbf{The follow-up.} After this failure I asked a different question, wrote its criterion down, and ran it on 11 new worlds. Are the changes caused by the pair's \emph{own} tests, or by side effects from what happens to other pairs? We mirrored the proxy only in one pair's own tests, then only in everybody else's.
+
+\begin{figure}[H]\centering\includegraphics[width=.8\linewidth]{figures/swap.pdf}
+\caption{Which tests cause a link to change? Almost always the pair's own. 662 changed pairs in 11 worlds, $c=10$.}\end{figure}
+
+\textbf{So we may say}: ``reversing the direction in a pair's own tests is enough to change its link''. \textbf{We may not say}: ``the first flipped test predicts the wrong link''. The paper must report both, in the order in which they happened.
+
+\subsection{Each correction repairs one case and breaks the other}
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/corrections.pdf}
+\caption{False links per graph when the variables also influence each other (12 worlds, $c=10$, 5,000 rows). First number: confounded pairs. Second number: other pairs.}\label{fig:corr}\end{figure}
+
+\begin{itemize}
+\item \textbf{Perfect encoder that sees all, plus the missing spread}: 0.4 false links on average and F1 0.985. That is as good as knowing the true hidden cause (0.984). The theory is confirmed. But a ``perfect encoder'' knows the true parameters of the world, so this is not a usable method.
+\item \textbf{Pair hidden, calibrated rule}: other false links jump from 10 to 55, even with a perfect encoder, and from 8 to 55 with PCA. This reproduces the failure of our old combined fix.
+\item \textbf{Trained encoders}: the best learned combination (iVAE that sees all, plus spread) reaches F1 0.50. No proxy gives 0.45, a difference that could be chance. LRpS + GES gives 0.94. Hence: no remedy to recommend.
+\end{itemize}
+
+\textbf{Why do trained encoders not benefit like the perfect one?} The likely reason is that these encoders assume the variables influence each other \emph{only} through the hidden cause. When true links exist, this assumption is wrong, so their idea of the ``missing spread'' is wrong too.
+
+\subsection{It is not only a straight-line effect}
+Our equation describes straight-line relations. Does the \emph{phenomenon} exist beyond them? We used a \textbf{second measurement}: imagine a twin town with exactly the same sun each day, but with its own promotions and its own pharmacy. We build the proxy in town 1 and test in town 2. The proxy is just as accurate as before, but its mistakes are no longer tied to the tested data.
+
+In worlds with curved relations, and with a test that can handle curves (called GCM), F1 rises by about 0.35 for encoders that see all variables. So the trouble really comes from the tie, not from the straight-line test. When the pair is hidden, the gain is too small to tell from zero. As a further check, mirroring no longer matters in town 2 ($-0.04$ to $+0.02$). This is what we expect if there is no tie left to flip.
+
+\section{What we can and cannot claim}\label{sec:claims}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can say} & \textbf{We must not say}\\\midrule
+Equal recovery and leakage do not guarantee the same graph. & Recovery and leakage are useless.\\
+The direction of the error changes tests and graphs, with trained encoders. & Mirroring is a way to improve discovery. (It needs the true $H$.)\\
+Perfect encoders have opposite biases, $-1/(c-1)$ and $+1/c$. & All encoders have exactly these biases in all worlds. (They hold in the simple world.)\\
+A pair's own tests decide its link. & The first flipped test predicts the wrong link. (Criterion failed.)\\
+One correction cannot serve both encoders, and the calibrated rule amplifies leaks. & We fixed proxy-based discovery.\\
+The phenomenon exists with curved relations, for encoders that see all. & Our equation holds for curved relations.\\
+We found no earlier work that combines these pieces. & We are the first to use proxies, or to note this kind of bias. (Earlier work exists.)\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{How solid is it today?} The simple example, the equation and the biases are mathematics, and our code checks them. The effect on graphs is measured on 36 worlds from a single family of simulations, with each neural network trained once. That is good evidence for deciding a direction. It is not yet enough for a submission. The backlog exists to close this gap.
+
+%=====================================================================
+\part*{Part V. What is left to do}
+\addcontentsline{toc}{part}{Part V. What is left to do}
+
+\section{State of the draft}
+The whole draft follows the new story, but it contains \textbf{bullet points only}. No final sentence is written. This is on purpose: the IJCAI rules forbid using AI to write the first version of the text, so the team must write it. \textbf{This applies to this report too: use it to understand, do not copy its sentences into the paper.}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLl@{}}\toprule
+Section & What it does & Numbers ready?\\\midrule
+1 Introduction & Paradox, question, answer & yes (first version)\\
+2 Related work & What others did, and how we differ & not needed; six papers to read in full\\
+3 Setting & Defines the problem and the scores & not needed\\
+4 Theory & Ideas 1 to 4 of Part III & yes; proofs to write out\\
+5 Interventions & Mirror, second measurement, corrections & not needed\\
+6 Setup & Worlds, methods, statistics & yes\\
+7.1--7.5 Results & The results of Part IV & first version; to be confirmed\\
+7.6 Results & The large comparison table and benchmarks & \textbf{no: table is empty}\\
+8--9 Closing & Advice, limits, conclusion & yes\\\bottomrule
+\end{tabularx}\end{center}
+
+\section{The 26 experiments, in five bundles}
+No task needs the result of another, so five people can start on the same day. \emph{Must} = the paper needs it (17 tasks). \emph{Should} = it makes the paper stronger (7). \emph{Optional} = only if time allows (2). Times are estimates for a laptop using 8 cores, and the computer works alone.
+
+\newcommand{\bundle}[2]{\needspace{9\baselineskip}\subsection*{Bundle #1. #2}\addcontentsline{toc}{subsection}{Bundle #1. #2}}
+\newenvironment{tasks}{\begin{center}\small\begin{tabular}{@{}p{16mm}>{\raggedright\arraybackslash}p{100mm}ll@{}}\toprule Task & Question in plain words & Priority & Time\\\midrule}{\\\bottomrule\end{tabular}\end{center}}
+
+\bundle{A}{Is the main result solid?}
+\textbf{Goal:} make sure that ``mirroring changes the graph'' was not luck, nor specific to our settings. \textbf{6 tasks, about 2 hours.}
+\begin{tasks}
+E01 & Do we find the same thing on 20 brand-new worlds? & Must & 15 min\\
+E17 & A reviewer will say ``mirroring is artificial''. Can we find \emph{untouched} trained proxies that happen to have equal scores, and do their graphs differ too? & Must & 20 min\\
+E02 & Does the effect hold with very little data (300 rows) and a lot (20,000)? & Should & 15 min\\
+E03 & Does it hold for graphs of other shapes (layers, hubs, communities)? & Should & 20 min\\
+E16 & ``A pair's own tests decide its link'' was shown for $c=10$. Is it true for 4 and 18? & Should & 15 min\\
+E20 & Same worlds, but neural networks trained again from other starting points & Should & 40 min
+\end{tasks}
+\textbf{If it goes against us:} a failure of E01 would put the whole story in doubt, so run it first. A failure of E02, E03 or E16 would only narrow the claim.
+
+\bundle{B}{Does the theory predict the right errors?}
+\textbf{Goal:} check the predictions of Ideas 3 and 4 over a wider range. \textbf{7 tasks, about 2 h 15.}
+\begin{tasks}
+E06 & Are the biases $-1/(c-1)$ and $+1/c$ also right for $c=6$ and $c=18$? & Must & 40 min\\
+E04a, E04b & Does each correction keep helping one encoder and hurting the other, for all $c$ and all data sizes? (one task cut in two halves) & Must & 30 + 30 min\\
+E05 & Does the calibrated rule get worse as we add more true links? It should be exact with none. & Must & 10 min\\
+E18 & ``The friend who talks'': if we also hide the neighbours from the encoder, does the calibrated rule work again? & Must & 5 min\\
+E12 & When the error has no tie at all, how do false links grow with the amount of data? & Should & 15 min\\
+E15 & Does the usual trick of training on some rows and testing on others help? It should not: the leak goes through the \emph{columns}. & Optional & 5 min
+\end{tasks}
+\textbf{If it goes against us:} E05 and E18 are the direct tests of our explanation of the failed fix. If they fail, Proposition~4 stays true as mathematics, but we could no longer present it as \emph{the} reason.
+
+\bundle{C}{The large comparison table}
+\textbf{Goal:} fill the empty Table 3: all methods, in all settings. It shows \emph{where} the problem matters. We do not need to win it. \textbf{9 tasks, about 10 h 30.}
+\begin{tasks}
+E08a, b, c & Straight-line worlds, with $c=4$, 10, 18 & Must & 1 h, 1 h, 2 h 30\\
+E09a, b, c & Curved worlds, with $c=4$, 10, 18 & Must & 15, 30, 40 min\\
+E10 & Classical methods that use no proxy (FCI, JCI-FCI, GES) & Must & 4 h\\
+E11 & One more method without proxy, made for curved relations (CAM-UV) & Should & 10 min\\
+E13 & What if we tell the encoder the wrong number of hidden causes? & Should & 30 min
+\end{tasks}
+\textbf{If it goes against us:} hardly possible, since any outcome fills the table. We expect LRpS + GES to lead in the straight-line columns.
+
+\bundle{D}{Beyond our own simulations}
+\textbf{Goal:} show that the story is not limited to simple simulated worlds. \textbf{3 tasks, about 1 h 40, plus E19.}
+\begin{tasks}
+E07 & The ``twin town'' experiment in curved worlds, for all $c$ & Must & 1 h\\
+E14 & Two standard benchmarks (B01 and G01), in which we hide some variables ourselves & Must & 40 min\\
+E19 & The Causal Chamber: a real physical device whose causes are known. The code to load it does not exist yet. & Optional & not estimated
+\end{tasks}
+\textbf{If it goes against us:} a failure of E07 would restrict the claim about curved relations to $c=10$, where we have seen the effect. E19 can be dropped if there is no result by 4 January.
+
+\bundle{E}{Can someone else redo it?}
+\textbf{1 task, about 2 hours of computing, plus reading.}
+\begin{tasks}
+E21 & On another computer: install everything from zero, rerun the 22 December study, compare the numbers, and prepare the anonymous code archive & Must & 2 h
+\end{tasks}
+
+\section{The 30 writing blocks}
+The second sheet of the Excel tracker cuts the paper into blocks that can be written separately.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}llL@{}}\toprule
+Blocks & Part & Can it start now?\\\midrule
+W01 & Abstract & Yes. \textbf{Due 4 January}\\
+W02--W05 & Introduction and Figure 1 & Yes\\
+W06--W09 & Related work, search for similar papers & Yes, but read the six new papers in full first\\
+W10--W11 & Setting & Yes\\
+W12--W15 & Theory & Yes: it depends on no experiment\\
+W16--W18 & Interventions, setup & Yes\\
+W19--W23 & Results 7.1--7.5 & Yes, with the numbers of 22 December. Update them after bundles A, B and D\\
+W24 & Results 7.6, comparison table & Text now, numbers after bundles C and D\\
+W25 & Discussion and conclusion & Yes, better near the end\\
+W26--W28 & Appendix: proofs, details, extra results & W26 and W27 now, W28 after the experiments\\
+W29--W30 & Mandatory statements, final check & W29 now, W30 at the very end\\\bottomrule
+\end{tabularx}\end{center}
+
+\section{Calendar and suggested order}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}\toprule
+When & What\\\midrule
+22--24 December & Decide on the direction. Everyone picks tasks. Run E01 first, then E17, E05 and E18: under an hour in total, and they carry the most risk\\
+Until 4 January & Run the other \emph{Must} tasks. Write theory, setting, introduction, related work\\
+\textbf{4 January} & \textbf{Abstract due.} Drop E19 if it has no result\\
+5 January & Suggested end of experiments. What is not finished is left out\\
+5--10 January & Final numbers and figures, discussion, appendix, cut to 7 pages, anonymity check\\
+\textbf{11 January} & \textbf{Paper due} (23:59, ``anywhere on Earth'' time)\\\bottomrule
+\end{tabularx}\end{center}
+
+\section{What needs a decision from you and the team}
+\begin{enumerate}
+\item \textbf{Do we go ahead with this story, although one criterion failed?} My advice is yes. The central claim (D1) is clear, the biases match the theory, and the failed part can be reported honestly without hurting the main message. The strongest reason to wait would be a failure of E01.
+\item \textbf{Is the new title accepted?} The abstract deadline makes this urgent.
+\item \textbf{Does Proposition 4 stay in the main text?} My advice is yes: it explains the failed combined fix. It is also the hardest part to explain in little space.
+\item \textbf{Do we try the Causal Chamber (E19)?} Only if someone is free now. It is the one task that needs new code.
+\end{enumerate}
+
+%=====================================================================
+\appendix
+\part*{Appendix}
+\addcontentsline{toc}{part}{Appendix}
+\section{Glossary}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{42mm}L@{}}\toprule
+Word in the draft & Meaning\\\midrule
+Hidden confounder, $H$ & A cause of several variables that was not recorded (the sun)\\
+Proxy, $\hat z$, $Z$ & Our guess of the hidden cause\\
+Encoder & The program that computes the proxy: PCA, factor analysis, VAE, iVAE\\
+Posterior & What a model believes about $H$ after seeing the data\\
+Posterior mean & Its single best guess. What we usually use as proxy\\
+Posterior variance & How unsure it is. The ``missing spread'' of Section~\ref{sec:corr}\\
+Posterior draw & A random but plausible guess, instead of the best one. Less accurate day by day, but with the right spread\\
+Exact posterior & The perfect encoder: it knows the true parameters of the world\\
+Conditioning on $Z$ & Accounting for $Z$: comparing only cases with the same $Z$\\
+Partial correlation, $\rho$ & The correlation left after accounting for something\\
+CI test & Conditional independence test: ``is the leftover zero?''\\
+Fisher-$z$ & The standard test for straight-line relations\\
+GCM & A test that also handles curved relations\\
+Recovery, $R^2$ & How well the proxy tracks $H$, from 0 to 1\\
+Leakage & Size of the tie between the proxy's error and the tested pair. Has no sign\\
+Signed coupling, $L$ & The same tie, \emph{with} its sign. The new quantity\\
+Reflection & Mirroring the error: $H+R$ becomes $H-R$\\
+Zero coupling & Replacing the error by one of the same size with no tie\\
+Full input & The encoder sees all variables\\
+LPO, leave-pair-out & The tested pair is hidden from the encoder\\
+Calibrated rule & The correction made for the pair-hidden case\\
+PC, skeleton & The graph-drawing algorithm; the graph without arrowheads\\
+Oracle & A reference that is given the truth\\
+Frozen bank & A fixed list of tests, one per pair, asked to every proxy\\
+$c$, $N$ & Number of variables each hidden cause influences; number of rows\\
+X--X edge & A true link between two recorded variables\\
+95\% interval, [\,,\,] & A range that shows how uncertain an average is\\
+AUC & How well a number ranks false links above correct non-links: 0.5 is chance, 1 is perfect\\
+LRpS + GES & Existing method without proxy, very strong on straight-line data\\
+World, seed & One simulated data set with its true graph; the number that generates it\\\bottomrule
+\end{tabularx}\end{center}
+
+\section{What I did not verify}
+\begin{itemize}
+\item The six papers added to the bibliography were checked through their abstracts and references only. Someone must read them in full.
+\item The search for similar work was not repeated on OpenReview, where the newest papers appear.
+\item Each neural network was trained once per world (task E20 addresses this).
+\item The results of 11 and 19 December quoted in Section~\ref{sec:cracks} come from the team's earlier studies, with other simulation settings. Their values are not directly comparable with those of Part IV.
+\item Computing times are extrapolated from short runs.
+\end{itemize}
+
+\section{Where everything is}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{62mm}L@{}}\toprule
+File & Content\\\midrule
+\code{docs/SIGNED\_COUPLING.md} & Protocol, commands and full results of 22 December\\
+\code{docs/BACKLOG.md} & The 26 tasks, with the command of each\\
+\code{docs/signed\_coupling/} & Result tables and the paper's figures\\
+\code{docs/reframing\_report/} & This report and the script of its charts\\
+\code{tests/test\_signed\_coupling.py} & Automatic checks of the mathematics\\
+Paper repository (Overleaf) & The draft. \code{main.tex}, with sections in \code{sections/}\\
+\code{IJCAI2027\_task\_tracker.xlsx} & Who does what. Shared by you on the team drive\\\bottomrule
+\end{tabularx}\end{center}
+The first five are in the \code{2026-ivae} repository, branch \code{common-ground}.
+\end{document}
