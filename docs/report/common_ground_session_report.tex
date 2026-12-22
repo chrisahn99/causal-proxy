@@ -1,0 +1,187 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\definecolor{accent}{HTML}{2a78d6}
+\setlist{itemsep=1.5pt,topsep=2pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\zhat}{\hat{z}}
+\newtcolorbox{keybox}[1]{colback=accent!5,colframe=accent!70!black,title={#1},fonttitle=\bfseries,
+  left=4pt,right=4pt,top=3pt,bottom=3pt,boxsep=2pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{Common experimental ground: session report}\\[3pt]
+\large Branch \code{common-ground}, 18--22 December 2026 --- CEI 2026}
+\author{}
+\date{22 December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+\begin{keybox}{In one paragraph}
+The harmonization of the 18 December spec \emph{Common experimental ground: learned proxies} is implemented on
+branch \code{common-ground} (pushed). Every claim the spec took from the RQ reports was checked against the code
+of the RQ branches. Nine protocol problems were found in the code and fixed, and several reported numbers were
+corrected. Three of the four decision pilots were run.
+Outcomes:
+\begin{itemize}
+  \item u is kept as context in every learner, but it brings no measurable gain.
+  \item LRpS is the strong no-proxy baseline; PCA removal + PC fails, through leakage.
+  \item The confounded set is only a secondary diagnostic, and the spec's leave-one-out test had a collider bug.
+  \item FCI-type learners do not finish in the pervasive cells and are restricted to $c \le 10$.
+\end{itemize}
+Next step: run the GCM-stability pilot on the cluster, then freeze and launch \code{core.yaml}.
+\end{keybox}
+
+\section*{1. What was asked and what was delivered}
+\textbf{Request:} implement the harmonization, double-checking the spec against the actual RQ code, then commit
+and push a branch that serves as the basis for the paper.
+\textbf{Delivered:} branch \code{common-ground}, based on \code{origin/main} with \code{exp/rq1xrq2-lpo-correction}
+merged in. It adds 5 commits (about 6\,400 lines) and 22 new tests; all 67 tests pass.
+\code{docs/COMMON\_GROUND.md} is the reference document. A user guide for colleagues accompanies this report
+(\code{docs/report/common\_ground\_guide.pdf}).
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{lL}
+\toprule
+Commit & Content \\
+\midrule
+\code{9e05af9} & Merge of the RQ1$\times$RQ2 branch: leave-neighbourhood-out encoders, covariance correction, FA encoder \\
+\code{9c8008d} & Harmonized generator, learners, scoring, baselines, analysis, configs, docs, tests \\
+\code{1b78e8f} & Pilots: u context, pervasive cell, confounded set (partial); leave-one-out conditioning fix \\
+\code{694ee34} & Per-learner checkpoints and timestamped progress log in sweeps \\
+\code{931e0fe} & Confounded-set pilot, final write-up \\
+(this commit) & FCI-type learners restricted to $c \le 10$ in \code{core.yaml}; the two PDF reports \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section*{2. How the audit was done}
+Each branch was checked out read-only and audited against the spec, one auditor per RQ, working in parallel:
+\code{experiments/rq1}, \code{exp/rq1xrq2-lpo-correction}, \code{experiments/rq2},
+\code{experiments/paul} (also extracted to \code{experiments/rq3} on 20 Dec) and \code{experiments/marcos}.
+Key numbers were recomputed from the committed outputs. Where the reports and the code disagreed, the code was
+taken as ground truth and the claim corrected.
+
+\section*{3. Problems found in the code (fixed on the branch)}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{The N-curves did not use the same worlds.} The same seed at another N kept the graph but redrew
+    the parameters. Fix: \code{n\_eval} draws each world once at $N = 20\,000$ and scores it on nested prefixes.
+  \item \textbf{FCI was scored with \code{<->} counted as an edge}, the opposite of the spec. Fix: scoring by
+    output type, with lenient, strict and any-mark variants. FCI also marks some \emph{true} edges \code{<->} at
+    finite N.
+  \item \textbf{No learner ever received u} (RQ1--RQ3). Fix: u is now an exogenous context everywhere:
+    \begin{itemize}
+      \item linear columns in the GCM and KCI tests;
+      \item a causal-learn CI-test plug-in for the node learners;
+      \item tier 0 in JCI-FCI;
+      \item partialled out for the score-based methods.
+    \end{itemize}
+  \item \textbf{One-hot u inside the GCM random features} diluted the kernel bandwidth. Fix: u enters the
+    regressions linearly.
+  \item \textbf{The covariance correction crashed on rotated or sheared proxies.} Fix: it is skipped there.
+  \item \textbf{Grid values did not override fixed values} in the sweep expansion. Fixed, and data blocks were
+    added for one-factor-at-a-time robustness runs.
+  \item \textbf{$R^2$ was optimistic for pair-specific encoders.} Fix: new \code{span\_r2\_pair}, used by
+    $\Delta_\text{ref}$.
+  \item \textbf{The spec's leave-one-out confounded-set test conditioned on colliders} (found in pilot 4, §5).
+  \item \textbf{Sweeps could lose many hours of work on interruption.} Fix: per-learner checkpoints and a
+    progress log.
+\end{enumerate}
+
+\section*{4. Reported claims corrected}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{RQ1, ``LRpS+GES 0.90 vs 0.78'':} those are LRpS+\emph{PC} against the structured-noise method,
+    both tuning F1s. On the evaluation seeds, LRpS+GES scores 0.94 / 0.92, against 0.89 / 0.91 for the main
+    method. LRpS is the strong baseline.
+  \item \textbf{RQ1 covariance correction:}
+    \begin{itemize}
+      \item With leave-pair-out (LPO) + posterior, it works only at degree 0, where the reported F1 0.03 is an
+        artefact (there are no true edges).
+      \item At degree 2 it raises O-links from about 8 to about 55.
+      \item In-sample proxy + correction is exact for the linear oracle encoder.
+    \end{itemize}
+  \item \textbf{RQ2:}
+    \begin{itemize}
+      \item ``LPO reaches naive'' is slightly below it: 0.60--0.61 against 0.63.
+      \item The quoted $R^2$ range mixes an oracle-informed encoder with the learnable ones.
+      \item 1 model seed, not 3.
+      \item Transfer gains were paired per masked dataset instead of per source graph.
+    \end{itemize}
+  \item \textbf{RQ3:}
+    \begin{itemize}
+      \item It used its own generator: 4 children per cause, u constant in the PC data, in-sample encoder.
+      \item KCI's stability gain rests on a 40-world subset; GCM was never run.
+      \item Key extra result: at \emph{fixed} $R^2$, the coupling of X with the residual of $\zhat$ decides the
+        skeleton (F1 0.35 $\to$ 0.83). This motivates the noisy-oracle reference $\Delta_\text{ref}$.
+    \end{itemize}
+\end{itemize}
+
+\section*{5. Pilot results (d = 30, q = 3, N = 5000, 10 worlds per cell)}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{lLL}
+\toprule
+Pilot & Result & Decision \\
+\midrule
+u as context (MLP + linear, $c = 10$) &
+  $|\Delta F_1| \le 0.01$ under Fisher-z and GCM. Pairs dependent only through u are almost never linked, even
+  without u. &
+  Keep u in every learner; claim no benefit. GCM is needed in MLP worlds: oracle F1 0.91 against 0.67 with Fisher-z. \\
+\addlinespace
+Pervasive cell (linear, $c = 18$) &
+  F1: oracle 0.98, LRpS+GES 0.96, LRpS+PC 0.95, naive 0.31, PCA removal + PC 0.24. PCA recovers H with
+  $R^2 = 0.82$ but leaks: O-linked share 0.004 $\to$ 0.22. &
+  The generator is fine. LRpS is the strong baseline; PCA removal illustrates leakage. \\
+\addlinespace
+Confounded set ($c$ = 4 / 10 / 18) &
+  Oracle F1, fixed test: 0.88 / 0.96 / 0.995. Flagging every variable already scores 0.52 / 0.83 / 0.97.
+  PCA LPO: 0.61 at $c = 4$. FCI: 0.73 / 0.94 / 0.98, with its skeleton collapsing (0.74 $\to$ 0.17). &
+  Secondary diagnostic only, $c = 4$ column, next to flag-all. FCI-type learners restricted to $c \le 10$. \\
+\addlinespace
+GCM stability & Not run (320 heavy jobs). & Run on the cluster before freezing the CI-test choice. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Collider bug.} The spec's leave-one-out test conditions on the full Markov blanket. A confounded child is
+a collider ($X_j \to X_c \leftarrow H$), so 39 of the 42 oracle false positives were parents of confounded nodes.
+Conditioning on parents and undirected neighbours only (\code{confounded\_set\_loo\_mode: pa\_und}) fixes most of
+them. A rescoring script reproduces the sweep's own values exactly and recomputes every mode.
+
+\section*{6. Incidents during the session}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{GitLab outages.} The server was unreachable at the start (work began on the last fetched refs)
+    and again on 21 Dec. Every push eventually went through. A fetch after reconnecting showed one new upstream
+    commit (\code{experiments/rq3}), audited and reflected in the docs.
+  \item \textbf{FCI stall.} The confounded-set pilot spent 25 h on four $c = 18$ no-proxy worlds. Plain FCI ran
+    more than 12.5 h per world. It was stopped and resumed with checkpoints, JCI-FCI only. It was then stopped for
+    good after 5.6 h without a single JCI-FCI run finishing: 112 of 120 jobs done, no data lost.
+\end{itemize}
+
+\section*{7. Open items before the paper runs}
+\begin{enumerate}[leftmargin=*]
+  \item Run \code{pilots/gcm\_stability.yaml} on the cluster. It decides GCM against KCI as the nonlinear test.
+  \item Re-tune the LRpS hyperparameters on development seeds $\ge 1000$ of the common generator. The current
+    values were tuned with the truth on RQ1's generator.
+  \item Build the transfer benchmarks (\code{scripts/prepare\_benchmarks.py}); install \code{pygam} on the
+    cluster for CAM-UV.
+  \item Freeze \code{core.yaml} (pre-registration), then run it split by data seed.
+  \item Known limitations to state in the paper:
+    \begin{itemize}
+      \item DeCAMFounder is not implemented.
+      \item The GCM regressor is fitted in-sample, so its p-values may be anti-conservative.
+      \item The correction is exact only in special cases.
+    \end{itemize}
+\end{enumerate}
+
+\end{document}

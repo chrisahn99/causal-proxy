@@ -15,6 +15,11 @@ The branch starts at `origin/main`, merged with `exp/rq1xrq2-lpo-correction`. Ev
 package `cei_ivae.proxy`, so all four RQs now share one generator, one set of learners, one scorer and one
 aggregation.
 
+Two PDFs accompany this file:
+
+- `docs/report/common_ground_guide.pdf`: how to run experiments on this ground, for colleagues.
+- `docs/report/common_ground_session_report.pdf`: what was done during the 18–22 Dec session.
+
 Sections 1 and 2 matter most for the paper: Section 1 corrects the spec, Section 2 says what was built. The rest
 is reference.
 
@@ -415,11 +420,10 @@ Findings:
   completeness, marked as degenerate.
 - **FCI-type learners are not feasible in the pervasive cells.** `core.yaml` asks for `fci`, `jci_fci` and
   `fci_nodes` at c = 18 and N up to 20 000. Under its current skip rules, FCI-type learners run in every c = 18 world
-  with Fisher-z at every N, including N = 20 000, and with GCM at N ≤ 5000. Before freezing the core, choose one:
-  - drop `fci` and keep `jci_fci` with a `discovery.timeout`, so unfinished runs are recorded as timeouts;
-  - or restrict all FCI-type learners to c ∈ {4, 10}.
-
-  Report "did not finish in the time budget" as a result.
+  with Fisher-z at every N, including N = 20 000, and with GCM at N ≤ 5000.
+  **Decided 22 Dec:** `core.yaml` now restricts FCI, JCI-FCI and FCI-nodes to c ∈ {4, 10}, with the skip rule
+  `{learner: [fci, jci_fci, fci_nodes], hidden_children: 18}`. Report "did not finish in the time budget" as a
+  result for the pervasive cells.
 
 ### 6.4 Pilot 1: GCM stability (not run locally)
 

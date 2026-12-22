@@ -1,0 +1,221 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{fancyvrb}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\definecolor{accent}{HTML}{2a78d6}
+\setlist{itemsep=1.5pt,topsep=2pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\zhat}{\hat{z}}
+\newtcolorbox{keybox}[1]{colback=accent!5,colframe=accent!70!black,title={#1},fonttitle=\bfseries,
+  left=4pt,right=4pt,top=3pt,bottom=3pt,boxsep=2pt}
+\newtcolorbox{warnbox}[1]{colback=red!3,colframe=red!55!black,title={#1},fonttitle=\bfseries,
+  left=4pt,right=4pt,top=3pt,bottom=3pt,boxsep=2pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\fvset{fontsize=\small,frame=single,framesep=3pt,rulecolor=\color{black!25}}
+
+\title{\textbf{Running experiments on the common experimental ground}\\[3pt]
+\large User guide to branch \code{common-ground} --- CEI 2026}
+\author{}
+\date{22 December 2026}
+
+\begin{document}
+\sloppy
+\maketitle
+\vspace{-1.5em}
+
+\begin{keybox}{Who this is for}
+Anyone who wants to run, extend or analyse experiments so that the results can be compared with every other RQ
+in the paper. One generator, one set of learners, one scorer and one aggregation are shared by all RQs.
+If you use them through a YAML config, your numbers are comparable by construction.
+The reference text is \code{docs/COMMON\_GROUND.md}: \S1 explains why the protocol is what it is, \S3 lists
+every column, \S6 gives the pilot decisions.
+\end{keybox}
+
+\section{Set up}
+\begin{Verbatim}
+git clone https://gitlab-student.centralesupelec.fr/popineau/2026-ivae.git
+cd 2026-ivae && git checkout common-ground
+python3.11 -m venv .venv && source .venv/bin/activate     # or conda, see docs/INSTALL.md
+pip install -e ".[dev]"            # requires causal-learn >= 0.1.4 (custom CI tests)
+pip install pygam                  # only needed for the CAM-UV baseline
+pytest -q tests                    # 67 tests, about 10 s
+\end{Verbatim}
+Without \code{pip install -e}, prefix every command with \code{PYTHONPATH=src}.
+
+\section{The model in five ideas}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{World.} A world is one data seed of the generator, with d observed variables, q hidden
+    confounders, a context u, and a mechanism (linear or MLP). It is drawn \emph{once} at \code{n\_samples}
+    (20\,000) and scored on its first \code{n\_eval} rows. Curves over N therefore compare the same worlds.
+    \textbf{Always vary N with \code{n\_eval}, never with \code{n\_samples}.}
+  \item \textbf{Job.} A job is one world $\times$ one proxy $\times$ one model seed. It builds the proxy $\zhat$
+    once, then runs every compatible learner, CI test, $\alpha$, u-context setting and correction. Each such
+    combination is a \emph{learner run}, one row of output.
+  \item \textbf{u is an exogenous context}, given to every learner (\code{condition\_on\_u: true}).
+  \item \textbf{Target.} The target is the DAG over the observed variables, $G^*[X]$. Pairs fall in three classes:
+    \begin{itemize}
+      \item T: true edge;
+      \item C: non-adjacent pair sharing a hidden parent;
+      \item O: every other pair. Its subset O$_u$ holds the pairs dependent only through u.
+    \end{itemize}
+    Outputs are scored by their type: in a PAG, \code{<->} is \emph{no edge}.
+  \item \textbf{Unit of statistics: the world.} Average over model seeds inside a world. Compare methods paired
+    on the same world, with a world bootstrap. Never treat rows or model seeds as independent.
+\end{enumerate}
+
+\section{The configs}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{lrL}
+\toprule
+\code{configs/common\_ground/} & jobs & Purpose \\
+\midrule
+\code{core.yaml} & 21\,240 & Main grid: mechanism $\times$ $c\in\{4,10,18\}$ $\times$ $N\in\{1\text{k},5\text{k},20\text{k}\}$ $\times$ 20 seeds; all proxies and learners. \textbf{Frozen once launched.} \\
+\code{robustness.yaml} & 2\,940 & One factor at a time around $c=10$, $N=5000$: graph families, degree, u role. \\
+\code{robustness\_k.yaml} & 220 & Latent dimension $k = q-1$ and $q+2$. \\
+\code{crossfit.yaml} & 840 & Negative control: cross-fitting over rows. \\
+\code{kci\_slice.yaml} & 660 & KCI at $N=1000$. Time one job before sizing the request. \\
+\code{transfer.yaml} & -- & Masked real graphs (B01, G01). Build them first with \code{scripts/prepare\_benchmarks.py}. \\
+\code{pilots/*.yaml} & 40--320 & Decision pilots; three already run (\code{docs/common\_ground\_pilots/}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Anatomy of a config.} \code{common\_ground: true} switches on all the common columns. Keep it.
+\begin{Verbatim}
+name: my_experiment
+common_ground: true
+data:
+  grid:  {mechanism: [linear, mlp], hidden_children: [4, 10], n_eval: [1000, 5000]}
+  fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, graph: er,
+          noise_frac: 0.5, n_envs: 10, modulation: variance, u_role: A}
+  seeds: 10                       # data seeds 0..9 (= worlds)
+  # blocks: [{grid: {graph: [tiered, hub]}}, {grid: {u_role: [B, D]}}]   # one factor at a time
+proxies:
+  - {kind: none}                  # naive reference: always keep it
+  - {kind: oracle}
+  - {kind: noisy_oracle, r2: [0.5, 0.8, 0.9, 0.95, 0.99]}   # needed for Delta_ref
+  - {kind: ivae, k: q, encoder: [insample, lpo_blocks], blocks: 5}
+model_seeds: 3
+discovery:
+  learner: [pc_always, jci_fci, lrps_ges]
+  ci_test: [fisherz, gcm]
+  max_samples: null               # GCM on all rows (the default subsamples to 1000)
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, posterior]
+  max_k: 3
+  skip:                           # drop expensive / meaningless combinations
+    - {learner: [fci, jci_fci, fci_nodes], hidden_children: 18}
+    - {ci_test: gcm, n_gt: 5000}
+diagnostics: [leakage]
+\end{Verbatim}
+
+The vocabulary, in brief:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Proxies:} \code{none}, \code{oracle}, \code{noisy\_oracle}, \code{xproj} (an instrument that uses
+    H: figures only), \code{pca}, \code{fa}, \code{vae} and \code{ivae}.
+  \item \textbf{Encoders:} \code{insample}, \code{lpo\_exact}, \code{lpo\_blocks}, \code{crossfit}, \code{lno\_*}.
+  \item \textbf{Transforms:} \code{rotate}, \code{nonlinear}, \code{shear}, \code{monotone}, with strength \code{strength}.
+  \item \textbf{Learners:} \code{pc\_always}, \code{pc\_nodes}, \code{fci\_nodes}, \code{ges\_nodes}, plus the
+    no-proxy baselines \code{fci}, \code{jci\_fci}, \code{ges}, \code{lrps\_ges}, \code{lrps\_pc}, \code{camuv} and
+    \code{r2sort}. The baselines run once per world, on the \code{none} row.
+  \item \textbf{Skip-rule keys:} \code{learner}, \code{ci\_test}, \code{kind}, \code{encoder}, \code{transform},
+    \code{correction}, \code{condition\_on\_u}, \code{mechanism}, \code{hidden\_children}, \code{n\_observed},
+    \code{n\_gt}, \code{n\_le} and \code{unless}.
+\end{itemize}
+
+\section{Run}
+\begin{Verbatim}
+python scripts/proxy_sweep.py --config configs/common_ground/my.yaml --dry-run      # count jobs
+python scripts/proxy_sweep.py --config configs/common_ground/my.yaml \
+       --out results/common_ground/my --workers 8 --limit 3                       # time a few jobs
+python scripts/proxy_sweep.py --config configs/common_ground/my.yaml \
+       --out results/common_ground/my --workers 8                                 # full run
+\end{Verbatim}
+\textbf{On the cluster (Slurm),} run one array task per data seed. The script splits the sweep with
+\code{-{}-match "\_s<seed>\_"}:
+\begin{Verbatim}
+mkdir -p logs && export CEI_ENV=/gpfs/workdir/<you>/envs/ivae
+sbatch --array=0-19 scripts/common_ground/sweep_by_seed.sbatch \
+       configs/common_ground/core.yaml results/common_ground/core
+python scripts/proxy_sweep.py --out results/common_ground/core --collect     # once, at the end
+\end{Verbatim}
+
+\paragraph{Nothing finished is lost.} You can stop a run at any time and launch the same command again.
+\begin{itemize}[leftmargin=*]
+  \item \code{parts/<job>.csv} and \code{adj/<job>.npz} are written atomically, and finished jobs are skipped.
+  \item Inside a job, every finished learner run is checkpointed to \code{ckpt/<job>/} and reused on restart.
+  \item \code{progress.log} has a timestamped line for every learner run that starts, ends or is reused.
+    Read it to see where a long job is: \code{tail -f results/.../progress.log}.
+\end{itemize}
+The only unit that can be lost is one learner call in progress, for example one FCI run. Bound those with
+\code{discovery.timeout} (seconds) or skip rules.
+
+\section{Analyse}
+\begin{Verbatim}
+from cei_ivae.proxy import analysis as A, common_analysis as CA
+runs = A.load_runs("results/common_ground/core")            # one row per learner run
+w = CA.add_delta_ref(CA.add_naive_pairing(CA.world_average(runs)))
+CA.paired_summary(w, by=["mechanism", "hidden_children", "n_used"])  # dF1, world CI, won/lost
+CA.table1(w, n=5000); CA.table2(w, n=5000, children=10)
+CA.stability("results/common_ground/core", runs)            # Jaccard + flips by class T/C/O
+\end{Verbatim}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{lL}
+\toprule
+Column family & Meaning \\
+\midrule
+\code{skel\_*}, \code{skel\_strict\_*}, \code{proj\_*} & Skeleton vs $G^*[X]$: by output type; strict (\code{o-o} = no edge); any mark. Report all three for PAGs. \\
+\code{T\_recall}, \code{C\_linked\_share}, \code{O\_linked\_share}, \code{Ou\_linked\_share} & The mechanisms: missed true edges, residual confounding (M1), leakage (M2), u-only dependence. \\
+\code{ahp}, \code{ahr}, \code{cpdag\_shd} & Orientation on common adjacencies, vs CPDAG($G^*[X]$). \\
+\code{cset\_*} & Confounded set: secondary diagnostic. Read it at $c=4$, next to the flag-all score. \\
+\code{span\_r2\_pair}, \code{delta\_ref\_*} & Recovery $R^2$ (pair-aware); distance to the leak-free noisy-oracle curve. \\
+\code{world\_id}, \code{n\_used}, \code{desc\_*} & Grouping keys and world descriptors ($R^2$-sortability, \ldots). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\textbf{CI-test policy:} Fisher-z in the linear and benchmark columns, GCM in the MLP columns. It is applied at
+analysis time (\code{ci\_test\_policy}), so sweeps run both tests.
+
+\section{Extending the ground}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{A new question:} write a new config. Keep the centre cell (\code{fixed} above) and the
+    \code{none}, \code{oracle} and \code{noisy\_oracle} rows, and vary only your factor (use \code{blocks} for
+    one factor at a time). Run 2--3 seeds first and time them with \code{-{}-limit}.
+  \item \textbf{A new proxy:} add a \code{kind} to \code{KINDS} in \code{proxy/encoders.py}. Every encoder
+    (\code{insample}, \code{crossfit}, LPO, LNO) and its leave-out bookkeeping then applies to it unchanged.
+  \item \textbf{A new learner:} add it to \code{proxy/baselines.py} (no proxy) or \code{proxy/learners.py}
+    (with proxy). Return a \code{LearnerResult} with the right \code{output}: \code{cpdag}, \code{pag} (with
+    \code{marks}) or \code{camuv}. Scoring is then automatic.
+  \item \textbf{Always:} add a test in \code{tests/test\_common\_ground.py}, run \code{pytest -q tests}, and
+    commit the summary tables of your runs under \code{docs/} (\code{results/} is not tracked by git).
+\end{itemize}
+
+\begin{warnbox}{Pitfalls (each one has already cost someone time)}
+\begin{itemize}[leftmargin=*]
+  \item Varying N through \code{n\_samples} changes the world. Use \code{n\_eval}.
+  \item GCM without \code{max\_samples: null} silently uses only 1000 rows.
+  \item FCI, JCI-FCI and FCI-nodes do not finish at $c=18$, $d=30$, $N=5000$ (FCI more than 12.5 h, JCI-FCI more than 5.6 h per world). Keep the skip rule.
+  \item The confounded-set leave-one-out test: use \code{confounded\_set\_loo\_mode: pa\_und}. The default
+    \code{mb} (the spec's version) conditions on colliders.
+  \item \code{xproj} uses H. It is an instrument for figures, never a Table~1 method.
+  \item The covariance correction is skipped for transformed proxies, and it is exact only in special cases
+    (\code{COMMON\_GROUND.md} \S1.2).
+  \item LRpS hyperparameters were tuned with the truth on RQ1's generator. Re-tune them on development seeds
+    $\ge 1000$ before reporting.
+  \item Do not edit \code{core.yaml} once its runs have started. Write a new config instead: job ids do not change
+    when discovery settings change, so a resumed run would silently mix two protocols.
+\end{itemize}
+\end{warnbox}
+
+\end{document}

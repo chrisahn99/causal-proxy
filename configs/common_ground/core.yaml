@@ -44,6 +44,9 @@ discovery:
   skip:
     - {ci_test: gcm, n_gt: 5000, unless: [{kind: [none, oracle]}, {encoder: [lpo_exact, lpo_blocks]}]}
     - {learner: [fci, jci_fci, fci_nodes, pc_nodes], ci_test: gcm, n_gt: 5000}
+    # FCI-type learners only at c <= 10 (decided 22 Dec after the confounded-set pilot, docs/COMMON_GROUND.md 6.3:
+    # at c = 18, d = 30, N = 5000, FCI ran > 12.5 h and JCI-FCI > 5.6 h per world without finishing)
+    - {learner: [fci, jci_fci, fci_nodes], hidden_children: 18}
     - {learner: [ges, lrps_ges], mechanism: mlp}
     - {learner: camuv, mechanism: linear}
     - {learner: camuv, n_gt: 5000}
