@@ -24,6 +24,7 @@ dependencies:
   # conda-forge picks a CUDA build automatically on machines with an NVIDIA driver.
   - pytorch>=2.2
   - pip:
-      - causal-learn>=0.1.3.8
+      - causal-learn>=0.1.4
+      - pygam>=0.10
       # install this repository itself in editable mode
       - -e .

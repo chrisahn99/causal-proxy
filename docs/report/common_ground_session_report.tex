@@ -32,22 +32,23 @@
 The harmonization of the 18 December spec \emph{Common experimental ground: learned proxies} is implemented on
 branch \code{common-ground} (pushed). Every claim the spec took from the RQ reports was checked against the code
 of the RQ branches. Nine protocol problems were found in the code and fixed, and several reported numbers were
-corrected. Three of the four decision pilots were run.
+corrected. All four decision pilots were run.
 Outcomes:
 \begin{itemize}
   \item u is kept as context in every learner, but it brings no measurable gain.
   \item LRpS is the strong no-proxy baseline; PCA removal + PC fails, through leakage.
   \item The confounded set is only a secondary diagnostic, and the spec's leave-one-out test had a collider bug.
   \item FCI-type learners do not finish in the pervasive cells and are restricted to $c \le 10$.
+  \item GCM is the single nonlinear CI test.
 \end{itemize}
-Next step: run the GCM-stability pilot on the cluster, then freeze and launch \code{core.yaml}.
+\code{core.yaml} is frozen and checked. It has not been run: it needs at least 178 CPU-hours. Everything runs locally.
 \end{keybox}
 
 \section*{1. What was asked and what was delivered}
 \textbf{Request:} implement the harmonization, double-checking the spec against the actual RQ code, then commit
 and push a branch that serves as the basis for the paper.
 \textbf{Delivered:} branch \code{common-ground}, based on \code{origin/main} with \code{exp/rq1xrq2-lpo-correction}
-merged in. It adds 5 commits (about 6\,400 lines) and 22 new tests; all 67 tests pass.
+merged in. It adds 26 new tests; all 71 tests pass.
 \code{docs/COMMON\_GROUND.md} is the reference document. A user guide for colleagues accompanies this report
 (\code{docs/report/common\_ground\_guide.pdf}).
 
@@ -61,7 +62,8 @@ Commit & Content \\
 \code{1b78e8f} & Pilots: u context, pervasive cell, confounded set (partial); leave-one-out conditioning fix \\
 \code{694ee34} & Per-learner checkpoints and timestamped progress log in sweeps \\
 \code{931e0fe} & Confounded-set pilot, final write-up \\
-(this commit) & FCI-type learners restricted to $c \le 10$ in \code{core.yaml}; the two PDF reports \\
+\code{94eb309} & FCI-type learners restricted to $c \le 10$ in \code{core.yaml}; the two PDF reports \\
+(this commit) & GCM pilot, LRpS tuning, transfer benchmarks, frozen core, local-only guide and tools \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -148,7 +150,10 @@ Confounded set ($c$ = 4 / 10 / 18) &
   PCA LPO: 0.61 at $c = 4$. FCI: 0.73 / 0.94 / 0.98, with its skeleton collapsing (0.74 $\to$ 0.17). &
   Secondary diagnostic only, $c = 4$ column, next to flag-all. FCI-type learners restricted to $c \le 10$. \\
 \addlinespace
-GCM stability & Not run (320 heavy jobs). & Run on the cluster before freezing the CI-test choice. \\
+GCM stability ($d=10$, $N=1000$, 40 worlds) &
+  Skeleton change under shear (Jaccard), GCM / KCI: oracle 0.01 / 0.01, iVAE LPO 0.01 / 0.02, iVAE in-sample
+  0.10 / 0.04, PCA in-sample 0.10 / 0.03. Fisher-z: up to 0.54. &
+  Within the 0.1 rule everywhere: GCM is the nonlinear test. KCI stays more stable on leaky in-sample proxies. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -168,14 +173,25 @@ them. A rescoring script reproduces the sweep's own values exactly and recompute
     good after 5.6 h without a single JCI-FCI run finishing: 112 of 120 jobs done, no data lost.
 \end{itemize}
 
-\section*{7. Open items before the paper runs}
+\section*{7. Open items of the first version: outcome}
 \begin{enumerate}[leftmargin=*]
-  \item Run \code{pilots/gcm\_stability.yaml} on the cluster. It decides GCM against KCI as the nonlinear test.
-  \item Re-tune the LRpS hyperparameters on development seeds $\ge 1000$ of the common generator. The current
-    values were tuned with the truth on RQ1's generator.
-  \item Build the transfer benchmarks (\code{scripts/prepare\_benchmarks.py}); install \code{pygam} on the
-    cluster for CAM-UV.
-  \item Freeze \code{core.yaml} (pre-registration), then run it split by data seed.
+  \item \textbf{GCM pilot: done.} See \S5. KCI was too slow for a laptop, so its p-value is now computed by an
+    equivalent, faster formula, tested against causal-learn.
+  \item \textbf{LRpS tuning: done} on development seeds 1000--1009. New penalties (0.015, 0.03): F1 0.903, against
+    0.900 for RQ1's (0.02, 0.05). The gain is within noise, so earlier LRpS results stay valid.
+  \item \textbf{Transfer benchmarks and CAM-UV: done.} 188 masked datasets (54 B01, 134 G01), tried on one
+    dataset of each. \code{pygam} is now a dependency. Four G01 graphs (g23, g37, g42, g50) look transposed and should
+    be checked before quoting G01 results.
+  \item \textbf{Core: frozen and checked, not run.} Every cell and learner was tried at $N=1000$ on a development
+    world without failure. The full run at $N=1000$ alone needs at least 178 CPU-hours (22\,h on 8 workers), far
+    above the 3--4\,h limit.
+\end{enumerate}
+
+\section*{8. Remaining}
+\begin{enumerate}[leftmargin=*]
+  \item Share the core between machines by data seed (user guide, \S4), or define a smaller config.
+  \item \code{exp/rq1xrq2-lpo-correction} received two commits on 22 Dec (a structured-noise encoder). They are not
+    merged and conflict with this branch in \code{encoders.py}.
   \item Known limitations to state in the paper:
     \begin{itemize}
       \item DeCAMFounder is not implemented.

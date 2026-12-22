@@ -280,3 +280,33 @@ def test_worker_cleans_checkpoints(tmp_path):
     SW.run_sweep(cfg, tmp_path, workers=1, verbose=False)
     assert len(list((tmp_path / "parts").glob("*.csv"))) == 1
     assert not any((tmp_path / "ckpt").iterdir()) and (tmp_path / "progress.log").exists()
+
+
+@pytest.mark.parametrize("width", ["median", "empirical"])
+def test_fast_kci_matches_causal_learn(width):
+    from causallearn.utils.KCI.KCI import KCI_CInd
+    from cei_ivae.proxy.citests import kci_pvalue
+    ds = make_dataset(ProxyDataConfig(n_samples=300, n_observed=8, hidden_children=3, mechanism="mlp"), 1)
+    U = ds.U[:, 1:]
+    for i, j, cond, H in ((0, 1, [2], True), (0, 3, [], False), (2, 5, [1, 4], True), (1, 6, [3], False)):
+        W = np.column_stack([ds.X[:, cond], ds.H if H else np.zeros((300, 0))])
+        ref = KCI_CInd(approx=True, est_width=width).compute_pvalue(ds.X[:, [i]], ds.X[:, [j]],
+                                                                    np.column_stack([W, U]))[0]
+        assert abs(kci_pvalue(ds.X[:, i], ds.X[:, j], W, width, ctx=U) - ref) < 2e-3
+
+
+def test_core_config_is_frozen():
+    """core.yaml is pre-registered. To change the protocol, write a new config; do not edit this one."""
+    from pathlib import Path
+    from cei_ivae.proxy.sweep import config_digest
+    d = Path(__file__).parents[1] / "configs" / "common_ground"
+    assert config_digest(d / "core.yaml") == (d / "core.lock").read_text().split()[0]
+
+
+def test_warns_when_protocols_mix(tmp_path):
+    from cei_ivae.proxy import run_sweep
+    cfg = dict(name="mix", data=dict(fixed=dict(n_samples=300, n_observed=6, hidden_children=3), seeds=1),
+               proxies=[{"kind": "none"}], discovery=dict(alpha=[0.01]))
+    run_sweep(cfg, tmp_path, verbose=False)
+    with pytest.warns(UserWarning, match="alpha"):
+        run_sweep(dict(cfg, discovery=dict(alpha=[0.05])), tmp_path, verbose=False)

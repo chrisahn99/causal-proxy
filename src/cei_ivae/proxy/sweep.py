@@ -403,6 +403,28 @@ def _worker(args):
 # ----------------------------------------------------------------------------
 # sweep
 # ----------------------------------------------------------------------------
+def config_digest(path: str | Path) -> str:
+    """sha256 of the settings written in a config file; comments, layout and key order do not matter. Code
+    defaults are not included, so a frozen config must state every setting it relies on.
+    ``configs/common_ground/core.lock`` stores the digest of the frozen ``core.yaml``."""
+    raw = yaml.safe_load(Path(path).read_text())
+    return hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
+
+
+def _warn_if_mixed(out: Path, cfg: dict) -> None:
+    """Job ids do not depend on the discovery settings, so resuming with other settings would mix two protocols
+    in one folder. That can be intended (e.g. a new skip rule), so this warns instead of failing."""
+    old = out / "config.yaml"
+    if not old.exists() or not any((out / "parts").glob("*.csv")):
+        return
+    a = (yaml.safe_load(old.read_text()) or {}).get("discovery", {})
+    diff = sorted(k for k in set(a) | set(cfg["discovery"]) if a.get(k) != cfg["discovery"].get(k))
+    if diff:
+        import warnings
+        warnings.warn(f"{out} already holds results computed with other discovery settings ({', '.join(diff)}); "
+                      f"finished jobs are kept as they are. Use a new --out to avoid mixing protocols.", stacklevel=3)
+
+
 def run_sweep(config, out: str | Path, workers: int = 1, limit: Optional[int] = None, match: Optional[str] = None,
               dry_run: bool = False, verbose: bool = True) -> pd.DataFrame:
     """Run (or resume) a sweep; returns the job table. Results: ``collect(out)``."""
@@ -422,6 +444,7 @@ def run_sweep(config, out: str | Path, workers: int = 1, limit: Optional[int] = 
         return table
     for sub in ("parts", "adj", "errors", "ckpt"):
         (out / sub).mkdir(parents=True, exist_ok=True)
+    _warn_if_mixed(out, cfg)
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     table.to_csv(out / "jobs.csv", index=False)
     done = {p.stem for p in (out / "parts").glob("*.csv")}

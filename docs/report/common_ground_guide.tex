@@ -41,16 +41,35 @@ The reference text is \code{docs/COMMON\_GROUND.md}: \S1 explains why the protoc
 every column, \S6 gives the pilot decisions.
 \end{keybox}
 
-\section{Set up}
+\section{Set up (any laptop, no cluster needed)}
+Everything runs on your own machine. You need git, Python 3.10 to 3.14, and about 2\,GB of disk space.
+
+\paragraph{macOS or Linux}
 \begin{Verbatim}
+# Python, if missing:  macOS: brew install python@3.11     Ubuntu: sudo apt install python3.11-venv
 git clone https://gitlab-student.centralesupelec.fr/popineau/2026-ivae.git
 cd 2026-ivae && git checkout common-ground
-python3.11 -m venv .venv && source .venv/bin/activate     # or conda, see docs/INSTALL.md
-pip install -e ".[dev]"            # requires causal-learn >= 0.1.4 (custom CI tests)
-pip install pygam                  # only needed for the CAM-UV baseline
-pytest -q tests                    # 67 tests, about 10 s
+python3.11 -m venv .venv                # or any python3.10 ... python3.14
+source .venv/bin/activate               # again in every new terminal
+pip install -e ".[dev]"                 # all dependencies, causal-learn and pygam included
+pytest -q tests                         # all tests must pass, about 10 s
 \end{Verbatim}
-Without \code{pip install -e}, prefix every command with \code{PYTHONPATH=src}.
+
+\paragraph{Windows} Use WSL (Ubuntu) and the commands above. In plain PowerShell the package installs
+(\code{py -3.11 -m venv .venv}, then \code{.venv\textbackslash Scripts\textbackslash Activate.ps1}), but time
+limits (\code{discovery.timeout}, and so the core check of \S4) rely on a Unix signal and do not work.
+
+\paragraph{conda} \code{conda env create -f environment.yml \&\& conda activate cei-ivae}. Details and
+troubleshooting: \code{docs/INSTALL.md}.
+
+\paragraph{Already installed an older version?} Run \code{pip install -e ".[dev]"} again: \code{causal-learn}
+$\ge 0.1.4$ and \code{pygam} are now required.
+
+\paragraph{Real-graph benchmarks} (only for \code{transfer.yaml}). This downloads two archives, 5\,MB in all, and
+builds 188 masked datasets under \code{data/}, which git ignores:
+\begin{Verbatim}
+python scripts/prepare_benchmarks.py --ids B01 G01 --mask-k 1 2 --max-sets 3
+\end{Verbatim}
 
 \section{The model in five ideas}
 \begin{enumerate}[leftmargin=*]
@@ -79,13 +98,13 @@ Without \code{pip install -e}, prefix every command with \code{PYTHONPATH=src}.
 \toprule
 \code{configs/common\_ground/} & jobs & Purpose \\
 \midrule
-\code{core.yaml} & 21\,240 & Main grid: mechanism $\times$ $c\in\{4,10,18\}$ $\times$ $N\in\{1\text{k},5\text{k},20\text{k}\}$ $\times$ 20 seeds; all proxies and learners. \textbf{Frozen once launched.} \\
+\code{core.yaml} & 21\,240 & Main grid: mechanism $\times$ $c\in\{4,10,18\}$ $\times$ $N\in\{1\text{k},5\text{k},20\text{k}\}$ $\times$ 20 seeds; all proxies and learners. \textbf{Frozen.} \\
 \code{robustness.yaml} & 2\,940 & One factor at a time around $c=10$, $N=5000$: graph families, degree, u role. \\
 \code{robustness\_k.yaml} & 220 & Latent dimension $k = q-1$ and $q+2$. \\
 \code{crossfit.yaml} & 840 & Negative control: cross-fitting over rows. \\
-\code{kci\_slice.yaml} & 660 & KCI at $N=1000$. Time one job before sizing the request. \\
-\code{transfer.yaml} & -- & Masked real graphs (B01, G01). Build them first with \code{scripts/prepare\_benchmarks.py}. \\
-\code{pilots/*.yaml} & 40--320 & Decision pilots; three already run (\code{docs/common\_ground\_pilots/}). \\
+\code{kci\_slice.yaml} & 660 & KCI at $N=1000$. Time one job first. \\
+\code{transfer.yaml} & -- & Masked real graphs (B01, G01). Build them first (\S1). \\
+\code{pilots/*.yaml} & 40--320 & Decision pilots, all four run (\code{docs/common\_ground\_pilots/}). \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -139,17 +158,28 @@ The vocabulary, in brief:
 python scripts/proxy_sweep.py --config configs/common_ground/my.yaml --dry-run      # count jobs
 python scripts/proxy_sweep.py --config configs/common_ground/my.yaml \
        --out results/common_ground/my --workers 8 --limit 3                       # time a few jobs
-python scripts/proxy_sweep.py --config configs/common_ground/my.yaml \
-       --out results/common_ground/my --workers 8                                 # full run
+python scripts/common_ground/run_by_seed.py --config configs/common_ground/my.yaml \
+       --seeds 0-9 --workers 8                                                   # full run
 \end{Verbatim}
-\textbf{On the cluster (Slurm),} run one array task per data seed. The script splits the sweep with
-\code{-{}-match "\_s<seed>\_"}:
+\code{run\_by\_seed.py} finishes one data seed before starting the next. You can stop at any time and still have
+complete, balanced worlds to analyse. \code{-{}-max-hours 3} starts no new seed after 3 hours. By default it uses all
+CPUs but two.
+
+\paragraph{Sharing a big sweep between laptops.} Each person takes different seeds (\code{-{}-seeds 0-4},
+\code{-{}-seeds 5-9}, \ldots) on the same commit. Then copy everyone's \code{parts/} and \code{adj/} files into one
+folder; file names never clash. Finally:
 \begin{Verbatim}
-mkdir -p logs && export CEI_ENV=/gpfs/workdir/<you>/envs/ivae
-sbatch --array=0-19 scripts/common_ground/sweep_by_seed.sbatch \
-       configs/common_ground/core.yaml results/common_ground/core
-python scripts/proxy_sweep.py --out results/common_ground/core --collect     # once, at the end
+python scripts/proxy_sweep.py --out results/common_ground/core --collect
 \end{Verbatim}
+
+\paragraph{Before a big run, check it.} This runs every cell and learner of the core on one development world
+(seed 1000, never scored), caps each learner run at 60 s, and projects the cost of the full sweep:
+\begin{Verbatim}
+python scripts/common_ground/check_core.py --workers 8
+\end{Verbatim}
+Measured this way, the core needs \textbf{at least 178 CPU-hours at $N=1000$ alone} (about 22\,h on 8 workers), with
+$N=5000$ and $20\,000$ on top. Plan to share it between several machines.
+\code{run\_by\_seed.py} is for synthetic sweeps; run \code{transfer.yaml} with \code{proxy\_sweep.py}.
 
 \paragraph{Nothing finished is lost.} You can stop a run at any time and launch the same command again.
 \begin{itemize}[leftmargin=*]
@@ -160,6 +190,8 @@ python scripts/proxy_sweep.py --out results/common_ground/core --collect     # o
 \end{itemize}
 The only unit that can be lost is one learner call in progress, for example one FCI run. Bound those with
 \code{discovery.timeout} (seconds) or skip rules.
+To stop a run, press Ctrl-C in its terminal; if you kill it another way, check that no \code{python} worker is
+left running.
 
 \section{Analyse}
 \begin{Verbatim}
@@ -211,10 +243,11 @@ analysis time (\code{ci\_test\_policy}), so sweeps run both tests.
   \item \code{xproj} uses H. It is an instrument for figures, never a Table~1 method.
   \item The covariance correction is skipped for transformed proxies, and it is exact only in special cases
     (\code{COMMON\_GROUND.md} \S1.2).
-  \item LRpS hyperparameters were tuned with the truth on RQ1's generator. Re-tune them on development seeds
-    $\ge 1000$ before reporting.
-  \item Do not edit \code{core.yaml} once its runs have started. Write a new config instead: job ids do not change
-    when discovery settings change, so a resumed run would silently mix two protocols.
+  \item Development work (tuning, debugging, timing) uses data seeds $\ge 1000$. Seeds 0--19 are the scored worlds:
+    never tune on them.
+  \item \code{core.yaml} is frozen: a test compares it with \code{core.lock} and fails if a setting changes. For
+    another protocol, write a new config and use a new \code{-{}-out} folder. Resuming a folder with other
+    discovery settings mixes two protocols, and the sweep warns about it.
 \end{itemize}
 \end{warnbox}
 

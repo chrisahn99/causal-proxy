@@ -25,9 +25,9 @@ learner name       what                                                         
 =================  ==========================================================================  ========
 
 LRpS is ported from ``scripts/rq1/lrps.py`` (Xavier, RQ1); the ADMM and the pseudo-data trick for GES
-are unchanged. Its default hyper-parameters are the ones Xavier tuned on development worlds
-(``scripts/rq1/hyperparametres.json``: alpha 0.02, beta 0.05, linear, d=30); re-tune them on held-out
-development seeds of the common ground before the full sweep, never on the scored worlds.
+are unchanged. Its default penalties were tuned on development worlds of the common ground (data seeds
+1000-1009, never scored) by ``scripts/common_ground/tune_lrps.py``; RQ1's values (alpha 0.02, beta 0.05) score
+the same within noise (``docs/COMMON_GROUND.md``, Section 6.5).
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ import numpy as np
 from .learners import LearnerResult, nodes_learner
 
 BASELINES = ("fci", "jci_fci", "ges", "lrps_ges", "lrps_pc", "camuv", "r2sort", "decamfounder")
-LRPS_DEFAULTS = dict(alpha=0.02, beta=0.05)
+LRPS_DEFAULTS = dict(alpha=0.015, beta=0.03)
 
 
 def partial_out(X: np.ndarray, ctx: Optional[np.ndarray]) -> np.ndarray:

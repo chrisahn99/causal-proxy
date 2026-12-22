@@ -7,8 +7,8 @@ Pick **one** of the two routes below:
 
 Both give you the same result: an isolated environment with the `cei_ivae` package installed in editable mode, plus a Jupyter kernel called **`Python (cei-ivae)`**.
 
-> **Python version: use 3.10, 3.11 or 3.12. Python 3.11 is the one we test.**
-> Python 3.13+ is not supported yet, because some wheels (torch / causal-learn dependencies) can lag behind.
+> **Python version: 3.10 to 3.14.** Python 3.11 is the safe default. The full test suite also passes on 3.14
+> (macOS, December 2026). If a wheel is missing for a very recent version, use 3.11.
 
 ---
 
@@ -17,7 +17,7 @@ Both give you the same result: an isolated environment with the `cei_ivae` packa
 ```bash
 git clone https://gitlab-student.centralesupelec.fr/popineau/2026-ivae.git
 cd 2026-ivae
-git checkout scaffold        # current development branch
+git checkout common-ground   # shared baseline of the paper experiments
 ```
 
 All commands below are run **from the repository root**.

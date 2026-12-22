@@ -23,6 +23,8 @@ Add a method by writing a function ``(x, y, W) -> p-value`` and registering it i
 
 from __future__ import annotations
 
+import hashlib
+from collections import OrderedDict
 from typing import Callable, Dict, List, Optional, Sequence
 
 import numpy as np
@@ -76,20 +78,100 @@ def gcm_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, regressor: str = "rf
     return float(2 * (1 - norm.cdf(abs(T))))
 
 
+def _gauss_gram(A: np.ndarray, theta: Optional[float]) -> np.ndarray:
+    """Centred Gaussian Gram matrix exp(-theta/2 ||a-b||^2); ``theta=None``: causal-learn's median rule
+    (sigma = sqrt(2) x median pairwise distance)."""
+    from scipy.spatial.distance import pdist, squareform
+    sq = pdist(A, "sqeuclidean")
+    if theta is None:
+        pos = sq[sq > 0]
+        theta = 0.5 / float(np.median(np.sqrt(pos))) ** 2 if len(pos) else 1.0
+    K = squareform(np.exp(-0.5 * theta * sq))
+    np.fill_diagonal(K, 1.0)
+    m = K.mean(0)
+    return K - m[:, None] - m[None, :] + m.mean()
+
+
+class _MatrixCache:
+    """Least-recently-used cache of matrices, bounded in bytes (per process). A PC run asks for the same
+    conditioning set, and the same (variable, conditioning set), many times."""
+
+    def __init__(self, max_bytes: float = 4e8):
+        self.max_bytes, self.bytes, self.d = max_bytes, 0, OrderedDict()
+
+    def get(self, key, make):
+        if key in self.d:
+            self.d.move_to_end(key)
+            return self.d[key]
+        M = make()
+        self.d[key] = M
+        self.bytes += M.nbytes
+        while self.bytes > self.max_bytes and len(self.d) > 1:
+            self.bytes -= self.d.popitem(last=False)[1].nbytes
+        return M
+
+
+_KCI_CACHE = _MatrixCache()
+
+
+def _digest(*arrays) -> bytes:
+    h = hashlib.sha1()
+    for a in arrays:
+        h.update(np.ascontiguousarray(a).tobytes())
+        h.update(str(a.shape).encode())
+    return h.digest()
+
+
+def _zscore(A: np.ndarray) -> np.ndarray:
+    s = A.std(0, ddof=1)
+    return (A - A.mean(0)) / np.where(s > 0, s, 1.0)
+
+
 def kci_pvalue(x: np.ndarray, y: np.ndarray, W: np.ndarray, kci_width: str = "empirical",
                ctx: Optional[np.ndarray] = None, **_) -> float:
-    """KCI with Gaussian kernels and the gamma approximation. ``kci_width``: causal-learn's ``est_width``;
+    """KCI (Zhang et al. 2011) with Gaussian kernels and the gamma approximation. ``kci_width``:
     ``"empirical"`` (the package default, used by the RQ sweeps) or ``"median"`` (RQ3's KCI runs,
     ``RQ3_Ruche_2026-12-11/skeleton.py``; the common-ground KCI slice uses it). ``ctx`` is appended to the
-    conditioning set."""
-    from causallearn.utils.KCI.KCI import KCI_CInd, KCI_UInd
+    conditioning set.
+
+    Same statistic and null as causal-learn's ``KCI_CInd(approx=True)``, without its eigendecompositions.
+    The gamma parameters only need tr(M) and tr(M^2), where M is the Gram matrix of the products of the
+    eigenvectors of KxR and KyR; that matrix is the elementwise product KxR * KyR. causal-learn also drops
+    eigenvalues below 1e-5 of the largest, which moves p-values by far less than any alpha used here
+    (``test_fast_kci_matches_causal_learn``)."""
+    from scipy.linalg import cho_factor, cho_solve
+    from scipy.stats import gamma
     if ctx is not None and ctx.shape[1]:
         W = np.column_stack([W, ctx])
-    if W.shape[1] == 0:
-        p, _ = KCI_UInd(approx=True, est_width=kci_width).compute_pvalue(x[:, None], y[:, None])
-    else:
-        p, _ = KCI_CInd(approx=True, est_width=kci_width).compute_pvalue(x[:, None], y[:, None], W)
-    return float(p)
+    n = len(x)
+    if W.shape[1] == 0 or (kci_width == "median" and n > 1000) or kci_width not in ("median", "empirical"):
+        # the unconditional test is already cheap; above 1000 rows the median rule draws a random subsample
+        from causallearn.utils.KCI.KCI import KCI_CInd, KCI_UInd
+        if W.shape[1] == 0:
+            p, _ = KCI_UInd(approx=True, est_width=kci_width).compute_pvalue(x[:, None], y[:, None])
+        else:
+            p, _ = KCI_CInd(approx=True, est_width=kci_width).compute_pvalue(x[:, None], y[:, None], W)
+        return float(p)
+    Z = _zscore(W)
+    theta = None
+    if kci_width == "empirical":
+        width = 1.2 if n < 200 else 0.7 if n < 1200 else 0.4
+        theta = 1.0 / width ** 2 / Z.shape[1]
+    eps, wkey = 1e-3, _digest(W) + kci_width.encode()
+
+    def ridge():
+        c = cho_factor(_gauss_gram(Z, theta) + eps * np.eye(n), lower=True, overwrite_a=True, check_finite=False)
+        return eps * cho_solve(c, np.eye(n), overwrite_b=True, check_finite=False)
+
+    def residual_gram(A):
+        R = _KCI_CACHE.get(wkey, ridge)
+        return R @ _gauss_gram(A, theta) @ R
+    KxR = _KCI_CACHE.get((wkey, "x", _digest(x)),
+                         lambda: residual_gram(np.column_stack([_zscore(x[:, None]), 0.5 * Z])))
+    KyR = _KCI_CACHE.get((wkey, "y", _digest(y)), lambda: residual_gram(_zscore(y[:, None])))
+    M = KxR * KyR
+    mean, var = float(np.trace(M)), 2 * float(np.sum(M ** 2))
+    return float(1 - gamma.cdf(M.sum(), mean ** 2 / var, 0, var / mean))
 
 
 _NONPAR: Dict[str, Callable] = {"gcm": gcm_pvalue, "kci": kci_pvalue}

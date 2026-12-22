@@ -137,10 +137,11 @@ Each item gives the spec's claim, what the code actually does, and what this bra
 ### 1.3 Open rigor risks (not fixed; state them as limitations)
 
 - **GCM regressions:** the RFF ridge is fitted in-sample, with no sample splitting. Its p-values can be anti-conservative.
-- **LRpS hyperparameters:** α = 0.02 and β = 0.05 were tuned with the truth on dev seeds. Retune on dev seeds ≥ 1000
-  of the common generator before the final run.
+- **LRpS hyperparameters:** retuned on development seeds of the common generator (§6.5).
 - **DeCAMFounder** is not implemented: `run_baseline` raises `NotImplementedError`.
-- **CAM-UV** needs `pygam`. It is not installed in the local venv; install it on the cluster.
+- **CAM-UV** needs `pygam`, now a dependency of the package. It takes minutes per run at d = 30.
+- **G01 orientation:** the convention check warns that graphs g23, g37, g42 and g50 look more consistent with the
+  transposed graph. They are kept as published; check them before quoting G01 results.
 - **Known script bug:** `scripts/rq1x2/rq1x2_ivae.sbatch` references a config that does not exist (typo
   `rq1x2_ivaeeaire_complet.yaml`). It is left as is on this branch.
 - **Ports to consider from RQ1:** null-pair calibration and the spectral-gap diagnostic.
@@ -164,7 +165,8 @@ Each item gives the spec's claim, what the code actually does, and what this bra
 | `proxy/sweep.py` | `common_ground: true` (adds the §3 columns), baselines, skip rules, `data.blocks`, `data.benchmarks` |
 | `benchmarks/`, `scripts/prepare_benchmarks.py` | ported unchanged from `experiments/marcos` |
 | `configs/common_ground/` | the core, robustness, cross-fit, KCI, transfer and pilot configs (§4) |
-| `tests/test_common_ground.py` | 22 tests (§5) |
+| `scripts/common_ground/` | `run_by_seed.py` (local runner), `check_core.py` (check and cost projection), `tune_lrps.py` |
+| `tests/test_common_ground.py` | 26 tests (§5) |
 
 `causal-learn >= 0.1.4` is now required, for `register_ci_test`.
 
@@ -243,11 +245,12 @@ All runs use `PYTHONPATH=src python scripts/proxy_sweep.py --config <cfg> --out 
 | `robustness_k.yaml` | 220 | k = q − 1 and q + 2 |
 | `crossfit.yaml` | 840 | negative control: row cross-fitting (PCA, iVAE), N = 5000 |
 | `kci_slice.yaml` | 660 | KCI, median kernel width, N = 1000, 10 seeds |
-| `transfer.yaml` | (data-dependent) | B01 and G01 with the root masked. Run `scripts/prepare_benchmarks.py --mask-k 1 2 --max-sets 3` first |
+| `transfer.yaml` | 5 076 (188 datasets: 54 B01, 134 G01) | B01 and G01 with the root masked. Run `scripts/prepare_benchmarks.py --ids B01 G01 --mask-k 1 2 --max-sets 3` first (5 MB download) |
 | `pilots/*.yaml` | 40–320 each | the four decision pilots of the spec (§6) |
 
-**On the cluster:** split each sweep by data seed with `--match "_s<seed>_"`. Sweeps resume, so a re-run skips the
-jobs that are already done. Run the pilots first, then freeze `core.yaml`, which acts as the pre-registration.
+**Everything runs locally**; no cluster is needed (install: `docs/INSTALL.md` or the user guide). For long synthetic
+sweeps use `scripts/common_ground/run_by_seed.py --config <cfg> --seeds 0-4 --workers 8`, which finishes one data seed
+before the next. Sweeps resume, so a re-run skips finished jobs. `core.yaml` is frozen (§6.6).
 
 **Interruptions and checkpoints.** Nothing finished is lost when a run stops:
 
@@ -285,7 +288,7 @@ How the analysis works:
 
 ## 5. Tests
 
-`pytest -q tests` runs 67 tests (22 of them new) in about 9 seconds. The new tests cover:
+`pytest -q tests` runs 71 tests (26 of them new). The new tests cover:
 
 - nested N and id backward compatibility;
 - the graph families;
@@ -297,6 +300,8 @@ How the analysis works:
 - `ContextCIT` against `CITester`, and linear ctx in GCM;
 - the node learners with context;
 - all baselines;
+- the fast KCI against causal-learn;
+- the frozen core config, and the warning when a folder mixes two protocols;
 - the leave-one-out confounded set with the oracle, and its conditioning modes;
 - skip rules and data blocks;
 - checkpoint resume inside a job, and checkpoint clean-up;
@@ -425,7 +430,53 @@ Findings:
   `{learner: [fci, jci_fci, fci_nodes], hidden_children: 18}`. Report "did not finish in the time budget" as a
   result for the pervasive cells.
 
-### 6.4 Pilot 1: GCM stability (not run locally)
+### 6.4 Pilot 1: GCM stability (complete: 320 jobs, 40 worlds)
 
-`gcm_stability.yaml` (320 jobs) is the heaviest pilot. Run it on the cluster before freezing the core's CI-test
-choice.
+d = 10, c = 4, N = 1000, linear, 20 ER and 20 tiered worlds. Jaccard distance between the skeletons obtained with ẑ
+and with sheared ẑ (lower is more stable), averaged over worlds. The difference is paired by world, with a bootstrap
+95% CI.
+
+| proxy | Fisher-z | GCM | KCI | GCM − KCI |
+|-------|----------|-----|-----|-----------|
+| oracle | 0.193 | 0.008 | 0.007 | +0.001 (−0.011, +0.013) |
+| iVAE leave-pair-out | 0.060 | 0.009 | 0.021 | −0.013 (−0.026, 0.000) |
+| iVAE in-sample | 0.537 | 0.096 | 0.040 | +0.056 (+0.030, +0.081) |
+| PCA in-sample | 0.532 | 0.103 | 0.026 | +0.077 (+0.053, +0.102) |
+
+- **Decision:** GCM is within 0.1 of KCI for every proxy, so by the pilot's rule **GCM is the single nonlinear test**.
+  `kci_slice.yaml` stays as an optional check.
+- **Limit:** with in-sample (leaky) proxies GCM is still less stable than KCI, clearly so, and for PCA the CI just
+  passes 0.1. The rule holds comfortably only for the oracle and leave-pair-out proxies.
+- **Stable is not correct:** the in-sample proxies stay at F1 0.35–0.39 with all three tests.
+- **Cost:** GCM takes 2–8 s per run here, KCI 27–134 s.
+- **KCI code:** `kci_pvalue` now computes the gamma approximation from traces, without eigendecompositions, and caches
+  its matrices. It matches causal-learn (largest p-value difference 5e-4 over 27 tests at n = 1000, no decision
+  changed at α = 0.01). Without this the pilot could not run on a laptop.
+
+Table: `docs/common_ground_pilots/gcm_stability.csv`.
+
+### 6.5 LRpS penalties, tuned on development worlds
+
+`scripts/common_ground/tune_lrps.py`, data seeds 1000–1009 (never scored), linear, c ∈ {4, 10, 18} × N ∈ {1k, 5k, 20k}.
+A 5 × 5 grid and 9 finer pairs were ranked with LRpS+PC; the best four and RQ1's pair were confirmed with LRpS+GES.
+
+| (α, β) | mean F1 (LRpS+GES) | worst cell |
+|--------|--------------------|------------|
+| **(0.015, 0.03)** | **0.903** | **0.815** |
+| (0.0075, 0.01) | 0.902 | 0.798 |
+| (0.02, 0.05), RQ1 | 0.900 | 0.788 |
+| (0.01, 0.02) | 0.897 | 0.767 |
+
+The core now uses (0.015, 0.03). The gain over RQ1's pair is within noise (+0.003 ± 0.003), so earlier LRpS results
+stay valid. Table: `docs/common_ground_pilots/tune_lrps.csv`.
+
+### 6.6 Core: frozen, checked, not run
+
+- **Frozen:** `core.lock` holds the digest of `core.yaml`, and a test fails if a setting changes.
+- **Checked:** `check_core.py` ran every cell at N = 1000 on development seed 1000, each learner run capped at 60 s:
+  150 jobs, no failures, every learner called. CAM-UV hit the cap in all 6 runs, so it was checked separately (135 s
+  at d = 30, N = 1000).
+- **Not run:** N = 1000 alone needs at least **178 CPU-hours** (about 22 h on 8 workers). This is a lower bound:
+  capped runs count 60 s. N = 5000 and 20 000 come on top and are not projected.
+- **Open choice:** the frozen core has no time limit per learner run. The most expensive learners in the check were
+  FCI-nodes and PC-nodes with GCM (about half of their runs hit the cap).

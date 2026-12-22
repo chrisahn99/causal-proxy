@@ -4,9 +4,10 @@
 # Every learner receives u as an exogenous context (condition_on_u: true). Fisher-z everywhere; GCM at N <= 5000,
 # and at N = 20000 only for none / oracle / leave-pair-out rows (skip rules). CI-test policy of Table 1 is applied at
 # analysis time (common_analysis.ci_test_policy): Fisher-z in linear columns, GCM in MLP columns.
-# This is a cluster job (order of magnitude: several hundred CPU-hours). Split it by data seed:
-#   python scripts/proxy_sweep.py --config configs/common_ground/core.yaml --match "_s3_" --workers 8
-# Run the four pilots of configs/common_ground/pilots/ first, then freeze this file (pre-registration).
+# FROZEN on 22 Dec 2026 (pre-registration), after the four pilots and the LRpS tuning. core.lock holds the digest of
+# these settings and a test checks it. For another protocol, write a new config; do not edit this one.
+# Cost: at least 178 CPU-hours for N = 1000 alone (scripts/common_ground/check_core.py). Run it seed by seed:
+#   python scripts/common_ground/run_by_seed.py --config configs/common_ground/core.yaml --seeds 0-4 --workers 8
 name: cg_core
 common_ground: true
 data:
@@ -39,8 +40,10 @@ discovery:
   condition_on_u: [true]
   correction: [none, naive, posterior]
   max_k: 3
-  lrps_alpha: 0.02             # Xavier's tuned values (scripts/rq1/hyperparametres.json); re-tune on dev seeds >= 1000
-  lrps_beta: 0.05
+  lrps_alpha: 0.015            # tuned on development seeds 1000-1009 (scripts/common_ground/tune_lrps.py)
+  lrps_beta: 0.03
+  use_tiers: true
+  timeout: null                # no cap: a capped run would depend on the machine
   skip:
     - {ci_test: gcm, n_gt: 5000, unless: [{kind: [none, oracle]}, {encoder: [lpo_exact, lpo_blocks]}]}
     - {learner: [fci, jci_fci, fci_nodes, pc_nodes], ci_test: gcm, n_gt: 5000}

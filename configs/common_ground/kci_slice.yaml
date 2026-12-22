@@ -1,7 +1,7 @@
 # KCI slice (Section 6.3): 10 seeds per cell, N = 1000 (the first 1000 rows of the core worlds, seeds 0-9),
 # none / oracle / iVAE-LPO, native and shear. Confirms the RQ3 stability result (KCI vs Fisher-z vs GCM) in the
 # common-ground regime. KCI kernel widths: median heuristic, as in RQ3's runs (RQ3_Ruche_2026-12-11/skeleton.py).
-# Time one job before sizing the cluster request: this is the most uncertain cost of the plan.
+# KCI is the most expensive test: time a few jobs first (proxy_sweep.py --limit 3).
 name: cg_kci_slice
 common_ground: true
 data:
