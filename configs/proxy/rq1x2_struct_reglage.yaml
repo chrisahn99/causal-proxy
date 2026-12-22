@@ -1,0 +1,29 @@
+# RQ1 x RQ2 : encodeur a bruit structure + correction, protocole reglage.
+# Reglage (graines 0-4) : choix des parametres de parcimonie. Evaluation (graines 1000-1019) : jamais vues
+# pendant le reglage. Regle fixee avant de voir l'evaluation (scripts/rq1x2/analyse_struct.py) : pour
+# chaque famille (glasso_em, lrps), garder le reglage qui maximise, sur les graines de reglage, la moyenne
+# de la F1 au degre 2 et de (1 - paires confondues reliees) au degre 0, toutes cellules confondues.
+name: rq1x2_struct_reglage
+data:
+  grid:
+    hidden_children: [4, 10, 18]
+    n_samples: [1000, 5000]
+    expected_degree: [0.0, 2.0]
+  fixed: {n_observed: 30, n_hidden: 3, mechanism: linear, modulation: variance, u_role: A, noise_frac: 0.5}
+  seeds: [0, 1, 2, 3, 4]
+proxies:
+  - {kind: none}
+  - {kind: oracle}
+  - {kind: fa, k: q}
+  - {kind: struct, k: q, noise: oracle}
+  - {kind: struct, k: q, noise: glasso_em, alpha: [0.01, 0.02, 0.05]}
+  - {kind: struct, k: q, noise: lrps, alpha: [0.005, 0.01, 0.02], beta: [0.05, 0.1]}
+model_seeds: 1
+discovery:
+  learner: [pc_always]
+  ci_test: [fisherz]
+  alpha: [0.01]
+  condition_on_u: [true]
+  correction: [none, posterior]
+  max_k: 3
+diagnostics: []
