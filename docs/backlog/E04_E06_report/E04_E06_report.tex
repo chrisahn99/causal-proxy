@@ -1,0 +1,223 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\tikzset{var/.style={draw,rounded corners=3pt,minimum height=7mm,inner xsep=6pt,fill=white},
+  hid/.style={var,dashed,fill=black!6},ar/.style={-{Stealth},thick},bad/.style={ora,very thick}}
+
+\title{\textbf{Does the theory predict the right errors, and do the repairs work?}\\[4pt]\large Tasks E06, E04a and E04b, in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{23 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The setting.} A hidden cause fools the computer into drawing links that do not exist. The usual fix is to guess the hidden cause and cancel its influence. Our theory says that the fix misses by a precise amount, in a direction that depends on what the guesser was allowed to see. It also says that each kind of guess needs its own repair.
+
+\textbf{E06: is the predicted error the right one? Yes, almost to the fourth decimal.} We checked two new cases, hidden causes that push 6 and 18 variables. Theory and simulation agree everywhere.
+
+\textbf{E06 also brought a surprise.} The repairs remove the error, but they leave a badly set alarm. With 6 variables, one repaired test raises a false alarm 4.2\% of the time instead of 1\%. The other raises almost none (0.3\%). This fades as the hidden cause pushes more variables. It does not fade with more data.
+
+\textbf{E04: does each repair help one kind of guess and hurt the other? Half yes.}
+\begin{itemize}
+\item \emph{Helps the right one}: yes, in all 9 settings. With a perfect guesser, false links fall from as many as 143 per graph to less than 1. Learned guessers improve too (with two unclear cases), but keep many false links.
+\item \emph{Hurts the wrong one}: true when we look at \emph{single tests}, but not for every \emph{graph}. Used on the wrong guess, a repair can hurt, do nothing, or even help. It depends mostly on how many variables the hidden cause pushes.
+\end{itemize}
+
+\textbf{Can we recommend a repair for real use? No.} An existing method, LRpS + GES, had the better average score in all 9 settings. One combination passed our bar once, in one half of the data. It failed in the other half and in both halves together.
+
+\textbf{For the paper.} The theory comes out stronger. One sentence must become more careful: ``the wrong repair makes the graph worse'' is not true in general.
+\end{plain}
+
+\section{Reminder: the few notions needed}
+The report of 22 December explains these at length. Here is the short version, with the same example.
+
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+
+\begin{itemize}
+\item \textbf{Hidden cause} $H$: the sun. It is not in the data. \textbf{$c$} is the number of recorded variables it pushes (ice cream, sunburns, sunglasses, \dots).
+\item \textbf{Proxy} $Z$: a guess of the sun, computed from the recorded columns by a program called the \textbf{encoder}. A \textbf{perfect encoder} makes the best possible guess, because we give it the true recipe of the simulation. Real encoders (PCA, factor analysis, the neural network iVAE) must learn from data.
+\item \textbf{Paying the bill}: the sun makes ice cream and sunburns move together by some amount, the \emph{bill}. Accounting for the proxy pays it. Pay exactly the right amount, and nothing is left: no link. Pay too little \emph{or} too much, and a false link appears.
+\item \textbf{Sees all} or \textbf{tested pair hidden}: whether the encoder may look at the two variables being tested.
+\item \textbf{Test}: the question ``is anything left between these two?''. The graph-drawing algorithm (PC) asks many of them.
+\item \textbf{Score of a graph}: \textbf{F1}, from 0 to 1. It drops when we miss true links and when we draw false ones.
+\item \textbf{World}: one simulated data set of which we know the truth. $N$ is its number of rows.
+\end{itemize}
+
+%=====================================================================
+\section{E06: is the predicted error the right one?}
+\subsection{The prediction}
+Take the simplest world: one hidden cause pushes $c$ variables equally hard, and nothing else happens. No pair has a real link, so every leftover should be 0. The theory says that even a \emph{perfect} encoder misses:
+\[\text{sees all: } -\frac{1}{c-1}\ \text{(pays too much)}\qquad\qquad \text{tested pair hidden: } +\frac1c\ \text{(pays too little)}\]
+
+\begin{maths}[Check it by hand with $c=6$]
+Each variable is the sun plus its own private luck, both of variance 1. The bill between two variables is 1. The best guess from $k$ variables is their sum divided by $k+1$.
+
+\textbf{Sees all} ($k=6$). The guess goes with ice cream by 1 and has variance $\frac67$. Paid: $\frac{1\times1}{6/7}=1.17$. Left: $-0.17$. Each variable started with variance 2 and keeps $2-1.17=0.83$. As a correlation: $-0.17/0.83=\mathbf{-0.20}=-\frac15$.
+
+\textbf{Pair hidden} ($k=4$). The guess goes with ice cream by $\frac45$ and has variance $\frac45$. Paid: $\frac{4/5\times4/5}{4/5}=0.80$. Left: $+0.20$. Each variable keeps $2-0.80=1.20$. As a correlation: $0.20/1.20=\mathbf{+0.167}=+\frac16$.
+\end{maths}
+
+\subsection{What we ran, and what we found}
+We already had $c=10$ from 22 December. E06 adds $c=6$ and $c=18$, plus some worlds with real links between the variables. That is 36 computing jobs, each with 200 fresh data sets on which everything was refitted. None failed. Before the run, I wrote down that ``agrees'' means within 0.005.
+
+\begin{figure}[H]\centering\includegraphics[width=.74\linewidth]{figures/e06_bias.pdf}
+\caption{Lines: theory. Points: simulation, 5,000 rows. The $c=10$ points are those of 22 December.}\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}llrrr@{}}\toprule
+ & & Theory & Perfect encoder & PCA\\\midrule
+$c=6$ & sees all & $-0.2000$ & $-0.2000$ & $-0.2000$\\
+ & tested pair hidden & $+0.1667$ & $+0.1667$ & $+0.1667$\\
+$c=18$ & sees all & $-0.0588$ & $-0.0588$ & $-0.0588$\\
+ & tested pair hidden & $+0.0556$ & $+0.0556$ & $+0.0556$\\\bottomrule
+\end{tabular}
+
+{\small 5,000 rows. With 1,000 rows the largest gap to the theory is 0.0002.}
+\end{center}
+
+\textbf{The test itself is fine.} Without any repair, its answers spread exactly as they should around the point it aims at. It is a good archer aiming at the wrong target.
+
+\begin{example}[Why more data makes this worse]
+At $c=18$ the leftover is about 0.06. With 1,000 rows, a test only notices leftovers above roughly 0.08, so the mistake often goes unseen: 24\% false alarms when the encoder sees all. With 5,000 rows it notices anything above roughly 0.036: 94\% false alarms. The mistake did not grow. The test got sharper eyes.
+\end{example}
+
+\subsection{The surprise: repaired tests have a badly set alarm}
+There are two repairs, one for each kind of guess:
+\begin{itemize}
+\item \textbf{Adding the missing spread}, made for ``sees all''. A best guess is always too calm: it moves less than the real sun. This repair puts the missing movement back. (Technical name: posterior variance.)
+\item \textbf{The calibrated rule}, made for ``tested pair hidden''. It turns up the volume of the guess until it pays the full bill.
+\end{itemize}
+Both remove the error: the leftover becomes 0 to within 0.002. But a good test must do a second thing. When there is no link, it should still raise a false alarm only as often as we asked, here 1\% of the time.
+
+\begin{figure}[H]\centering\includegraphics[width=.74\linewidth]{figures/e06_false_alarms.pdf}
+\caption{How often a repaired test cries wolf when there is no link (perfect encoder, no real links, 5,000 rows). It should be 1\%.}\end{figure}
+
+\begin{example}[What this means for 1,000 innocent pairs]
+We accept about 10 false alarms. With $c=6$, the calibrated rule gives 42 and the other repair 3. With $c=18$ they give 15 and 7. Too many false alarms means false links. Too few sounds good, but it means that the test is too shy and may miss weak true links.
+\end{example}
+
+\textbf{Why does it happen?} The repair changes the amount paid, but the test still judges its own uncertainty as if the repaired numbers had been measured directly. It uses a ruler of the wrong length. A back-of-envelope calculation says the ruler is off by a factor of about $1-\frac1c$ for one repair and $\frac{c}{c-1}$ for the other. This fits well at $c=10$ and 18, and is a little too optimistic for the calibrated rule at $c=6$ (1.20 predicted, 1.26 to 1.30 measured). I did this calculation \emph{after} seeing the numbers. It is an explanation to check, not a proven result.
+
+\subsection{When the variables also influence each other}
+In worlds with real links ($c=4$ and 18), a perfect encoder that sees all, plus the missing spread, still works: false alarms at 0.6\% and 0.5\%. The calibrated rule does not: 25\% and 41\%. This is not the ruler problem. It is the ``friend who talks'' of the previous report: ice cream is hidden from the encoder, but the litter it causes is not. The guess is contaminated, and turning up the volume turns up the contamination too.
+
+%=====================================================================
+\section{E04: do the repairs work, and for whom?}
+\subsection{Why we ran it}
+On 22 December each repair seemed to fix one kind of guess and break the other. But we had tested one setting only: $c=10$ and 5,000 rows. E04 covers nine: $c=4$, 10 and 18, each with 1,000, 5,000 and 20,000 rows. The worlds have 30 variables, 3 hidden causes and about 30 real links.
+
+The work was cut in two halves with different random worlds: \textbf{E04a} (6 worlds per setting) and \textbf{E04b} (6 others). Each half had 54 jobs. None failed. I read each half on its own first, with rules written before either started. The figures below pool the two, so 12 worlds per setting.
+
+\subsection{With a perfect encoder}
+\begin{figure}[H]\centering\includegraphics[width=.95\linewidth]{figures/e04_exact.pdf}
+\caption{False links per graph with a perfect encoder. Shaded: 95\% intervals over 12 worlds. Top: the encoder sees all. Bottom: the tested pair is hidden. The calibrated rule is made for the bottom row only.}\label{fig:exact}\end{figure}
+
+\textbf{Top row: the right repair works everywhere.} Without repair, false links climb with $c$ and with the number of rows, up to 143 per graph. With the missing spread added, fewer than 1 is left in all nine settings. That is as good as knowing the true sun.
+
+\textbf{Bottom row: there is no such simple story.}
+\begin{itemize}
+\item \textbf{Missing spread on the wrong guess} (orange). It hurts at $c=18$ with 1,000 or 5,000 rows (about 32 more false links). It hurts less at $c=10$, and not at all there with 20,000 rows. At $c=4$ with 20,000 rows it \emph{helps} (7 fewer), in 12 worlds out of 12.
+\item \textbf{Calibrated rule} (green). It is made for this guess, but only when variables do not influence each other. Here they do, and it does great damage at $c=4$ and 10 (29 to 81 more false links). At $c=18$ it makes no clear difference.
+\end{itemize}
+
+\begin{plain}[How can the wrong repair help?]
+There are two kinds of innocent pairs. Some share a hidden cause (ice cream and sunburns): there we were paying \emph{too little}. Others share nothing, but the talkative friends contaminated the guess: there we pay for something that was never owed.
+
+Adding the missing spread makes \emph{every} payment smaller. That is bad for the first kind and good for the second. At $c=18$ most innocent pairs are of the first kind, so the graph gets worse. At $c=4$ few are, and with many rows the test notices every small wrong payment, so the graph gets better.
+
+In numbers, at $c=4$ with 20,000 rows: 2 more false links of the first kind, 9 fewer of the second.
+\end{plain}
+
+\subsection{Single tests against whole graphs}
+My rules, written before the run, separate the two levels. Each cell says in how many of the 9 settings the rule holds. A setting counts only if the effect is clearly not zero \emph{and} at least 5 of the 6 worlds agree.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}Lcccc@{}}\toprule
+ & \multicolumn{2}{c}{Perfect encoder} & \multicolumn{2}{c}{Learned encoders (FA / iVAE / PCA)}\\
+Rule & E04a & E04b & E04a & E04b\\\midrule
+\textbf{P1.} Missing spread, right guess: fewer false links & 9 & 9 & 8 / 9 / 9 & 8 / 9 / 9\\
+\textbf{P2.} Missing spread, wrong guess: \emph{tests} on pairs that share a cause move further from 0 & 9 & 9 & 6 / 6 / 6 & 7 / 7 / 9\\
+\quad The same repair: \emph{graphs} get more false links & \textbf{3} & \textbf{4} & 4 / 2 / 4 & 5 / 4 / 6\\
+\textbf{P3.} Calibrated rule: more false links among pairs that share \emph{no} cause & 9 & 9 & 9 / 9 / 9 & 9 / 9 / 9\\\bottomrule
+\end{tabularx}\end{center}
+
+FA is factor analysis. The third line is the one to remember: the theory speaks about tests, and it is right about tests. A graph is the result of many tests, on both kinds of pairs, and there the effects can cancel. The two halves tell the same story. The learned encoders miss P2 only at $c=4$, where the change is tiny. P1 fails twice, both times for FA with 20,000 rows.
+
+\subsection{The calibrated rule: a trade, not a pure loss}
+\begin{figure}[H]\centering\includegraphics[width=.95\linewidth]{figures/e04_trade.pdf}
+\caption{What the calibrated rule changes, with 5,000 rows and the tested pair hidden (12 worlds). Above zero: false links added. Below zero: false links removed.}\end{figure}
+
+The rule always adds false links among pairs that share nothing. But it also removes some among pairs that share a hidden cause. With $c=18$ and a learned encoder, it removes more than it adds: 24 fewer in total for PCA and 28 fewer for iVAE. F1 rises a little (by 0.05 to 0.06). The average goes this way in both halves, but in E04b the intervals for iVAE include zero.
+
+This does not make it a good method. After the ``gain'', F1 is still only about 0.38, against 0.95 for LRpS + GES.
+
+\subsection{Can we recommend anything for real use?}
+A perfect encoder needs the true recipe of the world, so nobody can use it. What about learned ones?
+
+\begin{figure}[H]\centering\includegraphics[width=.95\linewidth]{figures/e04_learned.pdf}
+\caption{iVAE with its matching repair, against using no proxy at all and against LRpS + GES, an existing method that does not guess the hidden cause. Shaded: 95\% intervals over 12 worlds.}\end{figure}
+
+\begin{itemize}
+\item \textbf{Hidden causes that push few variables} ($c=4$): better not to use a proxy at all. The repaired iVAE scores 0.49 to 0.74, no proxy about 0.80.
+\item \textbf{Hidden causes that push many variables} ($c=18$): the repaired iVAE clearly beats no proxy, most of all with little data (0.79 against 0.37 with 1,000 rows).
+\item \textbf{More data makes the learned proxies worse}, for the reason seen above: sharper eyes notice every small wrong payment.
+\item \textbf{LRpS + GES has the best average score in all nine settings.}
+\end{itemize}
+
+\begin{careful}[One lucky pass that we must not use]
+In E04b, iVAE with the missing spread passed our bar for recommending a repair, at $c=18$ and 1,000 rows: F1 0.80 against 0.85 for LRpS + GES, a gap that could be chance with 6 worlds. We tried 21 learned combinations in each of 9 settings, in both halves. One pass among so many is not a discovery. The same combination failed in E04a (0.77 against 0.89), and it fails when the 12 worlds are put together (0.79 against 0.87). The official table still says ``True'' in that cell, so do not quote it alone.
+\end{careful}
+
+%=====================================================================
+\section{What to do with this}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+The errors $-1/(c-1)$ and $+1/c$ are confirmed at $c=6$, 10 and 18. & They hold when the hidden cause pushes some variables harder than others. (Not tested.)\\
+The matching repair removes the error. & The repaired test is a properly set test. (Not at $c=6$ or 10.)\\
+With a perfect encoder that sees all, adding the missing spread is as good as knowing the hidden cause, in all 9 settings. & The same repair is enough for learned encoders.\\
+On the other kind of guess, the same repair moves the tests of confounded pairs the wrong way, in all 9 settings. & It always makes the graph worse. (At $c=4$ with many rows it helps.)\\
+The calibrated rule always adds false links among pairs that share no cause. & It always makes the graph worse. (Not at $c=18$.)\\
+Learned proxies can beat no proxy when $c$ is large. & A repair is ready to be recommended.\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{My recommendation for the paper.}
+\begin{enumerate}
+\item Figure 2 can now be completed with the points at $c=6$ and 18.
+\item In Section 7.4 and Figure 3, show \emph{both} kinds of false links and several values of $c$. A figure at $c=10$ only would hide that the result turns around.
+\item Write the ``one repair cannot serve both guesses'' claim at the level of tests, where it holds everywhere.
+\item Add one sentence saying that the repairs fix the target but not the false-alarm rate.
+\end{enumerate}
+
+\section{How far to trust these numbers}
+\begin{itemize}
+\item \textbf{Same code, same settings.} The three tasks used the commands and settings of the backlog, unmodified. I ran commit \code{f2c4cf2}, whose code is identical to the common version \code{9ae4df0}.
+\item \textbf{Repeatable.} I reran 10 of the 144 jobs from zero, training the networks again. All tables came out identical. The 97 automatic checks of the project pass.
+\item \textbf{The simple worlds of E06 are nearly clones.} The hidden cause pushes all variables equally hard in each of them. Only the signs and the random draws differ. So the very tight agreement says nothing about unequal pushes.
+\item \textbf{Few worlds in E04}: 6 per setting in each half, 12 together. The three data sizes reuse the same worlds.
+\item \textbf{Narrow setting.} All relations are straight lines. In E04 there are 30 variables, and each network was trained once per world.
+\item \textbf{Before and after.} Fixed before the data: all the rules used here (P1 to P3, the 0.005 margin, the bar for recommending a repair). Done after seeing the results: the ``ruler'' calculation, the explanation of why the wrong repair can help, and the look at the total effect of the calibrated rule.
+\end{itemize}
+
+\textbf{Where everything is} (repository \code{2026-ivae}, branch \code{experiments/bundle\_B}): notes, tables and rules are in \code{docs/backlog/E06/}, \code{E04a/} and \code{E04b/}. This report, its charts and the pooled tables are in \code{docs/backlog/E04\_E06\_report/}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}
