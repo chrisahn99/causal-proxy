@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\tikzset{var/.style={draw,rounded corners=3pt,minimum height=7mm,inner xsep=6pt,fill=white},
+  hid/.style={var,dashed,fill=black!6},ar/.style={-{Stealth},thick},bad/.style={ora,very thick}}
+
+\title{\textbf{Two checks of our main result, in plain words}\\[4pt]\large Tasks E01 (does it repeat?) and E17 (does it happen without our help?)}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{23 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The claim we are checking.} Two guesses of a hidden cause can be equally accurate and still lead to different causal graphs, because accuracy does not see \emph{which way} the error of the guess points.
+
+\textbf{E01: does the result of 22 December repeat? Yes.} We redid the experiment on 20 simulated worlds that nobody had seen. Turning the error around, with every accuracy score unchanged, improved the graph in 20 worlds out of 20, for all six proxies. The average gains (0.17 to 0.22) are close to those of 22 December (0.15 to 0.21). The criterion that failed on 22 December (``the first test that flips tells us which link will be wrong'') failed again, more clearly.
+
+\textbf{E17: does it also happen with proxies we did not touch? Not in the way we hoped.} We looked for trained encoders that happen to have equal scores. There are many, and their graphs do differ, but only by about one link in nine, and the quality of the graphs is almost the same. The reason: encoders that match this closely are nearly copies of each other. Their errors point the \emph{same} way. So E17 never produced the situation our claim is about.
+
+\textbf{What this means for the paper.} The main result is solid in this setting. But we cannot use E17 to answer a reviewer who says ``your mirror is artificial''. We should say openly that the mirror is a laboratory instrument.
+
+\textbf{One unexpected lead.} When we match encoders on their \emph{average} scores, as a paper would print them, we do find untouched encoders with equal scores and very different graphs (F1 of 0.18 against 0.41 in one world). This was found after looking at the results, in 7 worlds only. It needs its own test before we claim it.
+\end{plain}
+
+\section{Reminder: the few notions needed}
+The report of 22 December explains these at length. Here is the short version, with the same example.
+
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+
+\begin{itemize}
+\item \textbf{Hidden cause} $H$: the sun. It is not in the data.
+\item \textbf{Proxy} $Z$: a guess of the sun, computed from the recorded columns. The program that computes it is the \textbf{encoder}. We use PCA, factor analysis, and two neural networks, VAE and iVAE.
+\item \textbf{Paying the bill}: the sun makes ice cream and sunburns move together by some amount, the \emph{bill}. ``Accounting for the proxy'' pays the bill. If the right amount is paid, nothing is left and no link is drawn. Pay too little \emph{or} too much, and a false link appears.
+\item \textbf{Test}: the question ``is anything left to pay between these two variables?''. The graph-drawing algorithm (PC) asks many of them.
+\item \textbf{Two scores of a proxy}: \textbf{recovery} $R^2$ (how well it follows the true sun, 1 is perfect) and \textbf{leakage} (how strongly its error is tied to the tested variables, 0 is clean). Leakage is a squared number, so it has no sign.
+\item \textbf{Score of a graph}: \textbf{F1}, from 0 to 1. It drops when we miss true links and when we draw false ones.
+\item \textbf{Sees all} or \textbf{tested pair hidden}: whether the encoder was allowed to look at the two variables being tested.
+\item \textbf{World}: one simulated data set of which we know the truth. $c$ is the number of variables that each hidden cause influences. $N$ is the number of rows.
+\end{itemize}
+
+\begin{maths}[The mirror, in one line]
+Any proxy is signal plus error: $Z=H+R$. Its \textbf{mirror image} is $Z'=H-R$. The error has the same size, so recovery is the same. Leakage squares the tie, and $(-3)^2=3^2$, so leakage is the same too. Only the \emph{direction} of the error has changed. If the graph changes, the direction is what changed it.
+\end{maths}
+
+%=====================================================================
+\section{E01: does the result repeat?}
+\subsection{Why we ran it}
+On 22 December we found the effect, wrote the paper's story around it, and planned more experiments. If the effect had been a lucky draw, everything after it would be wasted. The cure is simple: draw new worlds and run exactly the same code again, changing nothing.
+
+\textbf{What we ran.} 20 new worlds (random seeds 2200 to 2219), each with 30 recorded variables and 3 hidden causes that each influence $c=10$ variables. Two data sizes per world: 1,000 and 5,000 rows. Six proxies: PCA, VAE and iVAE, each in the ``sees all'' and the ``tested pair hidden'' version. That makes 40 computing jobs. None failed.
+
+\subsection{What we found}
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/e01_levels.pdf}
+\caption{Same recovery, same leakage, different graphs. Averages over the 20 new worlds; thin lines are 95\% intervals. The dashed line is what we get with no proxy at all.}\end{figure}
+
+\begin{example}[Reading one line of the figure]
+Take the iVAE that sees all variables. As trained, it gives an F1 of 0.34. That is \emph{worse} than using no proxy (0.51). Mirror its error and it gives 0.53. No score of the proxy has moved, not even in the 13th decimal place. For comparison, knowing the true hidden cause gives 0.98.
+\end{example}
+
+The average could hide worlds where the effect goes the other way. It does not:
+
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/e01_worlds.pdf}
+\caption{Every blue dot is one of the 20 new worlds. All of them are to the right of zero, for all six proxies. Grey: the worlds of 22 December with the same $c=10$.}\end{figure}
+
+On 22 December, one world of the twelve went the wrong way for the proxies that see all. In E01 none does.
+
+\subsection{The rules, one by one}
+The rules were written on 22 December, before any of these data existed. We compare with the 22 December worlds that have the same $c=10$, because the published table of 22 December mixes $c=4$, 10 and 18.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLlll@{}}\toprule
+Rule & Question in plain words & 22 Dec & E01 & Met?\\\midrule
+\textbf{D0} & Does the mirror keep every score the same? & yes & yes & \textcolor{aqu!60!black}{\textbf{yes}}\\
+\textbf{D1} & Do more than 5\% of a fixed list of tests change their answer? & & & \\
+ & \quad proxy sees all & 25--29\% & 27--30\% & \textcolor{aqu!60!black}{\textbf{yes}}\\
+ & \quad tested pair hidden & 14--18\% & 16--21\% & \textcolor{aqu!60!black}{\textbf{yes}}\\
+\textbf{D2a} & Does the first test that flips tell us which link will differ? (bar: 1.5 times the average) & & & \\
+ & \quad proxy sees all & 0.94--1.04 & 0.77--0.82 & \textcolor{ora!90!black}{\textbf{no}}\\
+ & \quad tested pair hidden & 0.66--0.82 & 0.52--0.68 & \textcolor{ora!90!black}{\textbf{no}}\\
+\textbf{D2b} & Does the signed part help to say which false links appear? (bar: more than 0) & & & \\
+ & \quad proxy sees all & +0.23 to +0.26 & +0.23 to +0.27 & \textcolor{aqu!60!black}{\textbf{yes}}\\
+ & \quad tested pair hidden & +0.02 to +0.03 & +0.02 to +0.04 & \textcolor{aqu!60!black}{\textbf{yes}}\\\bottomrule
+\end{tabularx}\end{center}
+
+For D2b, the number is a gain in ranking quality (0.5 is chance, 1 is perfect). A gain of 0.23 is large. A gain of 0.02 is real but small.
+
+\begin{maths}[The failed rule D2a, with its numbers]
+Take the iVAE that sees all. Among \emph{all} pairs of variables, 18.2\% end up with a different link after mirroring. Among the pairs whose \emph{first} test flipped, 14.2\% do. The ratio is $14.2/18.2=0.78$. We had asked for at least 1.5. So a flipped first test does not announce a changed link. If anything, it goes with slightly \emph{fewer} changes.
+
+\textbf{Why this is not absurd.} One ``no'' among many tests is enough to erase a link. If the first reader of a job application changes their mind, another reader may still say no.
+\end{maths}
+
+\subsection{Two of our earlier sentences need a correction}
+\begin{careful}[Correction 1: there is no lenient way out for D2a]
+On 22 December we noted that a more lenient way of counting would let the ``sees all'' proxies pass. On the new worlds they fail even then: the lenient ratios are 1.53 to 1.63, but the lower ends of their uncertainty ranges are 1.40 to 1.49, below 1.5. The paper should simply say that D2a failed, twice.
+\end{careful}
+
+\begin{careful}[Correction 2: does mirroring make the individual tests better or worse?]
+We wrote that the mirrored proxy does \emph{not} answer the fixed list of tests better. That was an average over $c=4$, 10 and 18, and the average hid two opposite effects. For proxies that see all:
+\begin{center}\small\begin{tabular}{@{}lll@{}}\toprule
+ & Change in wrong answers & Data\\\midrule
+$c=4$ & 8 to 14 points \emph{fewer} & 22 December\\
+$c=10$ & 3 to 5 points \emph{fewer} & 22 December\\
+$c=10$ & 3 to 6 points \emph{fewer} & E01\\
+$c=18$ & 10 to 13 points \emph{more} & 22 December\\\bottomrule\end{tabular}\end{center}
+When the tested pair is hidden, mirroring gives 2 to 4 points \emph{more} wrong answers in E01, although the graph improves. The safe sentence is: ``the effect of mirroring on single tests depends on $c$ and on what the encoder saw''. Mirroring is still not a usable method, because it needs the true $H$.
+\end{careful}
+
+%=====================================================================
+\section{E17: does it happen without our help?}
+\subsection{Why we ran it}
+A reviewer can object: ``You built the mirror image by hand, using the true hidden cause. No real encoder does that. Your paradox is artificial.'' The best reply would be to show real, untouched encoders with equal scores and clearly different graphs.
+
+\textbf{What we ran.} 60 new worlds: 20 for each of $c=4$, 10 and 18, with 5,000 rows. In each world we trained 12 encoders that see all variables: PCA, factor analysis, five VAEs and five iVAEs. The five copies differ only in the random numbers used to start the training. Twelve encoders make 66 possible couples per world. We kept the couples that match on both scores, and compared their graphs. None of the 60 jobs failed.
+
+\textbf{What ``equal scores'' means here.} Recovery within 0.01. And for leakage, a demanding rule: we compute it for each of the 435 pairs of variables, and the two encoders must agree within 0.005 on average \emph{pair by pair}.
+
+\textbf{A rule fixed before the run.} A difference between two graphs is never exactly zero, so ``they differ'' proves nothing by itself. Before E17 started, I wrote down that I would call it a real difference only if more than 10\% of the links differ, uncertainty included.
+
+\subsection{What we found}
+Matching encoders are easy to find: 1,477 couples, and at least one in every world.
+
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/e17_distance.pdf}
+\caption{Blue: two untouched encoders with equal scores. Orange: the same kind of encoder and its mirror image, for scale (22 December worlds, also 5,000 rows). Black lines are 95\% intervals.}\end{figure}
+
+\begin{example}[What 11\% and 63\% look like]
+Say two graphs have about 115 links each, a typical size at $c=10$.\\
+\textbf{11\% differ}: they share about 108 links, and about 14 links appear in only one of them.\\
+\textbf{63\% differ}: they would share about 62 links, and about 106 would appear in only one of them. These would be two different stories about the same data.
+\end{example}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}\toprule
+ & Couples & Links that differ & 95\% interval & Gap in F1\\\midrule
+$c=4$ & 403 & 13.7\% & 12.0 to 15.8 & 0.020\\
+$c=10$ & 457 & 11.2\% & 10.2 to 12.3 & 0.012\\
+$c=18$ & 617 & 11.4\% & 10.6 to 12.3 & 0.010\\\bottomrule
+\end{tabular}\end{center}
+
+Strictly speaking, my 10\% rule is passed. But only just at $c=10$ and 18, and it no longer passes there if ``equal leakage'' is defined relative to the size of the leakage. Above all, look at the last column. The two graphs are \emph{equally good}, or rather equally bad: their F1 differs by 0.01 to 0.02. Mirroring moved it by about 0.2. My bar was too easy.
+
+\subsection{Why the difference is so small}
+This check was designed \emph{after} seeing the result. I compared the direction of the errors inside each matched couple, using the encoders already trained.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}Lrr@{}}\toprule
+ & Two matched encoders & An encoder and its mirror\\\midrule
+Do the errors point the same way? (+1: same, $-1$: opposite) & $+0.998$ & $-0.98$\\
+How much of one proxy is contained in the other? & 99.5\% & 40\%\\
+Tests of the fixed list that change their answer & 5.6\% & 25\%\\
+Average change of the leftover correlation & 0.008 & 0.110\\\bottomrule
+\end{tabularx}\end{center}
+
+\begin{example}[The two weather observers, again]
+Our claim is about two observers with equally large mistakes in \emph{opposite} directions: one writes too much sun when there is a crowd at the ice-cream stall, the other too little. E17 went looking for such a duo among real observers. It found many duos with equal scores, but in each duo both observers make the \emph{same} mistake. They had read the same data in nearly the same way. Of course their notebooks lead to similar graphs.
+\end{example}
+
+\textbf{Then why do the graphs differ at all?} With 5,000 rows, a test says ``something is left'' above about 0.036. If one encoder leaves 0.033 and its near-copy leaves 0.041, the answers differ although the proxies hardly do. A shift of 0.008 is enough to tip such close calls. This is the most likely explanation. We did not test it separately.
+
+\begin{plain}[What E17 does and does not tell us]
+\textbf{It does not contradict our claim.} The claim says that equal scores do not \emph{guarantee} equal graphs, and the mirror proves that.\\
+\textbf{It does not support it either.} In 60 worlds, no closely matched couple of untouched encoders had errors pointing in opposite directions.\\
+\textbf{It limits what we can write.} We may not say that real encoders with equal scores naturally disagree because of the direction of their errors.
+\end{plain}
+
+\subsection{An unexpected lead: averages hide a lot}
+Our matching compared leakage pair by pair. A paper would print one number per encoder: the \emph{average} leakage. What if we match on the averages only? (This too was tried after seeing the results.)
+
+At $c=4$ we then find 19 couples, in 7 worlds, made of PCA and another encoder. PCA gives the worse graph in all 19.
+
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/e17_average.pdf}
+\caption{Untouched encoders whose \emph{average} recovery and leakage are equal (within 0.01 and 0.005), at $c=4$. When several encoders match PCA in a world, the orange square is their average.}\end{figure}
+
+\begin{example}[World 2371]
+PCA: recovery 0.458, average leakage 0.081. One of the iVAEs: recovery 0.458, average leakage 0.077. On paper, the same proxy. Yet PCA's graph scores 0.18, and the iVAE's 0.41.
+\end{example}
+
+\textbf{How can that be?} Two families can spend the same total per month, one on rent and the other on travel. The total does not say where the money went. Likewise, two encoders can leak the same amount on average but on \emph{different pairs of variables}. The errors still point largely the same way ($+0.91$), so here it is the \emph{location} of the leakage that differs, more than its direction.
+
+\begin{careful}
+This is a natural example of ``equal printed scores, different graphs'', which is what a reviewer would like to see. But it is a lead, not a result: 7 worlds, one value of $c$, found while exploring. It also has a different cause from the one our paper puts forward. It should be tested on new worlds, with the matching rule fixed in advance, before it enters the paper.
+\end{careful}
+
+%=====================================================================
+\section{What to do with this}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+The effect of the direction was found on 22 December and repeated in all 20 new worlds ($c=10$). & It is confirmed for $c=4$ and $c=18$. (E01 only covers $c=10$.)\\
+The first flipped test does not predict the changed link. This was seen twice. & A lenient count rescues this criterion.\\
+Encoders that match closely are near-copies, and still disagree on about one link in nine. & Real encoders with equal scores give very different graphs.\\
+The mirror is an instrument that isolates the role of the direction. & The mirror imitates something we observed in real encoders.\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{My recommendation.} Keep the story of the paper: its main experiment is now repeated. Put E01 in Table~2 and Figure~1 as planned. In Section 7.1, report E17 in two honest sentences: what we looked for, and that matched encoders turned out to be near-copies.
+
+\textbf{If we want a real answer to ``artificial'',} two follow-ups are possible. Neither has been run, and neither is in the backlog.
+\begin{enumerate}
+\item \textbf{Compare an encoder that sees all with one whose tested pair is hidden.} The theory predicts opposite mistakes for these two, and both are real choices that people make. E17 only contains the first kind. The difficulty is to find couples with equal recovery.
+\item \textbf{Repeat the ``averages'' finding} on new worlds, with the rule written first.
+\end{enumerate}
+
+\section{How far to trust these numbers}
+\begin{itemize}
+\item \textbf{Same code, same settings.} Both tasks used the commands and settings of the backlog, unmodified (code version \code{9ae4df0}).
+\item \textbf{Repeatable.} I reran 7 of the 100 jobs from zero, training the networks again. All tables came out identical. The 97 automatic checks of the project pass.
+\item \textbf{Narrow setting.} All relations are straight lines, with 30 variables. In E01, each network was trained once per world.
+\item \textbf{Before and after.} Fixed before the data: the rules D0 to D2b, and the 10\% rule of E17. Designed after seeing the results: the comparison of directions, the matching on averages, and the breakdown by $c$ behind correction~2.
+\item \textbf{Scale bars of E17.} The mirror distances (58 to 63\%) come from the worlds of 22 December, not from those of E17.
+\end{itemize}
+
+\textbf{Where everything is} (repository \code{2026-ivae}, branch \code{experiments/bundle\_A}): notes and tables are in \code{docs/backlog/E01/} and \code{docs/backlog/E17/}, with the rule fixed before E17 in \code{READING\_RULE.md}. This report and its charts are in \code{docs/backlog/E01\_E17\_report/}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}
