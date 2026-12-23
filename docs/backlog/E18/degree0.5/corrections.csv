@@ -1,0 +1,13 @@
+cell,c,proxy,arm,skel_f1,T_recall,false_links,C_linked,O_linked,departure,bank_absrho_C,bank_dep_C
+sparse,10,exact|lpo,calibrated,0.18804,1,58.75,28.75,30,0.16377,0.029148,0.28558
+sparse,10,exact|lpo,mean,0.11039,1,109,98,11,0.16377,0.084715,0.86296
+sparse,10,exact|lpo,variance,0.11283,1,106.83,101.67,5.1667,0.16377,0.14348,0.95099
+sparse,10,exact|lpo_component,calibrated,0.66037,1,6.9167,3.1667,3.75,0.17798,0.013874,0.040697
+sparse,10,exact|lpo_component,mean,0.1172,1,102.92,97.167,5.75,0.17798,0.09401,0.88643
+sparse,10,exact|lpo_component,variance,0.11594,1,103.92,99.833,4.0833,0.17798,0.1517,0.94889
+sparse,10,exact|lpo_neighbours,calibrated,0.66225,1,6.8333,3,3.8333,0.17564,0.014114,0.042714
+sparse,10,exact|lpo_neighbours,mean,0.11697,1,103.17,97.167,6,0.17564,0.092902,0.88773
+sparse,10,exact|lpo_neighbours,variance,0.11568,1,104.17,100.08,4.0833,0.17564,0.15051,0.94755
+sparse,10,lrps_ges,baseline,0.97995,1,0.33333,0.25,0.083333,,,
+sparse,10,none,mean,0.13323,0.94554,83.333,82.75,0.58333,,0.3135,0.98121
+sparse,10,oracle,mean,0.82381,1,2.75,0.66667,2.0833,,0.011228,0.010116
