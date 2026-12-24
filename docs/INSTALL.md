@@ -17,7 +17,7 @@ Both give you the same result: an isolated environment with the `cei_ivae` packa
 ```bash
 git clone https://github.com/chrisahn99/causal-proxy.git
 cd causal-proxy
-git checkout scaffold        # current development branch
+git checkout common-ground   # shared baseline of the paper experiments
 ```
 
 All commands below are run **from the repository root**.
