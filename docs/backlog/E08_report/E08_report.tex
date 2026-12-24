@@ -199,20 +199,19 @@ More data does not save learned proxies: their scores fall in almost every case.
 \item Mention the drop of LRpS + GES at $c=4$. It is honest, and it shows that the case of narrow hidden causes is still open.
 \end{enumerate}
 
-\enlargethispage{3\baselineskip}
 \section{How far to trust these numbers}
-\begin{itemize}
+\begin{itemize}[itemsep=0pt,topsep=0pt,parsep=1pt]
 \item \textbf{Same code, same settings.} The backlog commands and its configuration file, unmodified. Commit \code{21a3202}, whose code is identical to the common version \code{9ae4df0}.
 \item \textbf{Repeatable.} I reran 96 of the 1,800 jobs from zero, training the networks again. All results came out identical. They cover every method except factor analysis with the pair hidden (too slow) and the true sun. The 97 automatic checks of the project pass.
 \item \textbf{In line with earlier runs.} E04a and E04b used other worlds and gave very similar scores for the methods we share.
 \item \textbf{E08a took 3 h 12, not 1 h.} Factor analysis with the pair hidden is refitted for each of the 435 pairs, and at $c=4$ each fit is slow. In a sample of 48 fits per value of $c$, all reached their solution.
 \item \textbf{Not 180 independent worlds.} The three data sizes of a world share the same graph, and the three tasks use the same 20 seeds.
-\item \textbf{Many comparisons.} Intervals are not corrected for their number. Isolated small effects may be luck. The main results are large and repeat across encoders.
+\item \textbf{Many comparisons.} Intervals are not corrected for their number. Small isolated effects may be luck.
 \item \textbf{Narrow setting.} Straight lines, 30 variables, 3 hidden causes, one type of graph, and each network trained once per world.
 \item \textbf{Before and after.} Fixed before the runs: the comparisons with no proxy, the leader, the bar for repairs, the effect of data size. Noticed after: the accuracy examples and the split of false links into two kinds in this report.
 \end{itemize}
 
-\textbf{Where everything is} (repository \code{2026-ivae}, branch \code{experiments/bundle\_C}): notes, tables and the reading rule are in \code{docs/backlog/E08a/}, \code{E08b/} and \code{E08c/}. This report, its charts and the joint table are in \code{docs/backlog/E08\_report/}.
+\textbf{Where everything is} (branch \code{experiments/bundle\_C}): notes and tables in \code{docs/backlog/E08a/}, \code{E08b/}, \code{E08c/}; this report and the joint table in \code{docs/backlog/E08\_report/}.
 
 \textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
 \end{document}
