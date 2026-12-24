@@ -22,7 +22,7 @@ Reference: Khemakhem, Kingma, Monti, Hyvärinen. *Variational Autoencoders and N
 ## Quick start (5 minutes)
 
 ```bash
-git clone https://gitlab-student.centralesupelec.fr/popineau/2026-ivae.git && cd 2026-ivae
+git clone https://github.com/chrisahn99/causal-proxy.git && cd causal-proxy
 git checkout scaffold
 
 # environment (Python 3.11) -- or use conda, see docs/INSTALL.md
