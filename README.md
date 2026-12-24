@@ -23,7 +23,7 @@ Reference: Khemakhem, Kingma, Monti, Hyvärinen. *Variational Autoencoders and N
 
 ```bash
 git clone https://github.com/chrisahn99/causal-proxy.git && cd causal-proxy
-git checkout scaffold
+git checkout common-ground
 
 # environment (Python 3.11) -- or use conda, see docs/INSTALL.md
 python3.11 -m venv .venv && source .venv/bin/activate
