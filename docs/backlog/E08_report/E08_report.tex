@@ -1,0 +1,218 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\tikzset{var/.style={draw,rounded corners=3pt,minimum height=7mm,inner xsep=6pt,fill=white},
+  hid/.style={var,dashed,fill=black!6},ar/.style={-{Stealth},thick},bad/.style={ora,very thick}}
+
+\title{\textbf{Does the theory predict the right errors, and do the repairs work?}\\[4pt]\large Tasks E06, E04a and E04b, in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{23 December 2026}
+
+\title{\textbf{Which method draws the right graph, and when?}\\[4pt]\large Tasks E08a, E08b and E08c, in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{24 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The question.} A hidden cause fools the computer into drawing links that do not exist. We compared the ways to deal with it, side by side, in simulated worlds where we know the truth. This fills the three straight-line columns of Table 3. The columns differ by $c$, the number of variables each hidden cause pushes: 4 (E08a), 10 (E08b) or 18 (E08c).
+
+\textbf{The answer, in four sentences.}
+\begin{enumerate}
+\item An existing method that never guesses the hidden cause, \textbf{LRpS + GES}, wins everywhere, in all 9 settings. Its score is between 0.81 and 0.94 out of 1.
+\item \textbf{Guessing the hidden cause with a learned program, and using the guess as it is, usually makes the graph worse than ignoring the problem.} It helps only when data are few and hidden causes push many variables.
+\item \textbf{Repairs help, but not enough.} None of the 20 combinations passes our bar, in any setting.
+\item \textbf{More data does not save the learned guesses.} In almost every case their scores go down.
+\end{enumerate}
+
+\textbf{For the paper.} We do not need our proxies to win this table. It shows \emph{where} the problem we explain matters: it grows with $c$ and with the amount of data, and good accuracy of the guess does not prevent it.
+
+\textbf{Is it solid?} 1,800 computing jobs, no failure, 20 worlds per setting. The rules for reading the results were written and published before the first run.
+\end{plain}
+
+\section{Reminder: the few notions needed}
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+\begin{itemize}
+\item \textbf{Hidden cause} $H$: the sun. \textbf{$c$}: how many recorded variables it pushes (ice cream, sunburns, sunglasses, \dots).
+\item \textbf{Proxy}: a guess of the sun, computed from the recorded columns by a program, the \textbf{encoder}. We used four: PCA and factor analysis (classical), VAE and iVAE (neural networks).
+\item \textbf{Paying the bill}: the sun makes ice cream and sunburns move together by some amount, the \emph{bill}. Accounting for the guess pays it. Pay too little \emph{or} too much, and something is left over: a false link.
+\item \textbf{Sees all} or \textbf{pair hidden}: whether the encoder may look at the two variables being tested. If it sees all, it tends to pay too much. If the pair is hidden, it tends to pay too little.
+\item \textbf{World}: one simulated data set of which we know the truth. Here: 30 variables, 3 hidden causes, about 29 real links.
+\end{itemize}
+
+\textbf{The repairs we tried:}
+\begin{itemize}
+\item \emph{Missing spread} (made for ``sees all''). A best guess is too calm: it moves less than the real sun. We put the missing movement back. In the tables: \code{naive}.
+\item \emph{Calibrated rule} (made for ``pair hidden''). We turn up the volume of the guess until it pays the full bill. In the tables: \code{posterior}.
+\item \emph{Half payment}. We simply pay half of what the guess suggests. In the tables: \code{half}.
+\end{itemize}
+
+\textbf{The methods without a guess:}
+\begin{itemize}
+\item \emph{No proxy}: the usual algorithm (PC), which ignores the hidden sun.
+\item \emph{LRpS + GES}: it first splits the way all columns move together into two parts. One is broad and touches many columns, like the sun. The other is made of a few private links. It then draws the graph from the second part only.
+\item \emph{True sun given}: PC with the real hidden cause. Impossible in real life, but it shows the best we can hope for.
+\end{itemize}
+
+\begin{maths}[The score F1, with real numbers from E08c]
+Take $c=18$ and 5,000 rows. There are 28.8 real links on average.
+
+\textbf{iVAE that sees all, with the missing spread.} It finds 97\% of them, about 28. It also draws 54 false ones. So of the $28+54=82$ links drawn, only $28/82=34\%$ are real.
+\[F1=\frac{2\times0.34\times0.97}{0.34+0.97}\approx0.50\]
+\textbf{LRpS + GES.} It finds 92\% of the real links, about 26.5, and draws fewer than 1 false one. Of the links drawn, 97\% are real, so $F1\approx0.94$.
+
+Both find almost all real links. The whole difference comes from the \emph{false} ones.
+\end{maths}
+
+%=====================================================================
+\section{What we ran}
+Three values of $c$ (4, 10, 18), three data sizes (1,000, 5,000 and 20,000 rows), 20 worlds for each. That makes 9 \textbf{settings}. In each world, every method draws its graph and we compare it with the truth.
+
+``Better'' or ``worse'' below always means: the average difference over the 20 worlds is clearly not zero (its 95\% interval excludes 0). Otherwise we say ``unclear''.
+
+%=====================================================================
+\section{What we found}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{figures/e08_scores.pdf}
+\caption{Score of the graph against the amount of data. Shaded: 95\% intervals over 20 worlds. The other three encoders behave much like iVAE, except that PCA and factor analysis differ from it at $c=4$.}\label{fig:scores}\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}lccccccccc@{}}\toprule
+ & \multicolumn{3}{c}{$c=4$ (E08a)} & \multicolumn{3}{c}{$c=10$ (E08b)} & \multicolumn{3}{c}{$c=18$ (E08c)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Rows of data (thousands) & 1 & 5 & 20 & 1 & 5 & 20 & 1 & 5 & 20\\\midrule
+\emph{True sun given} & 0.97 & 0.98 & 0.98 & 0.97 & 0.98 & 0.98 & 0.97 & 0.98 & 0.98\\
+LRpS + GES & \textbf{0.89} & \textbf{0.86} & \textbf{0.81} & \textbf{0.91} & \textbf{0.93} & \textbf{0.90} & \textbf{0.88} & \textbf{0.94} & \textbf{0.92}\\
+No proxy & 0.81 & 0.79 & 0.77 & 0.55 & 0.46 & 0.43 & 0.38 & 0.30 & 0.28\\
+\midrule
+iVAE sees all, as trained & 0.41 & 0.40 & 0.38 & 0.38 & 0.31 & 0.27 & 0.39 & 0.27 & 0.22\\
+\quad + missing spread & 0.72 & 0.58 & 0.48 & 0.72 & 0.48 & 0.35 & 0.79 & 0.50 & 0.33\\
+\quad half payment & 0.81 & 0.76 & 0.71 & 0.60 & 0.46 & 0.41 & 0.44 & 0.31 & 0.27\\
+iVAE pair hidden, as trained & 0.79 & 0.75 & 0.73 & 0.56 & 0.44 & 0.39 & 0.48 & 0.31 & 0.25\\
+\quad + missing spread & 0.80 & 0.77 & 0.74 & 0.54 & 0.43 & 0.39 & 0.40 & 0.28 & 0.24\\
+\quad calibrated rule & 0.62 & 0.60 & 0.54 & 0.48 & 0.38 & 0.33 & 0.51 & 0.35 & 0.27\\
+\quad half payment & 0.81 & 0.78 & 0.76 & 0.54 & 0.45 & 0.41 & 0.38 & 0.28 & 0.26\\
+\midrule
+PCA sees all, as trained & 0.27 & 0.24 & 0.22 & 0.33 & 0.26 & 0.23 & 0.36 & 0.24 & 0.21\\
+\quad + missing spread & 0.73 & 0.55 & 0.43 & 0.69 & 0.45 & 0.34 & 0.78 & 0.47 & 0.31\\
+PCA pair hidden, as trained & 0.79 & 0.75 & 0.71 & 0.58 & 0.44 & 0.38 & 0.52 & 0.32 & 0.25\\
+\bottomrule
+\end{tabular}
+
+{\small F1, average of 20 worlds. Bold: best method that does not need the true sun.}
+\end{center}
+
+\subsection{LRpS + GES wins everywhere}
+It is ahead in all 9 settings, and the lead is clear each time. The lead is small at $c=4$ (0.04 to 0.07 above the runner-up) and huge at $c=18$ with much data (0.59 above).
+
+This is no surprise. These worlds are built very much the way LRpS assumes: straight-line relations, a few broad hidden causes, few private links. Its two settings were also tuned on other worlds from the same generator. \textbf{So this is a result about straight-line worlds.} The curved worlds are tasks E09.
+
+It is not perfect either. At $c=4$ its score \emph{drops} with more data, from 0.89 to 0.81, because its false links rise from 2 to 12. When a hidden cause pushes only 4 variables, it is probably not broad enough to be told apart from private links. (This is my reading, not something E08 tests.)
+
+\subsection{Using a learned guess as it is: usually a bad idea}
+There are 8 learned guesses (4 encoders, each seeing all or with the pair hidden). In how many of the 8 is the graph better or worse than with no proxy?
+
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}\toprule
+ & 1,000 rows & 5,000 rows & 20,000 rows\\\midrule
+$c=4$ & 7 worse, 1 unclear & 8 worse & 8 worse\\
+$c=10$ & 2 better, 4 worse, 2 unclear & 8 worse & 8 worse\\
+$c=18$ & 4 better, 1 worse, 3 unclear & 4 worse, 4 unclear & 8 worse\\
+\bottomrule
+\end{tabular}\end{center}
+
+With 20,000 rows, all 8 are worse, whatever $c$. The only place where they help is with few rows \emph{and} the pair hidden: 2 encoders at $c=10$ and all 4 at $c=18$.
+
+\begin{example}[Why can a guess do worse than nothing?]
+Look at the bars of ``iVAE sees all, as trained'' in Figure~\ref{fig:false}, at $c=4$. The pink part counts innocent pairs that do \emph{not} share a hidden cause. For them no bill was ever owed. With no proxy we draw about 1 false link of this kind. With the guess we draw 44.
+
+It is as if, to be fair about the sun, we also corrected umbrellas and bus tickets by our guess of the sun. That guess was partly built \emph{from} umbrellas and bus tickets, so we create a link where there was none.
+\end{example}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{figures/e08_false_links.pdf}
+\caption{False links per graph with 5,000 rows. Purple: the two variables share a hidden cause, and the bill was not paid exactly. Pink: they share none, so the link was created by the guess itself or by chance.}\label{fig:false}\end{figure}
+
+\subsection{An accurate guess is not enough}
+The accuracy of a guess is $R^2$, from 0 (useless) to 1 (perfect).
+\begin{itemize}
+\item \textbf{Accurate, yet harmful.} At $c=18$ with 5,000 rows, the iVAE that sees all reaches $R^2=0.84$. It still draws 125 false links, against 100 with no proxy at all.
+\item \textbf{Same accuracy, different graphs.} At $c=4$ with 5,000 rows, PCA has $R^2\approx0.27$ whether it sees all or has the pair hidden. The scores are 0.24 and 0.75.
+\end{itemize}
+
+\begin{careful}[What the second example does not show]
+The two PCA guesses have the same accuracy, but their mistakes are not tied equally strongly to the tested variables. So it shows that \emph{accuracy} does not decide the graph. It does not show that the \emph{sign} of the tie does. That claim rests on the mirror experiment of 22 December, not on E08.
+\end{careful}
+
+At $c=4$ the guesses are poor for everyone ($R^2$ between 0.21 and 0.27): four variables say too little about their hidden cause. And there is little to repair, since only 16 of the 435 pairs share a hidden cause without being linked. The best policy without LRpS is then to use no proxy.
+
+\subsection{The repairs help, but none is good enough}
+\textbf{Missing spread, on the guess that sees all.} The most useful repair. It improves the score of the iVAE in all 9 settings. Compared with no proxy, though, it depends on $c$: worse at $c=4$; better only with 1,000 rows at $c=10$; better at every size at $c=18$ (for example 0.79 against 0.38 with 1,000 rows).
+
+\textbf{Calibrated rule, on the guess with the pair hidden.} A trade. At $c=10$ with 5,000 rows, it removes 15 false links between pairs that share a hidden cause and adds 32 between pairs that share none. It pays off at $c=18$ with 1,000 or 5,000 rows only.
+
+\textbf{Half payment.} It looks safe, but mostly because it brings us back to the graph we had with no proxy. Compare those bars in Figure~\ref{fig:false}.
+
+\begin{plain}[Our bar for recommending a repair]
+Fixed on 22 December. The repair must (1) lower false links, (2) keep the real ones, and (3) not be clearly below LRpS + GES. We tried 20 combinations in each of 9 settings. \textbf{None passes.} About half meet the first two conditions, but none ever meets the third. The closest are 0.05 behind at $c=4$, where they merely copy ``no proxy'', and 0.09 behind at $c=18$ with 1,000 rows.
+
+In task E04b, the iVAE with the missing spread had passed once, with 6 worlds, at $c=18$ and 1,000 rows. The advice then was not to trust it. Here, with 20 other worlds, it fails: 0.79 against 0.88.
+\end{plain}
+
+\subsection{More data makes it worse}
+\begin{example}[Sharper eyes]
+The leftover of a badly paid bill does not shrink when we add rows. What changes is the smallest leftover a test can see: about 0.08 with 1,000 rows, 0.036 with 5,000 and 0.018 with 20,000. A leftover of 0.05 mostly goes unseen with 1,000 rows and usually becomes a false link with 5,000.
+\end{example}
+From 1,000 to 20,000 rows at $c=18$, the best learned method falls from 0.79 to 0.33. With the true sun nothing is left over, and the score goes slightly \emph{up}, from 0.97 to 0.98. The extra data is not the problem. The inexact payment is.
+
+%=====================================================================
+\section{What to do with this}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+In straight-line worlds, LRpS + GES leads in all 9 settings. & It is the best method in general. (Curved worlds are not in E08.)\\
+Used as they are, learned proxies are clearly worse than no proxy in all settings with 20,000 rows. & Learned proxies never help. (They do with 1,000 rows and large $c$.)\\
+With the missing spread, a proxy that sees all beats no proxy at $c=18$ for every data size. & We have a remedy. (It stays far below LRpS + GES.)\\
+A guess can be accurate and still harm the graph. & E08 proves that the sign of the error decides the graph. (That is the mirror experiment.)\\
+More data does not save learned proxies: their scores fall in almost every case. & More data is bad for every method. (Not with the true sun, nor for LRpS + GES at $c=18$.)\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{My recommendation for the paper.}
+\begin{enumerate}
+\item In Table 3, print the 5,000-row column for each $c$ and put 1,000 and 20,000 in the appendix. The file \code{table3\_linear.csv} has all of them, with intervals.
+\item Say openly that LRpS + GES wins and that these worlds suit it. The table is there to locate the problem, not to sell a method.
+\item Mention the drop of LRpS + GES at $c=4$. It is honest, and it shows that the case of narrow hidden causes is still open.
+\end{enumerate}
+
+\enlargethispage{3\baselineskip}
+\section{How far to trust these numbers}
+\begin{itemize}
+\item \textbf{Same code, same settings.} The backlog commands and its configuration file, unmodified. Commit \code{21a3202}, whose code is identical to the common version \code{9ae4df0}.
+\item \textbf{Repeatable.} I reran 96 of the 1,800 jobs from zero, training the networks again. All results came out identical. They cover every method except factor analysis with the pair hidden (too slow) and the true sun. The 97 automatic checks of the project pass.
+\item \textbf{In line with earlier runs.} E04a and E04b used other worlds and gave very similar scores for the methods we share.
+\item \textbf{E08a took 3 h 12, not 1 h.} Factor analysis with the pair hidden is refitted for each of the 435 pairs, and at $c=4$ each fit is slow. In a sample of 48 fits per value of $c$, all reached their solution.
+\item \textbf{Not 180 independent worlds.} The three data sizes of a world share the same graph, and the three tasks use the same 20 seeds.
+\item \textbf{Many comparisons.} Intervals are not corrected for their number. Isolated small effects may be luck. The main results are large and repeat across encoders.
+\item \textbf{Narrow setting.} Straight lines, 30 variables, 3 hidden causes, one type of graph, and each network trained once per world.
+\item \textbf{Before and after.} Fixed before the runs: the comparisons with no proxy, the leader, the bar for repairs, the effect of data size. Noticed after: the accuracy examples and the split of false links into two kinds in this report.
+\end{itemize}
+
+\textbf{Where everything is} (repository \code{2026-ivae}, branch \code{experiments/bundle\_C}): notes, tables and the reading rule are in \code{docs/backlog/E08a/}, \code{E08b/} and \code{E08c/}. This report, its charts and the joint table are in \code{docs/backlog/E08\_report/}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}

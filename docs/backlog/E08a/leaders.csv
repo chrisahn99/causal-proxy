@@ -1,0 +1,4 @@
+n,leader,f1,runner_up,f1_runner_up,gap,gap_lo,gap_hi,clear,best_learned,f1_best_learned,pc,pc_given_h
+1000,LRpS + GES,0.8868,ivae full|half,0.8141,0.0728,0.0475,0.0972,True,ivae full|half,0.8141,0.8067,0.9674
+5000,LRpS + GES,0.8617,pca hidden|half,0.7873,0.0745,0.052,0.1001,True,pca hidden|half,0.7873,0.7855,0.9768
+20000,LRpS + GES,0.8115,PC,0.7693,0.0422,0.0202,0.066,True,ivae hidden|half,0.7578,0.7693,0.9777
