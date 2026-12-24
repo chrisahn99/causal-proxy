@@ -15,8 +15,8 @@ Both give you the same result: an isolated environment with the `cei_ivae` packa
 ## 0. Get the code
 
 ```bash
-git clone https://gitlab-student.centralesupelec.fr/popineau/2026-ivae.git
-cd 2026-ivae
+git clone https://github.com/chrisahn99/causal-proxy.git
+cd causal-proxy
 git checkout common-ground   # shared baseline of the paper experiments
 ```
 
