@@ -1,0 +1,36 @@
+table,group,numbers,identical,largest_gap
+bank_flips,neural encoder,80,80,0.0
+bank_flips,no neural network,40,40,0.0
+corrections,neural encoder,231,231,0.0
+corrections,no neural network,793,793,0.0
+corrections,random draw,264,241,0.5840000000000032
+error_prediction,neural encoder,64,63,1.0000000000010001e-05
+error_prediction,no neural network,32,32,0.0
+f1_change,neural encoder,160,160,0.0
+f1_change,no neural network,80,80,0.0
+graphs,neural encoder,720,720,0.0
+graphs,no neural network,456,456,0.0
+initial_divergence,neural encoder,36,36,0.0
+initial_divergence,no neural network,18,18,0.0
+moments,neural encoder,40,40,0.0
+moments,no neural network,20,20,0.0
+null,neural encoder,60,60,0.0
+null,no neural network,280,280,0.0
+null,random draw,100,83,0.0007399999999999629
+population_lpo,no neural network,140,140,0.0
+remedies,neural encoder,90,90,0.0
+remedies,no neural network,270,270,0.0
+remedies,random draw,144,86,1.0
+replay_flips,neural encoder,64,63,1.0
+replay_flips,no neural network,32,32,0.0
+swap,neural encoder,96,96,0.0
+swap,no neural network,48,48,0.0
+swap_reproduced,neural encoder,14,14,0.0
+swap_reproduced,no neural network,7,7,0.0
+verdict,neural encoder,111,110,1.0000000000010001e-05
+verdict,no neural network,95,95,0.0
+verdict,random draw,24,12,0.005319999999999991
+view_effects,neural encoder,128,128,0.0
+view_effects,no neural network,64,64,0.0
+views,neural encoder,240,240,0.0
+views,no neural network,216,216,0.0
