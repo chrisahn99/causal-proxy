@@ -1,0 +1,3 @@
+test,leader,f1,runner_up,f1_runner_up,gap,gap_lo,gap_hi,clear,pc,pc_given_h
+gcm,fa hidden,0.5596,vae hidden,0.5554,0.0042,-0.0053,0.0139,False,0.5253,0.8699
+fisherz,fa hidden,0.5346,pca hidden,0.5346,0.0,-0.0077,0.0084,False,0.5066,0.7777

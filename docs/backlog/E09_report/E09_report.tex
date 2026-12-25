@@ -1,0 +1,222 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\tikzset{var/.style={draw,rounded corners=3pt,minimum height=7mm,inner xsep=6pt,fill=white},
+  hid/.style={var,dashed,fill=black!6},ar/.style={-{Stealth},thick},bad/.style={ora,very thick}}
+
+\title{\textbf{When relations are curved, which guess of the hidden cause helps?}\\[4pt]\large Tasks E09a, E09b and E09c, in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{25 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The question.} A hidden cause fools the computer into drawing links that do not exist. One popular fix is to guess the hidden cause and account for it. Task E08 tried this in worlds where all relations are straight lines. Here the relations are \emph{curved}. This fills the three nonlinear columns of Table 3, one for each value of $c$, the number of variables each hidden cause pushes: 4 (E09a), 10 (E09b) and 18 (E09c).
+
+\textbf{The answer, in four sentences.}
+\begin{enumerate}
+\item \textbf{If the program that makes the guess sees the two variables being tested, the guess does not help.} The graph is clearly worse than with no guess in 11 of 12 cases, and the last case is unclear.
+\item \textbf{If those two variables are hidden from it, the guess does no visible harm, and helps more as $c$ grows}: no change at $c=4$, a very small gain at $c=10$, a clear gain at $c=18$ (score 0.49 against 0.36).
+\item \textbf{Even the best guess stays far from the truth.} With the real hidden cause, the score at $c=18$ would be 0.84.
+\item \textbf{A test that understands curves is not a cure.} It helps a lot when the real hidden cause is known, and only a little otherwise.
+\end{enumerate}
+
+\textbf{For the paper.} What the program is allowed to see matters much more here than which program we use. That fits our story, and it now holds in curved worlds too. Two gaps remain. These columns cover 1,000 rows of data only. And they have no row for LRpS + GES, the winner of E08, which would probably lead here too (Section~\ref{sec:do}).
+
+\textbf{Is it solid?} 600 computing jobs, no failure, 20 worlds per column. The rules for reading the results were written and published before the first run.
+\end{plain}
+
+\section{Reminder: the few notions needed}
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+\begin{itemize}
+\item \textbf{Hidden cause} $H$: the sun. \textbf{$c$}: how many recorded variables it pushes (ice cream, sunburns, sunglasses, \dots).
+\item \textbf{Proxy}: a guess of the sun, computed from the recorded columns by a program, the \textbf{encoder}. We used four: PCA and factor analysis (classical), VAE and iVAE (neural networks).
+\item \textbf{Paying the bill}: the sun makes ice cream and sunburns move together by some amount, the \emph{bill}. Accounting for the guess pays it. Pay too little \emph{or} too much, and something is left over: a false link.
+\item \textbf{Sees all} or \textbf{pair hidden}: whether the encoder may look at the two variables being tested.
+\item \textbf{World}: one simulated data set of which we know the truth. Here: 30 variables, 3 hidden causes, about 29 real links.
+\item \textbf{No proxy}: the usual algorithm (PC), which ignores the hidden sun. \textbf{True sun given}: PC with the real hidden cause. Impossible in real life, but it shows the best we can hope for.
+\end{itemize}
+
+\textbf{What is new here: curves, and two kinds of test.}
+\begin{example}[A curved relation]
+More sun sells more ice cream, up to a point. Between 30 and 35 degrees, sales hardly move: everybody already has a cone. The relation is a curve that flattens. In these worlds, all relations are random curves of this family, and causes can also combine with each other.
+\end{example}
+To decide on a link between two variables, the algorithm first removes from each of them what the conditioning variables explain (the guess of the sun, for example). Then it asks: do the leftovers still move together?
+\begin{itemize}
+\item \textbf{Fisher-z} removes a \emph{straight line}. If the relation is curved, part of the sun stays in both leftovers, and they still move together.
+\item \textbf{GCM} removes a \emph{flexible curve}. It is the right kind of test here, so it gives the official numbers. Fisher-z is shown next to it for comparison.
+\end{itemize}
+
+\begin{maths}[The score F1, with real numbers from E09c]
+Take $c=18$ and the GCM test. There are 28.8 real links on average.
+
+\textbf{No proxy.} It finds 18.6 real links, misses 10.2 and draws 54.7 false ones.
+\[F1=\frac{2\times\text{found}}{2\times\text{found}+\text{false}+\text{missed}}=\frac{2\times18.6}{2\times18.6+54.7+10.2}\approx0.36\]
+\textbf{PCA with the pair hidden.} It finds 21.6, misses 7.2 and draws 38.3 false ones.
+\[F1=\frac{2\times21.6}{2\times21.6+38.3+7.2}\approx0.49\]
+So the guess removes about 16 false links and finds 3 more real ones. But 38 false links for 22 real ones is still a poor graph.
+\end{maths}
+
+%=====================================================================
+\section{What we ran}
+Three values of $c$ (4, 10, 18), 1,000 rows of data, 20 worlds each. In each world, each of the 10 methods draws its graph twice, once per test, and we compare it with the truth. That makes 1,200 graphs.
+
+``Better'' or ``worse'' always means: the average difference over the 20 worlds is clearly not zero (its 95\% interval excludes 0). Otherwise we say ``unclear''.
+
+%=====================================================================
+\section{What we found}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{figures/e09_scores.pdf}
+\caption{Score of the graph for each method. Blue: the encoder did not see the tested pair. Orange: it saw everything. Dots right of the dashed line beat ``no proxy''.}\label{fig:scores}\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}lcccccc@{}}\toprule
+ & \multicolumn{3}{c}{GCM (official)} & \multicolumn{3}{c}{Fisher-z (comparison)}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & $c=4$ & $c=10$ & $c=18$ & $c=4$ & $c=10$ & $c=18$\\\midrule
+\emph{True sun given} & 0.90 & 0.87 & 0.84 & 0.86 & 0.78 & 0.70\\
+No proxy & 0.79 & 0.53 & 0.36 & 0.78 & 0.51 & 0.35\\\midrule
+PCA, pair hidden & 0.79 & 0.55 & 0.49 & 0.77 & 0.53 & 0.44\\
+Factor analysis, pair hidden & 0.79 & 0.56 & 0.48 & 0.77 & 0.53 & 0.44\\
+VAE, pair hidden & 0.79 & 0.56 & 0.44 & 0.77 & 0.53 & 0.40\\
+iVAE, pair hidden & 0.79 & 0.55 & 0.44 & 0.78 & 0.53 & 0.41\\\midrule
+PCA, sees all & 0.28 & 0.25 & 0.31 & 0.26 & 0.25 & 0.30\\
+Factor analysis, sees all & 0.54 & 0.31 & 0.31 & 0.54 & 0.29 & 0.30\\
+VAE, sees all & 0.43 & 0.30 & 0.33 & 0.42 & 0.29 & 0.32\\
+iVAE, sees all & 0.43 & 0.29 & 0.33 & 0.43 & 0.29 & 0.31\\
+\bottomrule
+\end{tabular}
+
+{\small F1, average of 20 worlds. Intervals are in \code{table3\_nonlinear.csv}.}
+\end{center}
+
+\subsection{No learned guess wins a column clearly}
+Among the methods run here:
+\begin{itemize}
+\item \textbf{$c=4$:} ``no proxy'' and the four ``pair hidden'' guesses are tied.
+\item \textbf{$c=10$:} the four ``pair hidden'' guesses are tied, just ahead of ``no proxy''.
+\item \textbf{$c=18$:} PCA and factor analysis with the pair hidden are tied in front.
+\end{itemize}
+
+\subsection{Seeing the tested pair is what does the damage}
+For each of the 4 encoders and each $c$, hiding the pair improves the score, by 0.11 to 0.52. That is 12 clear wins out of 12. The encoder and the data are the same; mainly, what the encoder was allowed to look at has changed.
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{figures/e09_mistakes.pdf}
+\caption{Mistakes per graph with the GCM test. Grey: real links that were missed. Purple: false links between variables that share a hidden cause (the bill was not paid exactly). Pink: false links between variables that share none.}\label{fig:mistakes}\end{figure}
+
+Figure~\ref{fig:mistakes} shows the damage. At $c=4$, compare the iVAE that sees all with no proxy:
+\begin{itemize}
+\item false links between innocent pairs (pink) go from 0.5 to 24;
+\item missed real links (grey) go from 5 to 13.
+\end{itemize}
+
+\begin{example}[Why would a guess create links between innocent pairs?]
+Umbrellas and bus tickets have nothing to do with each other. But suppose our guess of the sun was computed partly \emph{from} umbrellas and bus tickets. Once we account for the guess, the two become tied: if the guess is high and umbrellas do not explain it, then bus tickets probably do. We created the link ourselves.
+
+With the pair hidden, the guess never touched those two columns, so this trap mostly disappears.
+\end{example}
+
+\subsection{With the pair hidden, the gain grows with \texorpdfstring{$c$}{c}}
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}\toprule
+ & $c=4$ & $c=10$ & $c=18$\\\midrule
+Gain in F1 over no proxy (4 encoders) & $-0.01$ to $0.00$ & $+0.02$ to $+0.03$ & $+0.08$ to $+0.12$\\
+Verdict & unclear for all 4 & better for all 4 & better for all 4\\
+Worlds where the guess is better, out of 20 & 6 to 11 & 12 to 16 & 20\\
+Accuracy of the guess ($R^2$, 1 = perfect) & 0.16 to 0.19 & 0.45 to 0.52 & 0.61 to 0.68\\
+\bottomrule
+\end{tabular}\end{center}
+
+This makes sense. With $c=18$, many variables carry a trace of the same sun, so the sun can be guessed well even without the two tested ones. There are also many more pairs to repair: 293 pairs share a hidden cause without being linked at $c=18$, against 16 at $c=4$.
+
+\begin{careful}[Do not lean on \texorpdfstring{$c=10$}{c = 10}]
+The gain there passes our rule, but it is tiny: the low ends of the intervals are between 0.004 and 0.011. The four encoders are not four independent confirmations, because they work on the same worlds. And a stricter score that also counts the direction of arrows (SHD) shows no real improvement. The gain at $c=18$ is another matter: all 20 worlds agree, for all 4 encoders.
+\end{careful}
+
+\subsection{An accurate guess is not enough}
+At $c=10$, PCA guesses the hidden cause equally well whether it sees all ($R^2=0.53$) or has the pair hidden (0.52). The graphs score 0.25 and 0.55. At $c=18$, it is 0.69 and 0.68, with scores of 0.31 and 0.49. So judging a guess by its accuracy alone would call these pairs equal, while their graphs are very different.
+
+\begin{careful}[What this does not show]
+The two guesses have the same accuracy, but their mistakes are not tied equally strongly to the tested variables (that tie, the \emph{leakage}, is about three times larger when the encoder sees all). So this shows that \emph{accuracy} does not decide the graph. It does not show that the \emph{sign} of the tie does. That claim rests on the mirror experiment of 22 December, not on E09.
+\end{careful}
+
+\subsection{A better test helps mostly those who know the sun}
+Replacing the straight-line test by the curve-aware one, at $c=18$:
+\begin{itemize}
+\item with the true sun given, the score goes from 0.70 to 0.84;
+\item with a guess and the pair hidden, it gains 0.03 to 0.05;
+\item with no proxy, it gains 0.01.
+\end{itemize}
+The flexible curve can only remove what we give it. If the sun is missing, or badly guessed, a cleverer test has little to work with. \textbf{So the failure of learned guesses is not just a matter of using the wrong test.} The verdicts on them are almost the same with both tests (23 of 24 agree).
+
+%=====================================================================
+\section{Same picture as with straight lines?}
+\emph{This comparison was not planned before the runs.} With 1,000 rows, E08 (straight lines, Fisher-z) and E09 (curves, GCM) tell nearly the same story:
+
+\begin{center}\small
+\begin{tabular}{@{}lcccccc@{}}\toprule
+ & \multicolumn{2}{c}{$c=4$} & \multicolumn{2}{c}{$c=10$} & \multicolumn{2}{c}{$c=18$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+ & straight & curved & straight & curved & straight & curved\\\midrule
+\emph{True sun given} & 0.97 & 0.90 & 0.97 & 0.87 & 0.97 & 0.84\\
+No proxy & 0.81 & 0.79 & 0.55 & 0.53 & 0.38 & 0.36\\
+PCA, pair hidden & 0.79 & 0.79 & 0.58 & 0.55 & 0.52 & 0.49\\
+PCA, sees all & 0.27 & 0.28 & 0.33 & 0.25 & 0.36 & 0.31\\
+\bottomrule
+\end{tabular}\end{center}
+
+Curves make the problem harder even when the sun is known. But who helps and who harms hardly changes.
+
+\textbf{A warning from E08.} There, the gain at $c=18$ with the pair hidden was present with 1,000 rows, gone with 5,000 and turned into a loss with 20,000. E09 has 1,000 rows only. We do not know whether the same happens with curves.
+
+%=====================================================================
+\section{What to do with this}\label{sec:do}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+In curved worlds too, a guess whose encoder sees the tested pair does not help: worse in 11 of 12 cases, unclear in one. & Learned proxies never help. (With the pair hidden, they do at $c=18$.)\\
+With the pair hidden and $c=18$, learned guesses beat no proxy in all 20 worlds (1,000 rows). & We have a remedy. (0.49 is far from 0.84, and more data may erase the gain.)\\
+Two guesses can be equally accurate and give very different graphs. & E09 proves that the sign of the error decides the graph. (That is the mirror experiment.)\\
+A curve-aware test alone does not remove the confounding. & GCM is useless. (It gains 0.13 at $c=18$ when the true sun is given.)\\
+PCA and factor analysis with the pair hidden come first at $c=18$. & Classical encoders beat neural ones. (They hide exactly the pair; the networks hide whole blocks of variables.)\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{My recommendations for the paper.}
+\begin{enumerate}
+\item In Table 3, use the GCM numbers, and put Fisher-z in the appendix.
+\item State in the caption that the nonlinear columns use 1,000 rows. The straight-line columns headline 5,000, so the two halves should not be compared number by number. For a fair comparison, use the 1,000-row columns of E08.
+\item Decide what to do about the empty LRpS + GES cells. That method won all the straight-line columns, so a reviewer will ask. \textbf{It would probably lead here too.} The team's earlier RQ1 study (branch \code{experiments/rq1}) ran it on curved worlds with 1,000 rows: 0.80 when each hidden cause pushes 5 variables, and 0.78 when it pushes 15. Those are other worlds and slightly other settings, so the numbers cannot be pasted into our table. But they are far above our 0.49. No task in the backlog fills these cells.
+\end{enumerate}
+
+\section{How far to trust these numbers}
+\begin{itemize}[itemsep=0pt,topsep=0pt,parsep=1pt]
+\item \textbf{Same code, same settings.} The backlog commands and configuration file, unmodified. Commit \code{178146d}. The runs took 9, 18 and 28 minutes.
+\item \textbf{The sanity check holds.} With the true sun given, the method is the best everywhere, as it must be.
+\item \textbf{Repeatable.} I reran 60 of the 600 jobs from zero (two worlds per column, all methods), training the networks again. The results are identical.
+\item \textbf{Scores recomputed.} I recounted F1 and false links from the 1,200 saved graphs with separate code. Same numbers. The project's 97 automatic checks pass.
+\item \textbf{Not 60 independent worlds.} The three columns use the same 20 seeds. A pilot in December had already looked at 10 of them ($c=10$, 5,000 rows, no learned guess).
+\item \textbf{Many comparisons.} Intervals are not corrected for their number. Small isolated effects may be luck.
+\item \textbf{Narrow setting.} One family of curves, 1,000 rows, 30 variables, 3 hidden causes, one type of graph, each network trained once per world. No repair was tried: ours exist for the straight-line test only.
+\end{itemize}
+
+\textbf{Where everything is} (branch \code{experiments/bundle\_C}): notes and tables in \code{docs/backlog/E09a/}, \code{E09b/}, \code{E09c/}; this report and the joint table in \code{docs/backlog/E09\_report/}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}
