@@ -1,0 +1,5 @@
+c,n,leader,f1,runner_up,f1_runner_up,diff,lo,hi,worlds,wins,losses,verdict,worst_lo,worst_hi
+4,1000,JCI-FCI,0.7363,FCI,0.727,0.0093,-0.004,0.023,10,4,1,unclear,,
+4,5000,FCI,0.742,JCI-FCI,0.742,0.0,0.0,0.0,10,0,0,unclear,,
+10,1000,FCI,0.4657,JCI-FCI,0.4556,0.0101,-0.0028,0.0234,10,6,2,unclear,,
+10,5000,JCI-FCI,0.4143,FCI,0.4133,0.001,0.0,0.0029,9,1,0,unclear,-0.0746,0.0254

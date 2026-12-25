@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newcommand{\bi}{$\leftrightarrow$}
+
+\title{\textbf{Can the classical methods cope with a hidden cause?}\\[4pt]\large Task E10 (FCI, JCI-FCI and GES), in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{25 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The question.} A hidden cause fools the computer into drawing links that do not exist. Our paper studies one fix: guess the hidden cause. A reviewer will ask: \emph{what about the well-known methods that guess nothing?} E10 tests three of them, FCI, JCI-FCI and GES, in worlds where all relations are straight lines.
+
+\textbf{The answer, in four sentences.}
+\begin{enumerate}
+\item \textbf{None of the three solves the problem.} When each hidden cause pushes 10 variables, their scores are between 0.39 and 0.47 out of 1. With the hidden cause known, the score would be 0.98.
+\item \textbf{FCI is too suspicious.} It draws few false links, but it blames the hidden cause for up to half of the real links.
+\item \textbf{GES is too trusting.} It finds nearly all real links, and adds 23 to 84 false ones.
+\item \textbf{FCI is also slow.} One run out of 110 did not finish within the 2-hour limit.
+\end{enumerate}
+
+\textbf{For the paper.} We can fill the classical rows of Table 3. They support the message that hidden causes are a real difficulty for standard tools. They do not make our proxies look like a cure: LRpS + GES, the winner of E08, is still far ahead of everything.
+
+\textbf{Is it solid?} 40 computing jobs, no error, 10 worlds per setting. The rules for reading the results were written and published before the first run. One cell is empty by design (GES with $c=10$ and 5,000 rows).
+\end{plain}
+
+\section{Reminder: the few notions needed}
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+\begin{itemize}
+\item \textbf{Hidden cause}: the sun. \textbf{$c$}: how many recorded variables it pushes. Here 4 or 10.
+\item \textbf{World}: one simulated data set of which we know the truth. Here: 30 variables, 3 hidden causes, about 29 real links.
+\item \textbf{PC}: the usual algorithm. It ignores the hidden sun. \textbf{True sun given}: PC with the real hidden cause. Impossible in real life, but it shows the best we can hope for.
+\item \textbf{Proxy}: a guess of the sun made by a program. \textbf{There is no proxy in E10.}
+\end{itemize}
+
+\section{The three methods, one by one}
+\textbf{GES: ``nothing is hidden''.} GES tries many graphs and keeps the one that best explains the data without being too complicated. It assumes that every important variable was recorded. If ice cream and sunburns move together, some link \emph{must} explain it, so it draws one.
+
+\textbf{FCI: ``something may be hidden''.} FCI was invented for our problem. It has a special mark:
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+ice cream \bi{} sunburns & ``a hidden cause explains this; neither causes the other''\\
+sun cream $\rightarrow$ sunburns & ``the first one causes the second''\\
+\end{tabular}
+\end{center}
+So FCI can say ``I see the connection, but it is not a real link''. We take it at its word: \textbf{a \bi{} is not counted as a link.}
+
+\textbf{JCI-FCI: FCI with the context drawn in the graph.} Our data come from 10 recorded situations (think of 10 cities). FCI corrects for the city in every test. JCI-FCI treats the city as one more variable.
+
+\begin{maths}[The score F1, with real numbers]
+Take $c=4$ and 5,000 rows. There are 28.8 real links on average.
+
+\textbf{FCI} finds 20.6 real links, misses 8.2 and draws 5.9 false ones.
+\[F1=\frac{2\times\text{found}}{2\times\text{found}+\text{false}+\text{missed}}=\frac{2\times20.6}{2\times20.6+5.9+8.2}\approx0.74\]
+\textbf{GES} finds 28.4, misses only 0.4, but draws 26.9 false ones.
+\[F1=\frac{2\times28.4}{2\times28.4+26.9+0.4}\approx0.68\]
+Two opposite failures, two similar scores. That is why we also look at the mistakes one by one.
+\end{maths}
+
+\section{What we found}
+We ran each method in 10 worlds, for $c=4$ and $10$, with 1,000 and 5,000 rows. ``Better'' or ``worse'' means that the average difference over the worlds is clearly not zero (its 95\% interval excludes 0). Otherwise we say ``unclear''.
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{figures/e10_scores.pdf}
+\caption{Score of the graph for each method. FCI, JCI-FCI and GES come from E10. The three rows above them come from E08, on the same 10 worlds, and are shown for context. Hollow dots: the score if a \bi{} counted as a link.}\label{fig:scores}\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}\toprule
+ & \multicolumn{2}{c}{$c=4$} & \multicolumn{2}{c}{$c=10$}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Rows of data & 1,000 & 5,000 & 1,000 & 5,000\\\midrule
+FCI & 0.73 & 0.74 & 0.47 & 0.41 (9 of 10 worlds)\\
+JCI-FCI & 0.74 & 0.74 & 0.46 & 0.40\\
+GES & 0.70 & 0.68 & 0.39 & \emph{not run}\\\midrule
+\emph{For context (E08):} PC & 0.81 & 0.79 & 0.55 & 0.48\\
+\emph{For context (E08):} LRpS + GES & 0.89 & 0.87 & 0.89 & 0.93\\
+\emph{For context (E08):} true sun given & 0.97 & 0.98 & 0.98 & 0.99\\\bottomrule
+\end{tabular}
+
+{\small F1, average over worlds. Intervals are in \code{regime.csv}.}
+\end{center}
+
+\begin{itemize}
+\item \textbf{FCI and JCI-FCI are tied everywhere.} How the city enters does not matter for the score. It matters for speed: at $c=10$, JCI-FCI is two to three times faster.
+\item \textbf{GES is worse than both} in two of the three settings where it ran, and unclear in the third.
+\item \textbf{All three are below PC on these worlds}, the algorithm that ignores the problem. For FCI, this depends on how we count (Section~\ref{sec:fair}).
+\end{itemize}
+
+\subsection{Two opposite ways to fail}
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{figures/e10_mistakes.pdf}
+\caption{Top: what happens to the 29 real links. Bottom: the false links. FCI is left out because it looks like JCI-FCI.}\label{fig:mistakes}\end{figure}
+
+\textbf{FCI blames the sun too often.} Look at the orange bars in Figure~\ref{fig:mistakes}. With $c=10$ and 5,000 rows, JCI-FCI finds 11 real links, marks 15 real links with \bi{}, and does not see 3. So it \emph{noticed} most of them, and then explained them away.
+
+\begin{example}[Too suspicious]
+Sun cream really prevents sunburns. But on sunny days both columns are also pushed by the sun. FCI sees that something hidden is going on nearby, and concludes: ``the sun explains it, there is no real link''. It throws away a true link together with the false ones.
+\end{example}
+
+\textbf{GES trusts everything.} With $c=10$ and 1,000 rows it finds 28 of 29 real links and draws 84 false ones: 66 between variables that share a hidden cause, and 18 between variables that share none.
+
+\textbf{More data does not help.} With five times more rows, FCI-type scores do not clearly improve at $c=4$. At $c=10$, JCI-FCI gets clearly worse ($-0.06$). FCI falls too ($-0.07$), but one missing world keeps us from being sure. More data makes the trace of the sun easier to see, and more real links end up marked \bi{}.
+
+\subsection{Is our way of counting unfair to FCI?}\label{sec:fair}
+Two fair objections, and what we checked.
+
+\textbf{Objection 1: ``count a \bi{} as a link''.} Then FCI rises to 0.80--0.81 at $c=4$ and 0.53--0.59 at $c=10$. That is level with PC at $c=4$, and above it by 0.05 at $c=10$. So \textbf{``FCI is worse than PC'' is true only with our counting rule.} With both rules, it stays well below LRpS + GES. But this reading throws away the very mark FCI was invented for.
+
+\textbf{Objection 2: ``FCI answers a slightly different question''.} True. If ice cream acts on sunburns \emph{through} a third variable, and they share the sun, FCI is allowed to draw a direct arrow. We call it a false link. I computed the graph a perfect FCI would aim at in each world: under our rule it would score 0.97 at $c=4$ and 0.83 at $c=10$. The real FCI gets 0.74 and 0.41. At most 0.5 of its false links per graph are of this legitimate kind. So the rule costs a little at $c=10$ and explains only a small part of the gap. \emph{This check was added after seeing the results.}
+
+\subsection{Time: a result in itself}
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}\toprule
+Typical time per world (longest) & $c=4$, 1,000 & $c=4$, 5,000 & $c=10$, 1,000 & $c=10$, 5,000\\\midrule
+FCI & 0.7 s (10 s) & 6 s (50 s) & 10 s (69 s) & 19 min (over 2 h)\\
+JCI-FCI & 0.3 s (5 s) & 1.6 s (16 s) & 5 s (32 s) & 7 min (53 min)\\
+GES & 0.7 s (1.2 s) & 1.0 s (1.6 s) & 6 s (144 s) & \emph{not run}\\\bottomrule
+\end{tabular}\end{center}
+
+\begin{careful}[Three kinds of empty cell]
+\begin{itemize}
+\item \textbf{Did not finish:} FCI, one world, $c=10$, 5,000 rows. The 0.41 is an average over the other nine. It is slightly flattering, because the missing world is a hard one: JCI-FCI scores only 0.25 there, its worst result.
+\item \textbf{Not run:} GES, $c=10$, 5,000 rows. Our settings file excludes it. This is our choice, not a failure of GES.
+\item \textbf{Failed with an error:} none.
+\end{itemize}
+\end{careful}
+
+\section{What to do with this}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+Standard methods do not solve hidden causes here: at most 0.47 at $c=10$, against 0.98 with the cause known. & Nothing works without a proxy. (LRpS + GES uses no proxy and reaches 0.93.)\\
+When a \bi{} is read as ``no link'', FCI scores below PC. & FCI is worse than PC, full stop. (With the other reading it is level or better.)\\
+FCI marks many real links as due to a hidden cause. & FCI ignores hidden causes. (Of its 43 \bi{} at $c=10$, 27 are right.)\\
+FCI hit a 2-hour limit in 1 world of 10, on our laptop. & FCI cannot handle 30 variables. (Another program or machine may be faster.)\\
+GES adds many false links. & GES did not finish at $c=10$ with 5,000 rows. (We did not run it.)\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{My recommendations for the paper.}
+\begin{enumerate}
+\item In Table 3, show JCI-FCI, and either drop FCI or write ``9 of 10 worlds'' next to its number. The two are tied, and JCI-FCI always finished.
+\item State the counting rule for \bi{} in the caption, and give the other version in the appendix. A reviewer who knows FCI will ask.
+\item These rows have 10 worlds; the E08 rows have 20. Say so, or compare on the 10 common worlds, as in this report.
+\item Point out GES against LRpS + GES (0.39 and 0.89 at $c=10$, 1,000 rows). The search is the same. What changes everything is the cleaning of the hidden cause beforehand.
+\item Consider filling the empty GES cell. With 1,000 rows, the longest run took 144 seconds, so it looks affordable. It is not part of E10 as written, so I did not run it.
+\end{enumerate}
+
+\section{How far to trust these numbers}
+\begin{itemize}[itemsep=0pt,topsep=0pt,parsep=1pt]
+\item \textbf{Same code, same settings.} The backlog command and configuration file, unmodified. Commit \code{de94c69}. It took 2 h 53 min.
+\item \textbf{Partly known already.} A pilot in December ran FCI and JCI-FCI on these same worlds with 5,000 rows. E10 confirms it (0.74 and 0.40). New here: the 1,000-row cells, and GES at $c=4$ and $10$.
+\item \textbf{Scores recomputed.} I recounted F1 and false links from all saved graphs with separate code. Same numbers. The project's 97 automatic checks pass.
+\item \textbf{FCI does not repeat exactly.} I reran 30 of the 40 jobs. GES was identical. FCI changed slightly in some worlds, because the library visits its variables in an order that Python shuffles at each start. Averages move by 0.004 at most, so no conclusion depends on it.
+\item \textbf{Small and narrow.} 10 worlds per setting, straight-line relations only, 30 variables, 3 hidden causes, one type of graph. Intervals are not corrected for the number of comparisons.
+\end{itemize}
+
+\textbf{Where everything is} (branch \code{experiments/bundle\_C}): note, tables and scripts in \code{docs/backlog/E10/}; this report and the Table 3 rows in \code{docs/backlog/E10\_report/}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}
