@@ -1,0 +1,100 @@
+rule,source,proxy,c,statistic,mean,lo,hi,worlds,met,share_up,mean_abs
+X1,sweep,pca,4,"false links, split / full",0.99636,0.99148,1.0006,20,True,,
+X2,sweep,pca,4,"F1, split - full",0.00045217,-0.0016975,0.002292,20,True,,
+-,sweep,pca,4,"T_missed, split - full",0,-0.15,0.15,20,,,
+-,sweep,pca,4,"C_linked, split - full",0.05,0,0.15,20,,,
+-,sweep,pca,4,"O_linked, split - full",-0.35,-0.75,-0.05,20,,,
+-,sweep,pca,4,"leak_edges, split - full",-0.00029431,-0.00047051,-0.00013032,20,,,
+-,sweep,pca,4,"leak_nonadj, split - full",-0.00025472,-0.00038582,-0.00012975,20,,,
+-,sweep,pca,4,"span_r2, split - full",-0.00038419,-0.00065088,-0.00019637,20,,,
+X1,sweep,pca,10,"false links, split / full",0.99761,0.99432,1.001,20,True,,
+X2,sweep,pca,10,"F1, split - full",0.0015709,0.00031005,0.0031664,20,True,,
+-,sweep,pca,10,"T_missed, split - full",-0.1,-0.25,0,20,,,
+-,sweep,pca,10,"C_linked, split - full",-0.1,-0.35,0.15,20,,,
+-,sweep,pca,10,"O_linked, split - full",-0.15,-0.45,0.1,20,,,
+-,sweep,pca,10,"leak_edges, split - full",-2.8331e-05,-0.00010108,4.4571e-05,20,,,
+-,sweep,pca,10,"leak_nonadj, split - full",-2.7758e-05,-7.822e-05,2.1853e-05,20,,,
+-,sweep,pca,10,"span_r2, split - full",-0.00018632,-0.00028434,-9.6981e-05,20,,,
+X1,sweep,pca,18,"false links, split / full",0.99963,0.99811,1.0011,20,True,,
+X2,sweep,pca,18,"F1, split - full",8.8344e-05,-0.00016357,0.00035255,20,True,,
+-,sweep,pca,18,"T_missed, split - full",0,0,0,20,,,
+-,sweep,pca,18,"C_linked, split - full",-0.05,-0.25,0.15,20,,,
+-,sweep,pca,18,"O_linked, split - full",0,0,0,20,,,
+-,sweep,pca,18,"leak_edges, split - full",-1.8046e-05,-5.9115e-05,1.5442e-05,20,,,
+-,sweep,pca,18,"leak_nonadj, split - full",-9.6155e-06,-3.2355e-05,1.0647e-05,20,,,
+-,sweep,pca,18,"span_r2, split - full",-5.2169e-05,-8.0924e-05,-2.2336e-05,20,,,
+X1,sweep,ivae,4,"false links, split / full",0.94702,0.89585,1.001,20,False,,
+X2,sweep,ivae,4,"F1, split - full",0.024308,0.0051867,0.04363,20,True,,
+-,sweep,ivae,4,"T_missed, split - full",-0.85,-1.6,-0.15,20,,,
+-,sweep,ivae,4,"C_linked, split - full",0.45,-0.25,1.2,20,,,
+-,sweep,ivae,4,"O_linked, split - full",-3.25,-6.35,-0.3,20,,,
+-,sweep,ivae,4,"leak_edges, split - full",-0.0034348,-0.0069082,-0.00032846,20,,,
+-,sweep,ivae,4,"leak_nonadj, split - full",-0.0055946,-0.012762,0.00067716,20,,,
+-,sweep,ivae,4,"span_r2, split - full",-0.019205,-0.039795,-0.001962,20,,,
+X1,sweep,ivae,10,"false links, split / full",0.99317,0.97568,1.0086,20,True,,
+X2,sweep,ivae,10,"F1, split - full",-0.001923,-0.0089545,0.0056736,20,True,,
+-,sweep,ivae,10,"T_missed, split - full",0.25,-0.25,0.7,20,,,
+-,sweep,ivae,10,"C_linked, split - full",-0.2,-1.8,1,20,,,
+-,sweep,ivae,10,"O_linked, split - full",-0.4,-1.35,0.55,20,,,
+-,sweep,ivae,10,"leak_edges, split - full",0.00049315,-0.00056029,0.0015493,20,,,
+-,sweep,ivae,10,"leak_nonadj, split - full",0.0006451,-4.8721e-05,0.0013501,20,,,
+-,sweep,ivae,10,"span_r2, split - full",-0.0093002,-0.016003,-0.0041155,20,,,
+X1,sweep,ivae,18,"false links, split / full",0.9992,0.98397,1.0157,20,True,,
+X2,sweep,ivae,18,"F1, split - full",-0.0036876,-0.0089107,0.0014952,20,True,,
+-,sweep,ivae,18,"T_missed, split - full",0.4,0.05,0.75,20,,,
+-,sweep,ivae,18,"C_linked, split - full",0.15,-1.7,2.1,20,,,
+-,sweep,ivae,18,"O_linked, split - full",-0.25,-1.2,0.6,20,,,
+-,sweep,ivae,18,"leak_edges, split - full",0.00072443,0.00050702,0.0010045,20,,,
+-,sweep,ivae,18,"leak_nonadj, split - full",0.00055386,0.00039416,0.0007391,20,,,
+-,sweep,ivae,18,"span_r2, split - full",-0.0062253,-0.0075848,-0.0051086,20,,,
+X3,checks,pca,4,"|leftover| of C pairs, split / full",0.99753,0.99583,0.99896,20,True,,
+-,checks,pca,4,"signed leftover of C pairs, split - full",0.00061827,0.00023499,0.0011211,20,,,
+X4,checks,pca,4,"signed leftover of C pairs, lpo - full",0.16277,0.12912,0.19679,20,True,1,
+X3,checks,pca,10,"|leftover| of C pairs, split / full",0.99906,0.99873,0.99934,20,True,,
+-,checks,pca,10,"signed leftover of C pairs, split - full",0.00014653,9.9628e-05,0.00019864,20,,,
+X4,checks,pca,10,"signed leftover of C pairs, lpo - full",0.14763,0.14086,0.15434,20,True,1,
+X3,checks,pca,18,"|leftover| of C pairs, split / full",0.99961,0.99952,0.9997,20,True,,
+-,checks,pca,18,"signed leftover of C pairs, split - full",3.1087e-05,2.4493e-05,3.8875e-05,20,,,
+X4,checks,pca,18,"signed leftover of C pairs, lpo - full",0.10397,0.10087,0.10691,20,True,1,
+X3,checks,ivae,4,"|leftover| of C pairs, split / full",0.97554,0.92254,1.0302,20,True,,
+-,checks,ivae,4,"signed leftover of C pairs, split - full",0.021847,0.0027994,0.04257,20,,,
+X4,checks,ivae,4,"signed leftover of C pairs, lpo - full",0.15166,0.11884,0.18738,20,True,1,
+noise,checks,ivae,4,"skel_f1, retrained - full",0.017824,-0.00099161,0.040342,20,,,0.032424
+noise,checks,ivae,4,"skel_f1, split - full",0.024308,0.0051867,0.04363,20,,,0.041574
+noise,checks,ivae,4,"abs_C, retrained - full",0.0078832,0.0013983,0.015627,20,,,0.010449
+noise,checks,ivae,4,"abs_C, split - full",-0.0049176,-0.015561,0.0060065,20,,,0.018168
+noise,checks,ivae,4,"signed_C, retrained - full",0.012638,-0.0011271,0.031661,20,,,0.017505
+noise,checks,ivae,4,"signed_C, split - full",0.021847,0.0027994,0.04257,20,,,0.031378
+noise,checks,ivae,4,"false_links, retrained - full",-1.9,-4.9,0.70125,20,,,4.6
+noise,checks,ivae,4,"false_links, split - full",-2.8,-5.75,0.05,20,,,5.8
+noise,checks,ivae,4,"T_recall, retrained - full",0.018335,-0.003219,0.040753,20,,,0.037651
+noise,checks,ivae,4,"T_recall, split - full",0.028899,0.0040104,0.054011,20,,,0.050156
+X3,checks,ivae,10,"|leftover| of C pairs, split / full",0.99378,0.97048,1.0103,20,True,,
+-,checks,ivae,10,"signed leftover of C pairs, split - full",0.0021853,3.5366e-05,0.005594,20,,,
+X4,checks,ivae,10,"signed leftover of C pairs, lpo - full",0.17218,0.15814,0.18549,20,True,1,
+noise,checks,ivae,10,"skel_f1, retrained - full",-0.0060416,-0.013693,0.0020361,20,,,0.016064
+noise,checks,ivae,10,"skel_f1, split - full",-0.001923,-0.0089545,0.0056736,20,,,0.014043
+noise,checks,ivae,10,"abs_C, retrained - full",0.0011314,0.00032356,0.0019519,20,,,0.0016655
+noise,checks,ivae,10,"abs_C, split - full",-0.00062331,-0.0029199,0.0010451,20,,,0.0023789
+noise,checks,ivae,10,"signed_C, retrained - full",-0.00049963,-0.0014911,0.00047718,20,,,0.0016972
+noise,checks,ivae,10,"signed_C, split - full",0.0021853,3.5366e-05,0.005594,20,,,0.0032612
+noise,checks,ivae,10,"false_links, retrained - full",0.15,-1.7,1.9,20,,,3.65
+noise,checks,ivae,10,"false_links, split - full",-0.6,-2.1,0.75,20,,,2.6
+noise,checks,ivae,10,"T_recall, retrained - full",-0.015829,-0.031402,0.0013381,20,,,0.029638
+noise,checks,ivae,10,"T_recall, split - full",-0.0097757,-0.026483,0.0080171,20,,,0.033355
+X3,checks,ivae,18,"|leftover| of C pairs, split / full",1.0094,1.0057,1.0132,20,True,,
+-,checks,ivae,18,"signed leftover of C pairs, split - full",-0.00039165,-0.00072788,-6.6118e-05,20,,,
+X4,checks,ivae,18,"signed leftover of C pairs, lpo - full",0.11931,0.11548,0.12294,20,True,1,
+noise,checks,ivae,18,"skel_f1, retrained - full",-0.0017893,-0.0069074,0.0032357,20,,,0.0088616
+noise,checks,ivae,18,"skel_f1, split - full",-0.0036876,-0.0089107,0.0014952,20,,,0.010029
+noise,checks,ivae,18,"abs_C, retrained - full",0.00062293,0.00041865,0.00084544,20,,,0.00062293
+noise,checks,ivae,18,"abs_C, split - full",0.000627,0.0003823,0.00087227,20,,,0.0007007
+noise,checks,ivae,18,"signed_C, retrained - full",-0.00048913,-0.00082496,-0.00015466,20,,,0.00069787
+noise,checks,ivae,18,"signed_C, split - full",-0.00039165,-0.00072788,-6.6118e-05,20,,,0.00062986
+noise,checks,ivae,18,"false_links, retrained - full",-0.3,-2.4512,1.9,20,,,3.5
+noise,checks,ivae,18,"false_links, split - full",-0.1,-2,1.95,20,,,3.5
+noise,checks,ivae,18,"T_recall, retrained - full",-0.0080574,-0.023484,0.0074002,20,,,0.024535
+noise,checks,ivae,18,"T_recall, split - full",-0.014175,-0.026034,-0.0029956,20,,,0.02033
+X5,checks,pca,4,"signed leftover, pure children",-0.33332,-0.33332,-0.33332,6,True,,
+X5,checks,pca,10,"signed leftover, pure children",-0.11111,-0.11111,-0.11111,6,True,,
+X5,checks,pca,18,"signed leftover, pure children",-0.058822,-0.058822,-0.058822,6,True,,

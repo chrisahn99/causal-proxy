@@ -1,0 +1,175 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+
+\title{\textbf{If the guesser never sees the row it guesses, does the error go away?}\\[4pt]\large Task E15 (negative control: splitting the rows), in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{26 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The question.} Our guess of the hidden cause makes a precise error. A natural objection is: ``you train the guesser and use it on the same rows, so of course it cheats. Split the rows and the problem will go away.'' E15 tests that objection.
+
+\textbf{The answer: no, it does not go away.} We expected this. We compared the usual way (train on all rows) with the split way (each row is guessed by a program that never saw it) on 60 simulated worlds.
+\begin{itemize}
+\item With \textbf{PCA}, nothing moves. False links per graph: 82.4 against 82.1, 104.5 against 104.3, 135.4 against 135.3.
+\item With the neural network \textbf{iVAE}, almost nothing moves either: 52.9 against 50.1, 87.8 against 87.2, 124.7 against 124.6.
+\end{itemize}
+
+\textbf{One of our bars was missed, by a hair.} For the iVAE, when each hidden cause pushes only 4 variables, splitting removes about 5\% of the false links. We had asked for proof that less than 10\% is lost, and the data only prove ``less than 10.4\%''. So, by the letter of the rule fixed in advance, the answer is ``yes in 5 settings out of 6''.
+
+\textbf{We then looked for the reason.} The 5\% gain is real, but it does not come from hiding rows. Gluing together five networks that all saw \emph{every} row gives at least the same gain.
+
+\textbf{Why it had to be so.} The error does not come from \emph{memorising rows}. It comes from \emph{which columns the guesser looks at}. Splitting rows changes the first and leaves the second untouched. Hiding the two tested columns, on the contrary, changes the error at once, in all 120 comparisons.
+\end{plain}
+
+\section{Reminder: the few notions needed}
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+\begin{itemize}
+\item \textbf{Hidden cause}: the sun. \textbf{$c$} is the number of recorded variables it pushes. Here $c=4$, 10 or 18.
+\item \textbf{Guesser} (encoder): a program that guesses the sun of each day from the recorded columns. Its guess is the \textbf{proxy}. We use two: PCA (simple) and iVAE (a neural network).
+\item \textbf{Paying the bill}: the sun makes ice cream and sunburns move together by some amount, the \emph{bill}. Accounting for the guess pays it. What remains is the \textbf{leftover}. It should be 0. Paying too much leaves a negative leftover, paying too little a positive one. Both create false links.
+\item \textbf{Sees all} or \textbf{tested pair hidden}: may the guesser look at the two columns being tested? In E15, both versions see all columns.
+\item \textbf{F1}: score of a graph, from 0 (bad) to 1 (perfect).
+\item \textbf{World}: one simulated data set of which we know the truth. A table has one \emph{row} per day and one \emph{column} per variable.
+\end{itemize}
+
+\section{The objection, and what ``splitting the rows'' means}
+In machine learning, a program tested on the rows it was trained on can look better than it is, because it may have memorised them. The standard cure is \textbf{cross-fitting}:
+\begin{enumerate}
+\item Cut the 5,000 days into 5 groups of 1,000.
+\item Train a guesser on groups 2 to 5 and use it to guess the sun for group 1.
+\item Do the same for each group. In the end, every day was guessed by a program that never saw that day.
+\end{enumerate}
+
+\begin{careful}[The catch]
+On Friday, the guesser that never saw Friday still reads \emph{Friday's ice-cream sales} to guess Friday's sun. It has to: that is its input. It did not \emph{learn} from Friday, but it does \emph{look at} Friday.
+\end{careful}
+
+\begin{maths}[Follow one day by hand, with $c=4$]
+The sun pushes 4 variables. Each one is the sun plus its own private luck, both of variance 1. The best guess of the sun is the sum of the four columns divided by 5.
+
+\textbf{One day.} On Friday a school trip buys a lot of ice cream: private luck $+2$, nothing to do with the sun. The guess of the sun rises by $\frac25=0.4$, for no good reason. Was Friday in the training rows? It does not matter. The recipe ``add up and divide by 5'' is the same either way.
+
+\textbf{All days.} The bill between ice cream and sunburns is 1. The guess goes with each of them by 1 and has variance $\frac45$, so it pays $\frac{1\times1}{4/5}=1.25$. That is too much: $-0.25$ is left. Each variable started with variance 2 and keeps $2-1.25=0.75$. As a correlation, the leftover is $-0.25/0.75=\mathbf{-0.333}$. In general, it is $-\frac1{c-1}$.
+\end{maths}
+
+Splitting can only change the recipe. With 4,000 training rows instead of 5,000, the recipe hardly moves. So we predicted: same error, same graphs.
+
+\section{What we ran}
+\textbf{The task itself.} 20 worlds for each $c$, so 60 worlds, each with 30 variables, 3 hidden causes and 5,000 rows. On each world: no guesser, PCA and iVAE trained on all rows, PCA and iVAE with split rows. That is 300 jobs. None failed.
+
+\textbf{Checks I added.} The task only gives the final graphs. I also wanted to see the error itself, and to be sure that our measure \emph{could} have seen a change. So, on the same worlds, I measured the leftover directly, and added guessers that do not see the tested pair.
+
+I wrote down what would count as ``the error stays'' before any of these runs.
+
+\section{Results}
+\subsection{The graphs do not get better}
+\begin{figure}[H]\centering\includegraphics[width=.84\linewidth]{figures/false_links.pdf}
+\caption{One point per world. Points on the line: the same number of false links with and without splitting.}\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}llrrrrr@{}}\toprule
+ & & \multicolumn{2}{c}{False links} & Split / all & \multicolumn{2}{c}{F1}\\
+ & & all rows & split & [95\% interval] & all rows & split\\\midrule
+PCA & $c=4$ & 82.4 & 82.1 & 1.00 [0.99, 1.00] & 0.24 & 0.24\\
+ & $c=10$ & 104.5 & 104.3 & 1.00 [0.99, 1.00] & 0.26 & 0.26\\
+ & $c=18$ & 135.4 & 135.3 & 1.00 [1.00, 1.00] & 0.24 & 0.24\\\midrule
+iVAE & $c=4$ & 52.9 & 50.1 & \textbf{0.95 [0.896, 1.00]} & 0.40 & 0.42\\
+ & $c=10$ & 87.8 & 87.2 & 0.99 [0.98, 1.01] & 0.31 & 0.31\\
+ & $c=18$ & 124.7 & 124.6 & 1.00 [0.98, 1.02] & 0.27 & 0.26\\\bottomrule
+\end{tabular}
+\end{center}
+The iVAE points scatter a little around the line. That is expected: a neural network starts from random numbers, so two trainings never give exactly the same guess.
+
+\subsection{The error itself does not move}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{figures/leftover.pdf}
+\caption{Average leftover between two variables that share a hidden cause but have no real link. Below 0: paid too much. Above 0: paid too little.}\end{figure}
+
+Blue and orange are nearly the same everywhere. Green is far away: hiding the two tested columns raises the leftover in \emph{every} world, for both guessers. So our measure does react when something that matters changes.
+
+\begin{careful}[Hiding the pair is not a cure]
+Green is \emph{different}, not \emph{right}. The leftover changes sign, and it is often further from 0. This is the known second error, ``paying too little''. The false links do fall a lot at $c=4$ (from 82 to 17 for PCA), but hardly at $c=18$ (from 135 to 123, and not at all for the iVAE).
+\end{careful}
+
+\textbf{Why is blue above 0 at $c=4$?} The formula $-\frac1{c-1}$ is for a good guesser in a simple world. In these worlds, at $c=4$, the hidden causes are hard to find: the guess captures only about a quarter of them. Most of the bill is then simply not paid. The error is a mix of two things there, and splitting changes neither by much.
+
+\subsection{In the simple world, the theory holds to three decimals}
+One hidden cause, $c$ equal variables, no real link, PCA. The formula never mentions which rows were used for training, and it should not:
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+Leftover & Theory & All rows & Rows split\\\midrule
+$c=4$ & $-0.333$ & $-0.333$ & $-0.333$\\
+$c=10$ & $-0.111$ & $-0.111$ & $-0.111$\\
+$c=18$ & $-0.059$ & $-0.059$ & $-0.059$\\\bottomrule
+\end{tabular}
+
+{\small 5,000 rows. With only 300 rows, the results are the same to three decimals.}
+\end{center}
+
+\section{The bar we missed, and what is behind it}
+For the iVAE at $c=4$, splitting removes 2.8 false links out of 52.9. Our rule needed the lower end of the interval above 0.90. It is 0.896. This is a miss, and we report it as one.
+
+Two explanations were possible: luck in the training of the networks, or a real gain. And a real gain could come from two places, because splitting does \emph{two} things at once. It hides rows, and it glues together the guesses of five different networks.
+
+So I ran a follow-up, \textbf{designed after seeing the miss}: the same 20 worlds, five new trainings each, and a third version, the \textbf{patchwork}. It glues five networks like the split version, but each of them saw all the rows. Nothing is hidden.
+
+\begin{center}\small
+\begin{tabular}{@{}lccrc@{}}\toprule
+iVAE, $c=4$, average of 5 trainings & Rows hidden? & Glued? & False links & Change [95\% interval]\\\midrule
+All rows & no & no & 52.6 & \\
+Rows split & yes & yes & 50.3 & $-2.4$ [$-3.8$, $-1.0$]\\
+Patchwork & no & yes & 49.3 & $-3.4$ [$-4.9$, $-1.8$]\\\bottomrule
+\end{tabular}
+\end{center}
+
+The gain is real but small (4.5\%), and \textbf{gluing alone gives at least as much}. Hiding rows adds nothing to the graph (it makes the leftover itself about 2\% smaller, too little to matter). With this larger sample the interval of the ratio is [0.93, 0.98], above the bar. This does not cancel the miss, since the follow-up came afterwards. It explains it.
+
+Why would gluing help a little? My guess is that five imperfect guesses blur each other, so the glued guess follows each column a bit less closely. I did not test this.
+
+Keep the size in mind: without any proxy, the same worlds have 14 false links, not 50.
+
+\section{What to do with this}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+Splitting the rows leaves the error in place: on average, 95\% to 100\% of the false links stay, in every setting tested. & Splitting changes strictly nothing. (iVAE at $c=4$: about 5\% fewer false links.)\\
+The error comes from the columns the guesser reads, not from the rows it learned from. & Hiding the tested columns cures the error. (It replaces it by another one.)\\
+In the simple world, the error is $-\frac1{c-1}$ with split rows too. & The error is always $-\frac1{c-1}$. (Not in the richer worlds.)\\
+All bars were met, except one missed by a hair. & All bars were met.\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{For the paper.} One sentence in Section 7.4 is enough, with the table in the appendix. It answers a reviewer who asks ``did you try cross-fitting?''. The honest number to give is the range of the ratio: 0.95 to 1.00.
+
+\section{How far to trust these numbers}
+\begin{itemize}
+\item \textbf{Official settings, unmodified.} Commit \code{7ab78aa}; its code and settings are those of the common version \code{9ae4df0}. My checks trained all the guessers again and found the same graph scores in all 240 cases. The project's 97 automatic tests pass.
+\item \textbf{Straight-line relations only}, one table size (5,000 rows, 30 variables), 5 groups. The 300-row check covers PCA in the simple world only.
+\item \textbf{Little to memorise.} The iVAE here is small, and 5,000 rows is plenty. With a big network and few rows, memorising could add a \emph{second} error, and splitting could then help with that one. We did not test it.
+\item \textbf{The worlds are not new.} They are those of the big comparison table (seeds 0 to 19), on purpose, so that results can be paired.
+\item \textbf{Before and after.} Fixed before: the five rules and their bars. Done after: the patchwork follow-up, at $c=4$ only.
+\end{itemize}
+
+\textbf{Where everything is} (repository \code{causal-proxy}, branch \code{experiments/bundle\_B}): \code{docs/backlog/E15/}. Start with \code{NOTE.md}; the rules are in \code{READING\_RULE.md} and their results in \code{rules.csv}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}

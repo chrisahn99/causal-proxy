@@ -1,0 +1,19 @@
+metric,comparison,mean_x,mean_y,mean,lo,hi,worlds
+false_links,split - full,50.26,52.63,-2.37,-3.83,-1.02,20
+false_links,split / full,50.26,52.63,0.95497,0.92784,0.98041,20
+false_links,patchwork - full,49.26,52.63,-3.37,-4.89,-1.84,20
+false_links,patchwork / full,49.26,52.63,0.93597,0.90799,0.96405,20
+false_links,split - patchwork,50.26,49.26,1,0.16,2.13,20
+false_links,split / patchwork,50.26,49.26,1.0203,1.0033,1.044,20
+skel_f1,split - full,0.42367,0.40387,0.019799,0.010597,0.029638,20
+skel_f1,patchwork - full,0.42902,0.40387,0.025147,0.015154,0.036059,20
+skel_f1,split - patchwork,0.42367,0.42902,-0.0053476,-0.011615,0.0001097,20
+T_recall,split - full,0.73619,0.71467,0.021526,0.010302,0.033644,20
+T_recall,patchwork - full,0.73833,0.71467,0.02366,0.011506,0.037495,20
+T_recall,split - patchwork,0.73619,0.73833,-0.0021347,-0.010736,0.0062607,20
+abs_C,split - full,0.19893,0.20537,-0.0064362,-0.010336,-0.0027546,20
+abs_C,split / full,0.19893,0.20537,0.96866,0.95016,0.9865,20
+abs_C,patchwork - full,0.20301,0.20537,-0.0023582,-0.0074529,0.002463,20
+abs_C,patchwork / full,0.20301,0.20537,0.98852,0.9644,1.0124,20
+abs_C,split - patchwork,0.19893,0.20301,-0.004078,-0.0076611,-0.00070575,20
+abs_C,split / patchwork,0.19893,0.20301,0.97991,0.96189,0.99655,20
