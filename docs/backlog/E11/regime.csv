@@ -1,0 +1,4 @@
+c,method,planned,finished,skel_f1,skel_f1_lo,skel_f1_hi,lenient_f1,lenient_f1_lo,lenient_f1_hi,skel_precision,T_recall,T_recall_lo,T_recall_hi,false_links,false_links_lo,false_links_hi,C_linked,O_linked,T_missed,direction_share,direction_share_lo,direction_share_hi,ahp,ahr,cset_precision,cset_recall,cset_f1,seconds_median,seconds_max
+4,CAM-UV,10,10,0.7397,0.7161,0.7648,0.7333,0.7088,0.7583,0.6573,0.8558,0.8092,0.9005,12.9,10.7,15.1025,8.0,4.9,4.3,0.7659,0.7062,0.8247,0.4865,0.6997,0.725,0.1893,0.2849,218.815,367.14
+10,CAM-UV,10,10,0.5254,0.4806,0.5691,0.492,0.4496,0.5302,0.3986,0.789,0.7285,0.8585,34.4,30.1,38.0,30.8,3.6,6.1,0.7011,0.6574,0.7491,0.4408,0.6404,0.9482,0.4945,0.6354,390.515,710.48
+18,CAM-UV,10,10,0.3955,0.364,0.4313,0.3439,0.3195,0.3718,0.269,0.7646,0.7263,0.8018,59.8,55.7,64.1,57.4,2.4,6.8,0.6473,0.5792,0.7158,0.4158,0.6316,0.9875,0.71,0.8196,704.03,1073.41

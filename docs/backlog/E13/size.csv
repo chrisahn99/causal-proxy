@@ -1,0 +1,4 @@
+encoder,largest_k_change,where,full_to_hidden,best_correction_change
+pca,-0.0945,"full, k = 5",0.1821,0.207
+fa,0.0326,"full, k = 2",0.1417,0.1687
+ivae,-0.0441,"full, k = 5",0.1309,0.1719

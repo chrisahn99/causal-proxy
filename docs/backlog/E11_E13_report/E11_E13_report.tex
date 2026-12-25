@@ -1,0 +1,201 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newcommand{\bi}{$\leftrightarrow$}
+
+\title{\textbf{A rival method, and a wrong guess about how many causes are hidden}\\[4pt]\large Tasks E11 (CAM-UV) and E13 (wrong number of latents), in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{25 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+Two separate questions, two separate experiments.
+
+\textbf{E11. Does a method built for our problem do better?} CAM-UV was invented for curved relations \emph{with} hidden causes. A reviewer will ask why we did not try it.
+\begin{itemize}
+\item \textbf{It does not solve the problem.} Its score falls from 0.74 to 0.53 to 0.40 when each hidden cause pushes 4, 10, then 18 variables. With the hidden cause known, the score stays above 0.82.
+\item \textbf{It is about as good as PC,} the usual algorithm that ignores hidden causes: a little worse at 4, no clear difference at 10 and 18.
+\item \textbf{When it says ``something hidden is here'', it is mostly right at 18.} But it says so far too rarely.
+\end{itemize}
+
+\textbf{E13. What if we tell the encoder the wrong number of hidden causes?} In real life nobody knows this number. The truth is 3; we tried 2 and 5.
+\begin{itemize}
+\item \textbf{Our conclusions do not depend on it.} We compared 42 verdicts with those at the true number. 38 are the same, 4 become or stop being ``unclear'', and none is reversed.
+\item \textbf{Asking for 5 usually costs a little,} and sometimes a lot (PCA that sees everything: 0.26 falls to 0.16). \textbf{Asking for 2 mostly changes nothing.}
+\item \textbf{No setting rescues the proxies here.} With 2, 3 or 5, repaired or not, none clearly beats using no proxy at all.
+\end{itemize}
+
+\textbf{For the paper.} E11 fills the CAM-UV row of Table 3. E13 gives one appendix table and one sentence: the results are not an accident of having told the encoder the right number.
+
+\textbf{Is it solid?} No run failed. The rules for reading the results were published before the first run. All scores were recounted, and repeated runs gave the same graphs.
+\end{plain}
+
+\section{Reminder: the few notions needed}
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+\begin{itemize}
+\item \textbf{Hidden cause}: the sun. \textbf{$c$}: how many recorded variables each hidden cause pushes.
+\item \textbf{World}: one simulated data set of which we know the truth. Here: 30 variables, 3 hidden causes, about 29 real links.
+\item \textbf{PC}: the usual algorithm. It ignores the sun. \textbf{True sun given}: PC with the real hidden cause. Impossible in real life, but it shows the best we can hope for.
+\item \textbf{Proxy}: a guess of the sun, made by a program called an \textbf{encoder} (PCA, FA or iVAE).
+\item \textbf{Sees all} or \textbf{pair hidden}: whether the encoder may look at the two variables being tested.
+\item \textbf{F1}: the score of a graph, from 0 to 1. It rewards real links found and punishes false and missed ones.
+\item \textbf{``Clearly''}: the average difference over the worlds is not zero (its 95\% interval excludes 0). Otherwise we say ``unclear''.
+\end{itemize}
+
+\section{E11: CAM-UV, a method made for hidden causes}
+\subsection{How it works}
+Suppose sun cream really acts on sunburns. CAM-UV fits a curve that predicts sunburns from sun cream, and looks at the \textbf{remainder}: what the curve did not explain.
+\begin{itemize}
+\item If the remainder has nothing to do with sun cream any more, the curve explains everything. CAM-UV draws \emph{sun cream $\rightarrow$ sunburns}.
+\item If something is left in \emph{both} directions, no curve is enough. CAM-UV puts a \textbf{mark} on the pair: ``something hidden is involved here''.
+\end{itemize}
+So, like FCI in report E10, it can say ``connected, but I do not claim a link''. We take it at its word: \textbf{a mark is not counted as a link.}
+
+\subsection{What we found}
+We ran it in 10 worlds for each $c$, with 1,000 rows and curved relations.
+
+\begin{figure}[H]\centering\includegraphics[width=.97\linewidth]{figures/e11_scores.pdf}
+\caption{Scores in the same 10 worlds. Only CAM-UV comes from E11. The other rows come from E09 and are shown for context.}\label{fig:e11}\end{figure}
+
+\begin{maths}[The score F1, with real numbers ($c=10$)]
+There are 28.8 real links on average. CAM-UV finds 22.7 of them, misses 6.1, and draws 34.4 false ones.
+\[F1=\frac{2\times\text{found}}{2\times\text{found}+\text{false}+\text{missed}}=\frac{2\times22.7}{2\times22.7+34.4+6.1}\approx0.53\]
+It finds most real links. The false ones pull the score down.
+\end{maths}
+
+\begin{itemize}
+\item \textbf{More confounding, more false links:} 13, then 34, then 60 per graph. The score falls in every one of the 10 worlds, at each step. The true graph is the same at the three values of $c$, so the hidden causes are what changes.
+\item \textbf{Against PC:} clearly worse at $c=4$ ($-0.05$). At $c=10$ the two are level. At $c=18$ CAM-UV is ahead by 0.02, which is not clear.
+\item \textbf{Against our iVAE:} below the version with the pair hidden (by 0.03 to 0.07), above the version that sees all (by 0.08 to 0.32).
+\item \textbf{Direction of the arrows:} 77\%, 70\% and 65\% of the real links it draws point the right way. A coin would give 50\%.
+\end{itemize}
+
+\subsection{Its marks are right, but rare}
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}\toprule
+Average per graph & $c=4$ & $c=10$ & $c=18$\\\midrule
+Pairs that share a hidden cause and have no real link & 16 & 114 & 296\\
+\quad CAM-UV marks them (right) & 0.5 & 7 & 20\\
+\quad CAM-UV draws an arrow (wrong) & 8 & 31 & 57\\
+\quad CAM-UV says nothing (no error) & 8 & 77 & 218\\\midrule
+All marks, wherever they fall & 1.6 & 10 & 22\\\bottomrule
+\end{tabular}\end{center}
+
+At $c=18$, 20 of its 22 marks are on such pairs: when it speaks, it is right. But it draws an arrow on 57 others. At $c=4$ there are fewer than two marks per graph, which is too few to judge.
+
+\begin{example}[A smoke detector with a weak battery]
+When it rings, there is a fire. But for each fire that makes it ring, about three others pass, and the report says ``normal cooking''.
+\end{example}
+
+\begin{careful}[Be fair to CAM-UV]
+CAM-UV assumes that causes \textbf{add up}: the effect of sun cream plus the effect of the hour of the day. In our worlds, all causes are \textbf{mixed} in a small neural network, so the effect of one can depend on the others. CAM-UV was not designed for that. We may say ``it does not solve our worlds''. We may not say ``it does not work''.
+\end{careful}
+
+\section{E13: telling the encoder the wrong number of hidden causes}
+\subsection{The question}
+Before training, an encoder must be told how many hidden causes to look for. Call this number $k$. In all our earlier runs we gave it the right answer, 3. With real data nobody knows it. So: \textbf{did we get our results only because we gave the right number?}
+
+We tried $k=2$ (one cause forgotten), $k=3$ (right) and $k=5$ (two causes that do not exist), with straight-line relations, $c=10$, 5,000 rows and 20 worlds.
+
+\begin{example}[Three suspects]
+Three people committed a crime together. If you tell the police to look for \textbf{two}, one walks free. If you tell them to look for \textbf{five}, they will still bring five, and two innocent people get arrested. What does an encoder ``arrest'' when there is nobody left to find? Often, private details of the very variables we want to test.
+\end{example}
+
+We also tried the three repairs of report E08, in the same words: \textbf{missing spread} (put back the movement that the guess lost), \textbf{calibrated rule} (turn up the volume of a guess made without the pair) and \textbf{half payment} (use only half of the guess).
+
+\subsection{What we found}
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{figures/e13_k.pdf}
+\caption{Score for each encoder, input and repair when $k$ is 2, 3 or 5. Flat lines mean that $k$ does not matter much. The dashed line is PC without any proxy (0.46). Thin bars: 95\% intervals.}\label{fig:k}\end{figure}
+
+\textbf{1. The conclusions survive.} We asked the same yes-or-no questions at each $k$: is the proxy better or worse than no proxy? Does each repair help? Of 42 answers at the wrong $k$, 38 are identical to those at $k=3$. The other 4 move to or from ``unclear''. None goes from ``helps'' to ``hurts'' or back.
+
+\textbf{2. Too many: usually a small cost, sometimes a large one.} With $k=5$, 18 of 21 combinations get worse. For 11 of them the loss is below 0.02, which hardly matters. The largest loss is for PCA that sees all, as trained: 0.10. The others lose 0.04 at most.
+
+\textbf{3. Too few: mostly nothing.} With $k=2$, 16 of 21 combinations show no clear change. Two get slightly \emph{better}: PCA ($+0.04$) and FA ($+0.03$), when they see all and are not repaired. The other three lose between 0.01 and 0.03.
+
+\begin{maths}[What the two extra causes cost: iVAE that sees all, as trained]
+There are 28.8 real links.
+
+With $k=3$ it finds 21.0, misses 7.8 and draws 87.8 false ones:\quad $\displaystyle F1=\frac{42.0}{42.0+87.8+7.8}\approx0.31$
+
+With $k=5$ it finds 18.3, misses 10.5 and draws 93.5 false ones:\quad $\displaystyle F1=\frac{36.6}{36.6+93.5+10.5}\approx0.26$
+
+Both kinds of mistake increase. Without any proxy, the score is 0.46.
+\end{maths}
+
+\textbf{4. What the encoder sees matters more than $k$.} Hiding the tested pair changes the score by 0.13 to 0.18. Choosing the wrong $k$ changes it by 0.03 to 0.10 at most.
+
+\subsection{Why: a better guess, and a worse graph}
+\begin{figure}[H]\centering\includegraphics[width=.82\linewidth]{figures/e13_why.pdf}
+\caption{Proxies as trained, no repair. Left: share of the true sun that the guess explains. Middle: how much of the tested pair's own details ends up in the guess. Right: score of the graph.}\label{fig:why}\end{figure}
+
+Follow the solid blue line (iVAE that sees all) from $k=3$ to $k=5$ in Figure~\ref{fig:why}:
+\begin{itemize}
+\item the guess of the sun gets \textbf{better}: 0.69 to 0.76;
+\item the leak of the tested pair into the guess \textbf{nearly doubles}: 0.043 to 0.083;
+\item the graph gets \textbf{worse}: 0.31 to 0.26.
+\end{itemize}
+
+This is the message of our paper again: \textbf{knowing how well the sun is guessed does not tell you how good the graph will be.} With two empty seats to fill, the encoder fills them partly with details of the variables themselves. The test then ``corrects'' ice cream by a bit of ice cream, and creates false links.
+
+And why can $k=2$ help? Not because the guess is better: it is much worse (0.47). A smaller proxy simply does \textbf{less damage}. Using none at all is better still.
+
+\begin{careful}[Three things not to conclude]
+\begin{itemize}
+\item \textbf{``Too many is worse than too few.''} We tried one too few but \emph{two} too many. The two errors do not have the same size.
+\item \textbf{``The direction of the error explains this.''} E13 measures how \emph{much} leaks, not in which direction. That is the subject of the other tasks.
+\item \textbf{``So $k$ never matters.''} We tested one setting: straight lines, $c=10$, 5,000 rows.
+\end{itemize}
+\end{careful}
+
+\section{What to do with this}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+CAM-UV does not remove the effect of hidden causes in our curved worlds (0.40 at $c=18$, against 0.83 with the cause known). & CAM-UV is worse than PC. (Only at $c=4$.)\\
+Its marks are mostly right at $c=18$, but it misses most of the pairs concerned. & CAM-UV fails in the worlds it was designed for. (Ours break its assumption.)\\
+At $c=10$ and 5,000 rows, our conclusions are the same with 2, 3 or 5 latents. & The proxies are insensitive to $k$. (PCA that sees all goes from 0.30 to 0.16.)\\
+From 3 to 5 latents the sun is guessed better, and encoders that see all give a graph that is no better, or worse. & A smaller $k$ is a remedy. (No proxy at all is better.)\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{My recommendations for the paper.}
+\begin{enumerate}
+\item Put the CAM-UV row in the curved columns of Table 3. Say in the caption that it has 10 worlds (the other rows have 20) and uses its own test.
+\item Next to it, state in one sentence that our worlds mix the causes, which CAM-UV does not assume.
+\item For E13, one appendix table and one sentence in the main text are enough. Figure~\ref{fig:why} is a good candidate if there is room: it shows the main message with three encoders.
+\end{enumerate}
+
+\section{How far to trust these numbers}
+\begin{itemize}[itemsep=0pt,topsep=0pt,parsep=1pt]
+\item \textbf{Same code, same settings.} The two backlog commands and configuration files, unmodified. Commit \code{d69e0d4}. E11 took 31 minutes (the backlog said 10) and E13 took 41 (it said 30).
+\item \textbf{E11 repeated in full.} Same arrows in 30 of 30 worlds. This second run was also needed to record the marked pairs, which the official run does not save.
+\item \textbf{E13 checked twice.} The part with $k=3$ had already been run in E08: 500 of 500 graphs are identical. It is therefore a repetition, not new evidence. I also reran 38 of the 380 jobs from scratch, training included: 146 of 146 graphs identical.
+\item \textbf{Scores recounted} from all saved graphs with separate code. Same numbers.
+\item \textbf{A detail to fix.} CAM-UV needs a library, \code{pygam}, that is on our installation list but missing from the environment used for E08 to E10. I ran E11 in the other project environment (\code{2026-ivae/.venv}) and changed neither.
+\item \textbf{Added after seeing the results:} the comparison of every E13 row with ``no proxy''. The other verdicts were planned.
+\item \textbf{Narrow settings.} 30 variables, 3 hidden causes, one type of graph; E11 has 1,000 rows and 10 worlds per setting. Intervals are not corrected for the number of comparisons, so small isolated differences should not be quoted.
+\end{itemize}
+
+\textbf{Where everything is} (branch \code{experiments/bundle\_C}): notes, tables and scripts in \code{docs/backlog/E11/} and \code{docs/backlog/E13/}; report and Table 3 row in \code{docs/backlog/E11\_E13\_report/}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}

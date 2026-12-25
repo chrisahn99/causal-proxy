@@ -1,0 +1,64 @@
+proxy,correction,k,diff,lo,hi,wins,losses,verdict
+fa hidden,as trained,2,-0.0333,-0.0441,-0.0224,2,18,hurts
+fa hidden,variance,2,-0.0358,-0.0458,-0.0266,2,18,hurts
+fa hidden,calibrated,2,-0.0785,-0.0982,-0.0589,1,19,hurts
+fa hidden,half,2,-0.012,-0.0178,-0.0065,3,17,hurts
+fa hidden,as trained,3,-0.0245,-0.0335,-0.0163,2,18,hurts
+fa hidden,variance,3,-0.0426,-0.0514,-0.0336,0,20,hurts
+fa hidden,calibrated,3,-0.0769,-0.0991,-0.0536,2,18,hurts
+fa hidden,half,3,-0.0136,-0.0206,-0.0061,4,16,hurts
+fa full,as trained,2,-0.1336,-0.1574,-0.1101,0,20,hurts
+fa full,variance,2,-0.0283,-0.0555,0.0006,6,14,unclear
+fa full,half,2,0.0015,-0.0074,0.0108,10,10,unclear
+fa full,as trained,3,-0.1662,-0.19,-0.1416,0,20,hurts
+fa full,variance,3,-0.0245,-0.0556,0.0048,9,11,unclear
+fa full,half,3,0.0025,-0.003,0.008,11,9,unclear
+fa hidden,as trained,5,-0.038,-0.0514,-0.0257,2,18,hurts
+fa hidden,variance,5,-0.0535,-0.0627,-0.0444,0,20,hurts
+fa hidden,calibrated,5,-0.1051,-0.125,-0.084,0,20,hurts
+fa hidden,half,5,-0.0192,-0.0252,-0.0137,1,19,hurts
+fa full,as trained,5,-0.1784,-0.2034,-0.1528,0,20,hurts
+fa full,variance,5,-0.0662,-0.0976,-0.0362,4,16,hurts
+fa full,half,5,-0.0102,-0.0194,-0.0015,5,14,hurts
+ivae hidden,as trained,2,-0.0314,-0.0416,-0.0218,1,19,hurts
+ivae hidden,variance,2,-0.0305,-0.0393,-0.0219,0,20,hurts
+ivae hidden,calibrated,2,-0.0727,-0.0893,-0.0576,0,20,hurts
+ivae hidden,half,2,-0.0128,-0.0186,-0.0068,3,17,hurts
+ivae hidden,as trained,5,-0.0316,-0.0423,-0.0215,3,17,hurts
+ivae hidden,variance,5,-0.0407,-0.0499,-0.0309,2,18,hurts
+ivae hidden,calibrated,5,-0.1058,-0.1251,-0.0872,0,20,hurts
+ivae hidden,half,5,-0.0171,-0.0237,-0.0105,3,17,hurts
+ivae hidden,as trained,3,-0.0234,-0.0327,-0.0141,2,18,hurts
+ivae hidden,variance,3,-0.0282,-0.036,-0.02,2,18,hurts
+ivae hidden,calibrated,3,-0.0781,-0.0986,-0.058,0,20,hurts
+ivae hidden,half,3,-0.013,-0.0177,-0.0079,3,17,hurts
+ivae full,as trained,3,-0.1543,-0.1838,-0.1262,0,20,hurts
+ivae full,variance,3,0.0176,-0.0169,0.0523,11,9,unclear
+ivae full,half,3,0.004,-0.0021,0.0099,12,6,unclear
+ivae full,as trained,2,-0.1423,-0.1639,-0.1215,0,20,hurts
+ivae full,variance,2,-0.0155,-0.0417,0.0123,7,12,unclear
+ivae full,half,2,-0.0002,-0.0077,0.0086,11,9,unclear
+ivae full,as trained,5,-0.1983,-0.226,-0.1693,0,20,hurts
+ivae full,variance,5,-0.0106,-0.0414,0.0195,11,9,unclear
+ivae full,half,5,-0.0079,-0.0156,-0.0005,6,14,hurts
+pca full,as trained,3,-0.204,-0.2327,-0.1763,0,20,hurts
+pca full,variance,3,-0.0118,-0.0347,0.0111,8,12,unclear
+pca full,half,3,0.003,-0.005,0.0106,15,5,unclear
+pca hidden,as trained,3,-0.0219,-0.0336,-0.0111,4,16,hurts
+pca hidden,variance,3,-0.0384,-0.0474,-0.0291,1,19,hurts
+pca hidden,calibrated,3,-0.1227,-0.1464,-0.0998,0,20,hurts
+pca hidden,half,3,-0.0164,-0.0218,-0.0109,2,18,hurts
+pca full,as trained,5,-0.2985,-0.334,-0.2626,0,20,hurts
+pca full,variance,5,-0.0247,-0.0502,0.0017,7,13,unclear
+pca full,half,5,-0.0097,-0.0192,-0.0002,6,14,hurts
+pca hidden,as trained,2,-0.0352,-0.047,-0.0222,3,17,hurts
+pca hidden,variance,2,-0.0359,-0.0462,-0.0253,2,18,hurts
+pca hidden,calibrated,2,-0.1345,-0.1509,-0.1183,0,20,hurts
+pca hidden,half,2,-0.0121,-0.0175,-0.0066,3,17,hurts
+pca full,as trained,2,-0.1604,-0.1849,-0.136,0,20,hurts
+pca full,variance,2,-0.0342,-0.0543,-0.0136,3,16,hurts
+pca full,half,2,0.0052,-0.004,0.0141,13,7,unclear
+pca hidden,as trained,5,-0.0389,-0.0518,-0.0268,2,18,hurts
+pca hidden,variance,5,-0.0538,-0.0617,-0.0459,0,20,hurts
+pca hidden,calibrated,5,-0.1593,-0.1818,-0.1385,0,20,hurts
+pca hidden,half,5,-0.0236,-0.0309,-0.0168,1,19,hurts

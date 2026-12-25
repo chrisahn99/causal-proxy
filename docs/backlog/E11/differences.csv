@@ -1,0 +1,10 @@
+rule,c,what,diff,lo,hi,worlds,wins,losses,verdict
+R2,4,F1: marks as no link minus marks as links,0.0063,-0.0001,0.0124,10,7,3,unclear
+R2,10,F1: marks as no link minus marks as links,0.0334,0.0226,0.0472,10,10,0,marks help
+R2,18,F1: marks as no link minus marks as links,0.0517,0.0413,0.0628,10,10,0,marks help
+R1,10-4,F1,-0.2142,-0.27,-0.1657,10,0,10,falls
+R1,10-4,T-recall,-0.0668,-0.1351,0.0009,10,3,7,unclear
+R1,10-4,false links,21.5,17.3,25.8,10,10,0,rises
+R1,18-10,F1,-0.1299,-0.1643,-0.0986,10,0,10,falls
+R1,18-10,T-recall,-0.0244,-0.0944,0.0364,10,3,5,unclear
+R1,18-10,false links,25.4,19.7,32.4025,10,10,0,rises

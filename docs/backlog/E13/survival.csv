@@ -1,0 +1,22 @@
+rule,proxy,correction,against,diff_k2,lo_k2,hi_k2,verdict_k2,diff_k3,lo_k3,hi_k3,verdict_k3,diff_k5,lo_k5,hi_k5,verdict_k5,survives_k2,survives_k5
+R3a,fa hidden,as trained,"PC, no proxy",-0.0333,-0.0441,-0.0224,hurts,-0.0245,-0.0335,-0.0163,hurts,-0.038,-0.0514,-0.0257,hurts,yes,yes
+R3b,fa hidden,variance,same proxy as trained,-0.0025,-0.0107,0.0045,unclear,-0.0181,-0.0242,-0.0113,hurts,-0.0156,-0.0239,-0.0071,hurts,to or from unclear,yes
+R3b,fa hidden,calibrated,same proxy as trained,-0.0452,-0.0587,-0.0311,hurts,-0.0524,-0.0745,-0.0284,hurts,-0.0671,-0.0842,-0.0501,hurts,yes,yes
+R3b,fa hidden,half,same proxy as trained,0.0213,0.0119,0.0298,helps,0.0109,0.0013,0.0212,helps,0.0188,0.007,0.0316,helps,yes,yes
+R3a,fa full,as trained,"PC, no proxy",-0.1336,-0.1574,-0.1101,hurts,-0.1662,-0.19,-0.1416,hurts,-0.1784,-0.2034,-0.1528,hurts,yes,yes
+R3b,fa full,variance,same proxy as trained,0.1053,0.0793,0.1305,helps,0.1417,0.1163,0.164,helps,0.1122,0.0828,0.1383,helps,yes,yes
+R3b,fa full,half,same proxy as trained,0.1351,0.1119,0.1576,helps,0.1687,0.1453,0.1907,helps,0.1681,0.1446,0.1918,helps,yes,yes
+R3a,ivae hidden,as trained,"PC, no proxy",-0.0314,-0.0416,-0.0218,hurts,-0.0234,-0.0327,-0.0141,hurts,-0.0316,-0.0423,-0.0215,hurts,yes,yes
+R3b,ivae hidden,variance,same proxy as trained,0.0009,-0.0056,0.0087,unclear,-0.0048,-0.0125,0.0039,unclear,-0.0091,-0.0187,0.0001,unclear,yes,yes
+R3b,ivae hidden,calibrated,same proxy as trained,-0.0413,-0.0541,-0.0291,hurts,-0.0547,-0.0738,-0.0344,hurts,-0.0742,-0.0929,-0.0556,hurts,yes,yes
+R3b,ivae hidden,half,same proxy as trained,0.0186,0.0088,0.0292,helps,0.0104,0.0006,0.0217,helps,0.0145,0.0041,0.0249,helps,yes,yes
+R3a,ivae full,as trained,"PC, no proxy",-0.1423,-0.1639,-0.1215,hurts,-0.1543,-0.1838,-0.1262,hurts,-0.1983,-0.226,-0.1693,hurts,yes,yes
+R3b,ivae full,variance,same proxy as trained,0.1268,0.1079,0.1466,helps,0.1719,0.1487,0.1933,helps,0.1878,0.1694,0.2067,helps,yes,yes
+R3b,ivae full,half,same proxy as trained,0.1421,0.1224,0.1621,helps,0.1582,0.1316,0.1843,helps,0.1904,0.1635,0.2165,helps,yes,yes
+R3a,pca full,as trained,"PC, no proxy",-0.1604,-0.1849,-0.136,hurts,-0.204,-0.2327,-0.1763,hurts,-0.2985,-0.334,-0.2626,hurts,yes,yes
+R3b,pca full,variance,same proxy as trained,0.1262,0.1072,0.1456,helps,0.1922,0.1706,0.2156,helps,0.2738,0.2554,0.2919,helps,yes,yes
+R3b,pca full,half,same proxy as trained,0.1656,0.1444,0.186,helps,0.207,0.1777,0.237,helps,0.2888,0.2565,0.3218,helps,yes,yes
+R3a,pca hidden,as trained,"PC, no proxy",-0.0352,-0.047,-0.0222,hurts,-0.0219,-0.0336,-0.0111,hurts,-0.0389,-0.0518,-0.0268,hurts,yes,yes
+R3b,pca hidden,variance,same proxy as trained,-0.0007,-0.0065,0.0048,unclear,-0.0165,-0.0251,-0.0073,hurts,-0.0149,-0.024,-0.0065,hurts,to or from unclear,yes
+R3b,pca hidden,calibrated,same proxy as trained,-0.0993,-0.1135,-0.0841,hurts,-0.1009,-0.1219,-0.0794,hurts,-0.1204,-0.1383,-0.1024,hurts,yes,yes
+R3b,pca hidden,half,same proxy as trained,0.0231,0.0124,0.0325,helps,0.0055,-0.0059,0.0181,unclear,0.0153,0.0067,0.0247,helps,to or from unclear,to or from unclear
