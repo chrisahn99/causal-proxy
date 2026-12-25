@@ -1,0 +1,15 @@
+# E20, second repeat: exact copy of E20_model_seeds.yaml with model seed 2 (the copy that file asks for).
+study: signed
+seeds: [2100, 2101, 2102, 2103, 2104, 2105, 2106, 2107, 2108, 2109, 2110, 2111]
+fixed: {n_samples: 20000, n_observed: 30, n_hidden: 3, expected_degree: 2.0, mechanism: linear, n_envs: 10,
+        env_strength: medium, modulation: variance, u_role: A}
+data:
+  - {hidden_children: [4, 10, 18], n_eval: [5000]}
+proxies:
+  - {kind: vae, encoder: insample}
+  - {kind: ivae, encoder: insample}
+  - {kind: vae, encoder: lpo_blocks, blocks: 5}
+  - {kind: ivae, encoder: lpo_blocks, blocks: 5}
+model_seed: 2
+alpha: 0.01
+max_k: 3
