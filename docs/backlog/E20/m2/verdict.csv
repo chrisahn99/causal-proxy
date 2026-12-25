@@ -1,0 +1,18 @@
+rule,item,value,lo,hi,bar,ok
+D0,moment identities,2.0373e-14,,,1e-08,True
+D1,ivae|full,0.24029,0.21762,0.26188,0.05,True
+D1,ivae|lpo,0.14943,0.12369,0.1749,0.05,True
+D1,vae|full,0.25326,0.23116,0.27516,0.05,True
+D1,vae|lpo,0.14668,0.12178,0.17139,0.05,True
+D2a,ivae|full,0.86911,0.75078,1.0171,1.5,False
+D2a,ivae|lpo,0.61512,0.55583,0.68233,1.5,False
+D2a,vae|full,0.88891,0.79053,1.006,1.5,False
+D2a,vae|lpo,0.58785,0.51966,0.66563,1.5,False
+D2b,ivae|full vs unsigned,0.17385,0.13797,0.2117,0,True
+D2b,ivae|full vs leak,0.29122,0.27107,0.31199,0,True
+D2b,ivae|lpo vs unsigned,0.039887,0.031138,0.048807,0,True
+D2b,ivae|lpo vs leak,0.52177,0.49289,0.54999,0,True
+D2b,vae|full vs unsigned,0.18166,0.14459,0.22021,0,True
+D2b,vae|full vs leak,0.29268,0.27079,0.31555,0,True
+D2b,vae|lpo vs unsigned,0.035508,0.028291,0.042969,0,True
+D2b,vae|lpo vs leak,0.51955,0.49372,0.54618,0,True

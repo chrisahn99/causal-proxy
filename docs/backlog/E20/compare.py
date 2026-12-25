@@ -36,11 +36,14 @@ def check_m0(old):
         by = [c for c in ("c", "proxy", "arm", "other", "level", "i", "j") if c in a]
         a, b = (x.sort_values(by).reset_index(drop=True) for x in (a, b))
         assert len(a) == len(b), k
+        missing = sorted(set(a.columns) ^ set(b.columns))       # 'graph' (always "er" here) was added after 22 Dec
+        a, b = a.drop(columns=missing, errors="ignore"), b.drop(columns=missing, errors="ignore")
         num = [c for c in a.select_dtypes(["number", "bool"]) if c != "seconds"]
         d = (a[num].astype(float) - b[num].astype(float)).abs().max()
         txt = [c for c in a.columns.difference(num + ["seconds"])]
         rows.append(dict(table=k, rows=len(a), largest_difference=d.max(), column=d.idxmax(),
-                         text_equal=bool((a[txt].fillna("") == b[txt].fillna("")).all().all())))
+                         text_equal=bool((a[txt].fillna("") == b[txt].fillna("")).all().all()),
+                         columns_in_one_only=" ".join(missing)))
     return pd.DataFrame(rows)
 
 

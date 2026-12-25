@@ -1,0 +1,171 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,enumitem,tikz,needspace,float}
+\usepackage[most]{tcolorbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{blu}{HTML}{257de0}\definecolor{ora}{HTML}{f47230}\definecolor{aqu}{HTML}{00b894}\definecolor{mut}{HTML}{666666}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\Cov}{\mathrm{Cov}}\newcommand{\Var}{\mathrm{Var}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newtcolorbox{plain}[1][In plain words]{enhanced,breakable,colback=blu!5,colframe=blu!70!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{example}[1][Example]{enhanced,breakable,colback=aqu!6,colframe=aqu!65!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{maths}[1][The maths, step by step]{enhanced,breakable,colback=black!3,colframe=black!55,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\newtcolorbox{careful}[1][Careful]{enhanced,breakable,colback=ora!6,colframe=ora!80!black,title={#1},fonttitle=\bfseries,left=5pt,right=5pt,top=3pt,bottom=3pt,before upper={\parskip=4pt}}
+\title{\textbf{Does our result depend on a lucky training?}\\[4pt]\large Task E20, in plain words}
+\author{Internal report, CEI 2026 (prepared with Claude Code)}\date{26 December 2026}
+\begin{document}
+\maketitle
+
+\begin{plain}[The whole report on one page]
+\textbf{The question.} Our main result says that turning a proxy's error around, with every accuracy score unchanged, changes the causal graph. Two of our proxies are neural networks. A network starts from random numbers, so training it twice gives two slightly different networks. On 22 December we trained each network \emph{once}. Was the result a lucky training?
+
+\textbf{What we did.} We took the same 36 simulated worlds and trained every network twice more. That gives three trainings to compare.
+
+\textbf{The answer: no, it was not luck.} The average effect hardly moves. For example, mirroring the error of the iVAE that sees all variables improves the graph score by 0.126, 0.116 and 0.126 in the three trainings. All our rules give the same verdict three times, including the one that failed on 22 December: it fails again.
+
+\textbf{Two reservations}, both about proxies for which the \emph{tested pair is hidden}:
+\begin{itemize}
+\item In one given world, their result depends a lot on the training. The averages are safe, single worlds are not.
+\item When each hidden cause touches few variables ($c=4$), the effect is small (0.01 to 0.04) and it is not visible in every training.
+\end{itemize}
+
+\textbf{For the paper.} One sentence in the appendix is enough: the result is stable over three trainings. For the ``tested pair hidden'' proxies, rely on $c=10$ and $c=18$, not on $c=4$.
+\end{plain}
+
+\section{Reminder: the few notions needed}
+\begin{example}[Ice cream, sunburns and the sun]
+Ice-cream sales and sunburns rise on the same days. Neither causes the other: the \textbf{sun} causes both. If nobody recorded the sun, a computer sees two columns that move together and draws a \textbf{false link} between them.
+\end{example}
+\begin{itemize}
+\item \textbf{Hidden cause} $H$: the sun. It is not in the data.
+\item \textbf{Proxy} $Z$: a guess of the sun, computed from the recorded columns. The program that computes it is the \textbf{encoder}. Here we use two neural networks, the VAE and the iVAE.
+\item \textbf{Test}: the question ``once the proxy is accounted for, do these two variables still move together?''. The graph-drawing algorithm (PC) asks many of them.
+\item \textbf{Mirror image}: a proxy is the truth plus an error, $Z=H+R$. Its mirror image is $Z'=H-R$. The error is as large as before, so the accuracy scores are the same. Only its direction has changed.
+\item \textbf{F1}: the score of a graph, from 0 (all wrong) to 1 (perfect).
+\item \textbf{Sees all} or \textbf{tested pair hidden}: whether the encoder was allowed to look at the two variables being tested.
+\item \textbf{World}: one simulated data set of which we know the truth. $c$ is the number of variables that each hidden cause influences.
+\end{itemize}
+
+\begin{example}[What ``training'' changes]
+Give the same textbook to the same student twice, but shuffle the pages and start from another chapter. The student ends up knowing roughly the same things, not exactly the same things. The \textbf{training seed} is the number that fixes the shuffle and the starting point. Seed 0 is the training of 22 December, seeds 1 and 2 are new.
+\end{example}
+
+\section{What we ran}
+36 worlds: 12 for each of $c=4$, 10 and 18, with 30 recorded variables, 3 hidden causes and 5,000 rows. These are the worlds of 22 December \emph{on purpose}: only the training changes, so any difference comes from the training. Four encoders: VAE and iVAE, each in the ``sees all'' and ``tested pair hidden'' version. PCA is left out because it involves no random numbers.
+
+Two new trainings of 36 worlds make 72 computing jobs. None failed.
+
+\begin{maths}[A check: is the comparison fair?]
+The first training dates from 22 December. If the computer had changed since then, we would be comparing computers, not trainings. So we redid three jobs of 22 December from zero, with seed 0. Every number came out \emph{identical}, not just close. The comparison is fair.
+\end{maths}
+
+Before the new networks were trained, we wrote down how we would read the result (\code{READING\_RULE.md}). The three questions of that rule are the next three sections.
+
+\section{Question 1: do our rules give the same verdict? Yes}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLlll@{}}\toprule
+Rule & Question in plain words & 1st training & 2nd & 3rd\\\midrule
+\textbf{D0} & Does the mirror keep every score the same? & yes & yes & yes\\
+\textbf{D1} & Do more than 5\% of a fixed list of tests change their answer? & \textbf{yes} & \textbf{yes} & \textbf{yes}\\
+ & \quad sees all & 24--25\% & 24--25\% & 24--25\%\\
+ & \quad tested pair hidden & 15\% & 14\% & 15\%\\
+\textbf{D2a} & Does the first test that flips tell us which link will differ? (bar: 1.5) & \textbf{no} & \textbf{no} & \textbf{no}\\
+ & \quad sees all & 0.88--0.93 & 0.88--0.91 & 0.87--0.89\\
+ & \quad tested pair hidden & 0.54--0.60 & 0.63--0.69 & 0.59--0.62\\
+\textbf{D2b} & Does the direction of the error help to say which false links appear? (bar: above 0) & \textbf{yes} & \textbf{yes} & \textbf{yes}\\
+ & \quad sees all & +0.18 to +0.19 & +0.17 to +0.19 & +0.17 to +0.18\\
+ & \quad tested pair hidden & +0.03 to +0.04 & +0.03 & +0.04\\\bottomrule
+\end{tabularx}\end{center}
+For D2b, the number is a gain in ranking quality (0.5 is chance, 1 is perfect), compared with using the error without its sign. The numbers of the first training differ a little from the published ones, because the published table also averages over data sets of 1,000 rows. Here all three columns use 5,000 rows.
+
+\section{Question 2: does the graph improve by the same amount? Yes}
+\begin{figure}[H]\centering\includegraphics[width=.95\linewidth]{figures/e20_gains.pdf}
+\caption{Each group of three marks is one encoder, trained three times. Marks are averages over 12 worlds, lines are 95\% intervals. If the training mattered, the three marks of a group would be far apart.}\end{figure}
+
+\begin{example}[Reading one group of marks]
+Take $c=10$ and the iVAE that sees all. As trained, its graph scores 0.31, 0.32 and 0.31 in the three trainings. Mirror the error and it scores 0.46 each time. The gain is 0.150, 0.143 and 0.152. Training the network again changes the second decimal at most.
+\end{example}
+
+Averaged over the 36 worlds, the three trainings of an encoder give gains that differ by 0.008 to 0.010. We had fixed the limit at 0.05. The gains themselves are 0.12 to 0.17.
+
+\begin{careful}[The weak spot: $c=4$ with the tested pair hidden]
+At the bottom left of the figure, the marks are close to zero. The gain is about 0.03 in the first training, 0.04 in the second and 0.01 in the third, and in the third the interval includes zero. If we average the three trainings, the gain is about 0.03 and positive in all 12 worlds. So there is probably \emph{something}, but it is small. A paper should not lean on it.
+\end{careful}
+
+\section{Question 3: was one training per world enough? It depends on the encoder}
+The average can be stable while single worlds jump around. So we compared two spreads:
+\begin{itemize}
+\item \textbf{between trainings}: same world, network trained again. This is the luck of the training;
+\item \textbf{between worlds}: other worlds, with the same $c$. This is real variety.
+\end{itemize}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+ & Between trainings & Between worlds & Share due to training [95\% interval]\\\midrule
+VAE, sees all & 0.024 & 0.081 & 8\% [4, 15]\\
+iVAE, sees all & 0.019 & 0.082 & 5\% [3, 10]\\
+VAE, tested pair hidden & 0.033 & 0.034 & 49\% [36, 72]\\
+iVAE, tested pair hidden & 0.033 & 0.038 & 43\% [32, 75]\\\bottomrule
+\end{tabular}\end{center}
+
+\begin{maths}[Where the 5\% comes from]
+Spreads are typical distances (standard deviations). To split a total into parts, they must first be squared. For the iVAE that sees all: $0.019^2=0.00036$ and $0.082^2=0.0067$. The share of the training is $0.00036/(0.00036+0.0067)\approx 5\%$.
+
+For the iVAE with the tested pair hidden: $0.033^2=0.0011$ and $0.038^2=0.0014$, so the share is $0.0011/(0.0011+0.0014)\approx 43\%$.
+\end{maths}
+
+\textbf{Encoders that see all:} the training is a detail. One training was enough.
+
+\textbf{Encoders with the tested pair hidden:} nearly half of the spread is the luck of the training. Our rule asked for a smaller spread between trainings than between worlds. On average over $c$ this holds by a hair (0.033 against 0.034 for the VAE), but at $c=4$ and $c=18$ it does not. We therefore do \emph{not} claim that one training was enough here.
+
+\begin{plain}[Are the published averages and intervals wrong, then? No]
+Imagine measuring the height of 36 people with a shaky ruler. One person's height is uncertain. The average is still right, and the scatter of the 36 numbers already \emph{contains} the shaking. It is the same here: each world had its own training, so the luck of the training is already inside our error bars. What we must avoid is telling a story about \emph{one} world.
+\end{plain}
+
+\textbf{Why are these encoders more sensitive?} To hide the tested pair, we split the 30 variables into 5 random groups and train one network without each group or pair of groups. A new training seed also draws new groups, so the network does not even see the same variables. That is a likely reason, but E20 changes the groups and the training together and cannot separate them.
+
+\section{How big is a retraining, compared with the mirror?}
+\begin{figure}[H]\centering\includegraphics[width=.95\linewidth]{figures/e20_distance.pdf}
+\caption{Blue: the same encoder trained twice. Orange: an encoder and its mirror image. Averages over 36 worlds; black lines are 95\% intervals.}\end{figure}
+
+When the encoder sees all, the picture is simple: the mirror changes about three times as much as a new training, both for links and for tests.
+
+\begin{careful}[When the tested pair is hidden, counting flipped tests is not convincing]
+Look at the bottom right. A new training flips 14\% of the tests, as many as the mirror (14 to 15\%). At $c=4$ it even flips more. So for these encoders we cannot say ``many tests flip, therefore the direction matters'': a new training flips as many.
+
+What does separate the two is the \emph{quality} of the graph. A new training moves F1 by about 0.02, sometimes up, sometimes down. The mirror moves it by 0.16 on average, and nearly always up. A new training shuffles the mistakes; the mirror changes them in a systematic way.
+\end{careful}
+
+One more precaution: two trainings do not have exactly the same accuracy. Recovery usually moves by 0.02, but in a few worlds by as much as 0.24, probably because the network settled on a different solution. The mirror keeps the scores exactly equal. That is why we need the mirror, and why two trainings are not an example of ``equal scores, different graphs''.
+
+\section{What to do with this}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}\toprule
+\textbf{We can now say} & \textbf{We must not say}\\\midrule
+The effect of mirroring is stable over three trainings of each network: gains averaged over the 36 worlds move by at most 0.01. & It was repeated on new worlds. (E20 reuses the 22 December worlds. E01 has the new ones.)\\
+With the tested pair hidden, the graph improves clearly at $c=10$ and $c=18$. & With the tested pair hidden, it improves for every $c$.\\
+The mirror changes the \emph{quality} of the graph far more than a new training does. & With the tested pair hidden, the mirror flips more tests than a new training does.\\
+The first flipped test does not predict the changed link, whatever the training. & The training does not matter at all.\\\bottomrule
+\end{tabularx}\end{center}
+
+\textbf{My recommendation.} Nothing in the story of the paper changes. Give E20 one sentence and one small table in the appendix. Whenever the paper reports flipped tests for the ``tested pair hidden'' encoders, put the 14\% of a new training next to it, and let F1 carry the argument.
+
+\section{How far to trust these numbers}
+\begin{itemize}
+\item \textbf{Same code, same settings.} The backlog command and its settings were used unmodified for the second training. The third uses the copy that the settings file asks for. Code version \code{0992ac3}.
+\item \textbf{Checked twice.} The main averages, counts and spreads were recomputed from the raw files with separate code and agree. The 97 automatic checks of the project pass.
+\item \textbf{Before and after.} Fixed before the run: the three questions and their limits. The comparison program was written before any result was read. Designed after seeing the results: the intervals of the last column in the table of Question 3, and the sizes of the changes in F1 and recovery between two trainings.
+\item \textbf{Narrow setting.} Straight-line relations only, 30 variables, 5,000 rows. Three trainings per world give a rough idea of the spread, not a precise one; hence the wide intervals.
+\end{itemize}
+
+\textbf{Where everything is} (repository \code{causal-proxy}, branch \code{experiments/bundle\_A}): the note, the reading rule and all tables are in \code{docs/backlog/E20/}, this report in \code{docs/backlog/E20/report/}.
+
+\textit{Reminder: IJCAI forbids AI-written first drafts. Use this report to understand, and do not copy its sentences into the paper.}
+\end{document}

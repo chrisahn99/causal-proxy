@@ -1,0 +1,5 @@
+table,rows,largest_difference,column,text_equal,columns_in_one_only
+bank,5220,0,seed,True,graph
+divergence,10440,0,seed,True,graph
+graphs,42,0,seed,True,graph
+replay,96,0,seed,True,graph

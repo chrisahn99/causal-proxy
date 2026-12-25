@@ -1,0 +1,9 @@
+proxy,arm,err_gram,err_design,err_coupling,err_r2,err_leak
+ivae|full,reflected,1.5461e-14,7.4812e-15,6.3665e-16,2.387e-15,1.9984e-15
+ivae|full,zero,7.0941e-15,3.7069e-15,1.2831e-16,2.9976e-15,9.1229e-33
+ivae|lpo,reflected,2.0373e-14,8.9209e-15,9.0949e-16,4.7462e-15,2.7756e-15
+ivae|lpo,zero,1.1823e-14,4.4524e-15,1.5025e-16,4.4825e-15,1.2109e-32
+vae|full,reflected,1.1642e-14,6.5263e-15,5.457e-16,3.1086e-15,2.9976e-15
+vae|full,zero,5.8208e-15,3.2779e-15,1.1925e-16,3.2474e-15,9.5887e-33
+vae|lpo,reflected,1.3188e-14,8.3246e-15,8.1855e-16,4.4409e-15,3.3307e-15
+vae|lpo,zero,8.9841e-15,4.1539e-15,1.4945e-16,3.7331e-15,2.3894e-32

@@ -1,0 +1,52 @@
+rule,item,value,lo,hi,bar,ok,training
+D0,moment identities,1.6735e-14,,,1e-08,True,0
+D1,ivae|full,0.24119,0.21909,0.26277,0.05,True,0
+D1,ivae|lpo,0.14796,0.12209,0.17446,0.05,True,0
+D1,vae|full,0.25064,0.2281,0.27254,0.05,True,0
+D1,vae|lpo,0.14534,0.11973,0.17095,0.05,True,0
+D2a,ivae|full,0.87715,0.77764,0.99542,1.5,False,0
+D2a,ivae|lpo,0.60269,0.54271,0.67419,1.5,False,0
+D2a,vae|full,0.92835,0.81811,1.0619,1.5,False,0
+D2a,vae|lpo,0.53856,0.48408,0.60605,1.5,False,0
+D2b,ivae|full vs unsigned,0.1813,0.1455,0.21852,0,True,0
+D2b,ivae|full vs leak,0.3068,0.28426,0.32984,0,True,0
+D2b,ivae|lpo vs unsigned,0.036666,0.026906,0.046749,0,True,0
+D2b,ivae|lpo vs leak,0.52122,0.49728,0.54541,0,True,0
+D2b,vae|full vs unsigned,0.18499,0.14711,0.225,0,True,0
+D2b,vae|full vs leak,0.28588,0.26574,0.30642,0,True,0
+D2b,vae|lpo vs unsigned,0.034463,0.024881,0.044192,0,True,0
+D2b,vae|lpo vs leak,0.51369,0.49072,0.53588,0,True,0
+D0,moment identities,2.1464e-14,,,1e-08,True,1
+D1,ivae|full,0.2371,0.2136,0.25977,0.05,True,1
+D1,ivae|lpo,0.144,0.1182,0.17018,0.05,True,1
+D1,vae|full,0.2463,0.22331,0.26877,0.05,True,1
+D1,vae|lpo,0.14023,0.11571,0.16437,0.05,True,1
+D2a,ivae|full,0.88139,0.77115,1.0193,1.5,False,1
+D2a,ivae|lpo,0.69076,0.59121,0.83015,1.5,False,1
+D2a,vae|full,0.90607,0.81103,1.0206,1.5,False,1
+D2a,vae|lpo,0.62813,0.53565,0.7467,1.5,False,1
+D2b,ivae|full vs unsigned,0.17272,0.13703,0.20931,0,True,1
+D2b,ivae|full vs leak,0.29861,0.27812,0.31975,0,True,1
+D2b,ivae|lpo vs unsigned,0.032977,0.025363,0.040446,0,True,1
+D2b,ivae|lpo vs leak,0.51513,0.48922,0.5406,0,True,1
+D2b,vae|full vs unsigned,0.18521,0.14907,0.22388,0,True,1
+D2b,vae|full vs leak,0.2978,0.27544,0.3199,0,True,1
+D2b,vae|lpo vs unsigned,0.034264,0.026375,0.041928,0,True,1
+D2b,vae|lpo vs leak,0.51081,0.48406,0.53714,0,True,1
+D0,moment identities,2.0373e-14,,,1e-08,True,2
+D1,ivae|full,0.24029,0.21762,0.26188,0.05,True,2
+D1,ivae|lpo,0.14943,0.12369,0.1749,0.05,True,2
+D1,vae|full,0.25326,0.23116,0.27516,0.05,True,2
+D1,vae|lpo,0.14668,0.12178,0.17139,0.05,True,2
+D2a,ivae|full,0.86911,0.75078,1.0171,1.5,False,2
+D2a,ivae|lpo,0.61512,0.55583,0.68233,1.5,False,2
+D2a,vae|full,0.88891,0.79053,1.006,1.5,False,2
+D2a,vae|lpo,0.58785,0.51966,0.66563,1.5,False,2
+D2b,ivae|full vs unsigned,0.17385,0.13797,0.2117,0,True,2
+D2b,ivae|full vs leak,0.29122,0.27107,0.31199,0,True,2
+D2b,ivae|lpo vs unsigned,0.039887,0.031138,0.048807,0,True,2
+D2b,ivae|lpo vs leak,0.52177,0.49289,0.54999,0,True,2
+D2b,vae|full vs unsigned,0.18166,0.14459,0.22021,0,True,2
+D2b,vae|full vs leak,0.29268,0.27079,0.31555,0,True,2
+D2b,vae|lpo vs unsigned,0.035508,0.028291,0.042969,0,True,2
+D2b,vae|lpo vs leak,0.51955,0.49372,0.54618,0,True,2
