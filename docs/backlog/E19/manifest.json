@@ -1,0 +1,17 @@
+{
+  "git_head": "a012526b4f573179df68f91a8ff666b0bfa14470",
+  "protocol": {
+    "protocol_sha256": "a80c6d383980e5a0588a10559c07232d8cbbf276ed9a54489c221d96b60e022f",
+    "archive_sha256": "8781960b5fff5d752f57566393d4b0f8706cac9b2cd2a3d3226442f17c7bab60",
+    "graph_sha256_normalized": "22e6e699f396e7967c198350a963639be01bee3c1d0a5ceaf2db4ffa8443670c",
+    "row_seed": 1901,
+    "jobs": [
+      "E19__g01__mask-red__none_8016f75a23",
+      "E19__g01__mask-red__oracle_4654c5227c",
+      "E19__g01__mask-red__pca_0bf52a4eb4",
+      "E19__g01__mask-red__pca_b9804c4851",
+      "E19__g01__mask-red__vae_2f26a51e6b",
+      "E19__g01__mask-red__vae_389d5360c3"
+    ]
+  }
+}

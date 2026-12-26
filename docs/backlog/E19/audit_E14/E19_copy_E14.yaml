@@ -1,0 +1,42 @@
+name: E19_copy_E14_audit
+common_ground: true
+data:
+  benchmarks:
+    root: data/processed/benchmarks
+    sets:
+    - E19/mask1
+proxies:
+- kind: none
+- kind: oracle
+- kind: pca
+  k: q
+  encoder:
+  - insample
+  - lpo_exact
+- kind: vae
+  k: q
+  encoder:
+  - insample
+  - lpo_blocks
+  blocks: 5
+model_seeds: 1
+discovery:
+  learner:
+  - pc_always
+  - lrps_ges
+  ci_test:
+  - fisherz
+  - gcm
+  max_samples: null
+  alpha:
+  - 0.01
+  condition_on_u:
+  - true
+  correction:
+  - none
+  - naive
+  max_k: 3
+  lrps_alpha: 0.015
+  lrps_beta: 0.03
+diagnostics:
+- leakage
